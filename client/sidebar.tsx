@@ -1,0 +1,802 @@
+import { useLabels, suggestionError, type Translate } from "./i18n";
+import { findMarks } from "./findMarks";
+import { OrderedList } from "./order";
+import { markBox, markPalette, themeSvg, markPaletteForLogo } from "./marks";
+import { topics } from "../shared/topics";
+import { useRecentDays } from "./appearance";
+import { isRecent } from "./recency";
+import { agentTabMenu, workspaceMenu } from "./workspaceMenu";
+import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { usePluginHeader } from "./pluginHeader";
+import { activityOf } from "./activity";
+import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
+import {
+	type AgentRef,
+	type PluginSidebarViewProps,
+	useAgent,
+	useAgents,
+	useRpc,
+	type WorkspaceRef,
+	usePaseo,
+	useWorkspace,
+	useWorkspaceLayout,
+	useWorkspaces,
+} from "@getpaseo/plugin/client";
+import { Icon, Modal, ProjectIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
+import { classifyOne } from "../shared/classify";
+import { CATEGORIES, CATEGORY_NAMES, type WorkspaceIconChoice, brandOf, pickIcon, readList } from "../shared/catalog";
+
+type Theme = PluginSidebarViewProps["theme"];
+type Snapshot = PluginWorkspaceSnapshot;
+
+const ICON = 16;
+// 펼치기 화살표 자리. 화살표가 없는 행도 비워 둬서 시간 열을 맞춘다.
+const FOLD = 22;
+// 파세오 글자 크기 설정(Interface size)을 따른다
+function fs(theme: Theme) {
+	return { title: theme.fontSize?.base ?? 13, meta: theme.fontSize?.sm ?? 11 };
+}
+const BLUE = "#699bd1";
+const BACKGROUND = "#a095cd";
+const GREEN = "#56ae83";
+
+
+function recency(item: Snapshot): string {
+	return item.lastPromptAt ?? item.statusEnteredAt ?? item.createdAt ?? "";
+}
+
+function byRecent(a: Snapshot, b: Snapshot): number {
+	const left = recency(a);
+	const right = recency(b);
+	return left < right ? 1 : left > right ? -1 : 0;
+}
+
+function ago(iso: string | null, t: Translate, locale: string): string {
+	if (!iso) return "";
+	const then = new Date(iso);
+	const sec = Math.max(0, (Date.now() - then.getTime()) / 1000);
+	if (sec < 60) return t("now");
+	if (sec < 3600) return `${Math.floor(sec / 60)}${t("minute")}`;
+	if (sec < 86400) return `${Math.floor(sec / 3600)}${t("hour")}`;
+	if (sec < 7 * 86400) return `${Math.floor(sec / 86400)}${t("day")}`;
+	return then.toLocaleDateString(locale, { month: "short", day: "numeric" });
+}
+
+function useNow(ms: number) {
+	const [, tick] = useState(0);
+	useEffect(() => {
+		const id = setInterval(() => tick((n) => n + 1), ms);
+		return () => clearInterval(id);
+	}, [ms]);
+}
+
+// ---------- 아이콘 ----------
+function IconTile({ choice, size, theme }: { choice: WorkspaceIconChoice; size: number; theme: Theme }) {
+	const spec = choice.kind === "cat" ? CATEGORIES[choice.name] : choice.kind === "topic" ? topics.find((t) => t.name === choice.name) : undefined;
+	const slug = choice.kind === "brand" ? choice.slug.toLowerCase() : "";
+	const svg = slug && brandOf(slug)?.svg;
+	const name = spec?.icon ?? (svg ? slug : "Folder");
+	const { tile, ink } = markPalette(theme.colors, name, spec?.color ?? (svg ? svg.match(/fill="(#[a-f0-9]{6})"/i)?.[1] : undefined));
+	const { width, x, y } = markBox(name, size, !!svg);
+	return (
+		<View style={{ width: size, height: size, borderRadius: Math.round(size / 4), backgroundColor: tile, alignItems: "center", justifyContent: "center" }}>
+			<View style={{ width, height: width, transform: [{ translateX: x + 0.5 }, { translateY: y - 0.15 }], alignItems: "center", justifyContent: "center" }}>
+				{svg ? <Icon icon={{ svg: themeSvg(svg) }} size={width} color={ink} /> : <Icon name={name} size={width} color={ink} />}
+			</View>
+		</View>
+	);
+}
+
+function StatusMark({ indicator, ring }: { indicator: Snapshot["indicator"]; ring: string }) {
+	const base = { position: "absolute" as const, right: -4, bottom: -4, alignItems: "center" as const, justifyContent: "center" as const };
+	if (indicator === "running") {
+		return (
+			<View style={[base, { width: 10, height: 10, borderRadius: 5, backgroundColor: ring }]}>
+				<View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: "rgba(92,170,246,0.35)", alignItems: "center", justifyContent: "center" }}>
+					<View style={{ width: 4.5, height: 4.5, borderRadius: 3, backgroundColor: BLUE }} />
+				</View>
+			</View>
+		);
+	}
+	if (indicator === "waiting") {
+		return (
+			<View style={[base, { width: 9, height: 9, borderRadius: 5, backgroundColor: ring }]}>
+				<View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderStyle: "dashed", borderColor: BACKGROUND }} />
+			</View>
+		);
+	}
+	const color = indicator === "attention" ? GREEN : indicator === "needs_input" ? "#d5a15a" : indicator === "failed" ? "#d77970" : null;
+	if (!color) return null;
+	return (
+		<View style={[base, { width: 8, height: 8, borderRadius: 4, backgroundColor: ring }]}>
+			<View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: color }} />
+		</View>
+	);
+}
+
+// ---------- 배지 줄: 분류 이름 │ 아이콘에 안 쓴 서비스 ----------
+function BadgeLine({ cats, brands, iconChoice, theme }: { cats: string[]; brands: string[]; iconChoice: WorkspaceIconChoice; theme: Theme }) {
+	const { term } = useLabels();
+	const rest = brands.filter((slug) => !(iconChoice.kind === "brand" && iconChoice.slug.toLowerCase() === slug.toLowerCase()));
+	const muted = theme.colors.foregroundMuted;
+	if (!cats.length && !rest.length) return null;
+	return (
+		<View style={{ flexDirection: "row", alignItems: "center", marginTop: 2, gap: 6, overflow: "hidden" }}>
+			{cats.map((name) => (
+				<View key={name} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+					<Icon name={CATEGORIES[name].icon} size={fs(theme).meta} color={muted} />
+					<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, lineHeight: Math.round(fs(theme).meta * 1.3), color: muted }}>{term(name)}</Text>
+				</View>
+			))}
+			{cats.length && rest.length ? <View style={{ width: 1, height: 8, backgroundColor: theme.colors.border }} /> : null}
+			{rest.map((slug) => {
+				const brand = brandOf(slug);
+				return (
+					<View key={slug} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+						{brand?.svg ? <Icon icon={{ svg: themeSvg(brand.svg) }} size={fs(theme).meta} color={markPalette(theme.colors, slug.toLowerCase()).ink} /> : null}
+						<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, lineHeight: Math.round(fs(theme).meta * 1.3), color: muted }}>{brand?.label ?? slug}</Text>
+					</View>
+				);
+			})}
+		</View>
+	);
+}
+
+// ---------- 아이콘 바꾸기 창 ----------
+function Chip({ on, label, onPress, theme, children }: { on: boolean; label: string; onPress: () => void; theme: Theme; children?: React.ReactNode }) {
+	return (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityState={{ selected: on }}
+			accessibilityLabel={label}
+			onPress={onPress}
+			style={{
+				flexDirection: "row",
+				alignItems: "center",
+				gap: 5,
+				height: 26,
+				paddingHorizontal: 9,
+				borderRadius: 13,
+				borderWidth: 1,
+				borderColor: on ? theme.colors.accent : theme.colors.border,
+				backgroundColor: on ? theme.colors.surface2 : "transparent",
+			}}
+		>
+			{children}
+			<Text style={{ fontSize: 12, color: on ? theme.colors.foreground : theme.colors.foregroundMuted }}>{label}</Text>
+		</Pressable>
+	);
+}
+
+function toggle(list: string[], value: string): string[] {
+	return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
+function logoBacking(svg: string) {
+	const ink = svg.match(/fill="(#[a-f0-9]{6})"/i)?.[1];
+	return ink && markPaletteForLogo(ink) ? "#272a2f" : "#e2e6ec";
+}
+
+const ServiceMark = memo(function ServiceMark({ slug, selected, choose, hint, theme }: {
+	slug: string; selected: boolean; choose: (slug: string) => void; hint: (name: string) => void; theme: Theme;
+}) {
+	const item = BRANDS[slug];
+	if (!item.svg) return null;
+	return <Pressable accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{ selected }}
+		onHoverIn={() => hint(item.label)} onHoverOut={() => hint("")} onFocus={() => hint(item.label)} onBlur={() => hint("")}
+		onPress={() => choose(slug)}
+		style={{ width: 33, height: 33, alignItems: "center", justifyContent: "center", borderRadius: 8, borderWidth: 2,
+			borderColor: selected ? theme.colors.accent : "transparent", backgroundColor: selected ? theme.colors.surface2 : "transparent" }}>
+		<View style={{ width: 25, height: 25, borderRadius: 6, backgroundColor: logoBacking(item.svg), alignItems: "center", justifyContent: "center" }}>
+			<Icon icon={{ svg: item.svg }} size={17} color="#202124" />
+		</View>
+	</Pressable>;
+});
+
+function IconPicker({
+	reference,
+	title,
+	initial,
+	theme,
+	onClose,
+}: {
+	reference: WorkspaceRef;
+	title: string;
+	initial: { icon: string | null; category: string[]; brand: string[] };
+	theme: Theme;
+	onClose: () => void;
+}) {
+	const { t, term, locale } = useLabels();
+	const paseo = usePaseo();
+	const toast = useToast();
+	const [icon, setIcon] = useState<string | null>(initial.icon);
+	const [category, setCategory] = useState<string[]>(initial.category);
+	const [brand, setBrand] = useState<string[]>(initial.brand);
+	const [page, setPage] = useState<"icon" | "category" | "service">("icon");
+	const [search, setSearch] = useState("");
+	const [filter, setFilter] = useState("");
+	const [hint, setHint] = useState("");
+	const query = search.trim();
+	const logos = useMemo(() => findMarks(SERVICE_GROUPS, BRANDS, filter, query, term), [filter, query, t]);
+	const choose = useCallback((slug: string) => {
+		if (page === "icon") setIcon((old) => old === "brand:" + slug ? null : "brand:" + slug);
+		else setBrand((list) => list.some((b) => b.toLowerCase() === slug) ? list.filter((b) => b.toLowerCase() !== slug) : [...list, slug]);
+	}, [page]);
+	const [confirmAI, setConfirmAI] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const suggest = useRpc(classifyOne);
+	const [suggestion, setSuggestion] = useState<"busy" | { model: string } | { error: string } | null>(null);
+	const thinking = suggestion === null ? null : suggestion === "busy" ? t("picking")
+		: "model" in suggestion ? t("picked", suggestion) : t("pickError") + " · " + suggestionError(t, suggestion.error);
+
+	async function askModel() {
+		setSuggestion("busy");
+		try {
+			const r = await suggest({ workspaceId: reference.id, apply: false });
+			setCategory(old => old === category ? r.category : old);
+			setBrand(old => old === brand ? r.brand : old);
+			setSuggestion({ model: r.model });
+		} catch (error) {
+			setSuggestion({ error: error instanceof Error ? error.message : String(error) });
+		}
+	}
+	const preview = pickIcon({ title, icon, category, brand });
+	const label = { fontSize: 11, fontWeight: "600" as const, color: theme.colors.foregroundMuted, marginBottom: 8 };
+
+	async function save() {
+		setSaving(true);
+		try {
+			await paseo.workspaces.ref(reference.id).setMetadata({ icon, category, brand, classifiedBy: "manual" });
+			onClose();
+		} catch (error) {
+			toast.error(`${t("saveError")}: ${error instanceof Error ? error.message : String(error)}`);
+		} finally {
+			setSaving(false);
+		}
+	}
+
+	const tileButton = (key: string, choice: WorkspaceIconChoice, name: string) => {
+		const on = icon === key;
+		return (
+			<Pressable
+				key={key}
+				accessibilityRole="button"
+				accessibilityLabel={`${term(name)} ${t("icon")}`}
+				accessibilityState={{ selected: on }}
+				onHoverIn={() => setHint(name)} onHoverOut={() => setHint("")} onPress={() => setIcon(on ? null : key)}
+				style={{ width: 33, height: 33, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: on ? theme.colors.accent : "transparent" }}
+			>
+				<IconTile choice={choice} size={24} theme={theme} />
+			</Pressable>
+		);
+	};
+
+	return (
+		<Modal title={t("picker")} open onOpenChange={(open) => (open ? null : onClose())}>
+			<Modal.Content contentContainerStyle={{ gap: 11, padding: 18 }}>
+				<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+					<IconTile choice={preview} size={28} theme={theme} />
+					<Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: "600", color: theme.colors.foreground }}>{title}</Text>
+					<Pressable accessibilityRole="button" accessibilityLabel={t("askLabel")} disabled={suggestion === "busy"} onPress={() => setConfirmAI(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border }}>
+						<Icon name="Sparkles" size={13} color={theme.colors.foregroundMuted} />
+						<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("ask")}</Text>
+					</Pressable>
+				</View>
+				{confirmAI && <View style={{ gap: 6, padding: 10, borderRadius: 8, backgroundColor: theme.colors.surface1 }}>
+					<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("privacy")}</Text>
+					<Pressable accessibilityRole="button" onPress={() => { setConfirmAI(false); void askModel(); }}
+						style={{ alignSelf: "flex-end", padding: 7 }}>
+						<Text style={{ fontSize: 13, color: theme.colors.accent }}>{t("ask")}</Text>
+					</Pressable>
+				</View>}
+				{thinking ? <Text style={{ fontSize: 12, color: theme.colors.foregroundMuted }}>{thinking}</Text> : null}
+				<View style={{ flexDirection: "row", gap: 4, padding: 3, borderRadius: 9, backgroundColor: theme.colors.surface1 }}>
+					{(["icon", "category", "service"] as const).map((id, i) => (
+						<Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: page === id }}
+							onPress={() => { setPage(id); setSearch(""); setFilter(""); setHint(""); }}
+							style={{ flex: 1, paddingVertical: 9, alignItems: "center", borderRadius: 7, backgroundColor: page === id ? theme.colors.surface2 : "transparent" }}>
+							<Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: page === id ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+								{[t("primary"), `${t("categories")} ${category.length}`, `${t("services")} ${brand.length}`][i]}
+							</Text>
+						</Pressable>
+					))}
+				</View>
+				{page === "category" ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+					{CATEGORY_NAMES.map((name) => <Chip key={name} on={category.includes(name)} label={term(name)} theme={theme} onPress={() => setCategory((list) => toggle(list, name))}>
+						<Icon name={CATEGORIES[name].icon} size={13} color={markPalette(theme.colors, name, CATEGORIES[name].color).ink} />
+					</Chip>)}
+				</View> : <>
+					<View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.colors.border, borderRadius: 7 }}>
+					<TextInput value={search} onChangeText={(text) => { setSearch(text); setFilter(""); }} placeholder={t("search") + "   C++, PyTorch, CUDA, Claude…"} accessibilityLabel={t("search")}
+						placeholderTextColor={theme.colors.foregroundMuted} style={{ flex: 1, minWidth: 0, minHeight: 32, paddingHorizontal: 10, borderWidth: 0, color: theme.colors.foreground, fontSize: 13 }} />
+					{search.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={t("clear")} onPress={() => { setSearch(""); setHint(""); }}
+						style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
+						<Icon name="X" size={15} color={theme.colors.foregroundMuted} />
+					</Pressable>}
+					</View>
+					<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+						{["", ...Object.keys(SERVICE_GROUPS)].map((name) => <Pressable key={name} accessibilityRole="button"
+							accessibilityState={{ selected: filter === name }} onPress={() => { setFilter(filter === name ? "" : name); setHint(""); }}
+							style={{ borderRadius: 12, minHeight: 24, justifyContent: "center", paddingHorizontal: locale === "zh-CN" ? 4 : 6, backgroundColor: filter === name ? theme.colors.accent : theme.colors.surface2 }}>
+							<Text style={{ fontSize: 11, color: filter === name ? theme.colors.accentForeground : theme.colors.foreground }}>{term(name) || t("all")}</Text>
+						</Pressable>)}
+					</View>
+					{page === "service" && brand.length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
+						{brand.map((slug) => <Chip key={slug} on label={brandOf(slug)?.label ?? slug} theme={theme} onPress={() => setBrand((list) => toggle(list, slug))}>
+							<Icon name="X" size={11} color={theme.colors.foreground} />
+						</Chip>)}
+					</View>}
+					<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+						<Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.colors.foreground }}>{term(hint) || (query && logos.length === 1 ? BRANDS[logos[0]].label : "") ||
+							(page === "icon" ? t("primary") + " · " + (icon?.startsWith("brand:") ? brandOf(icon.slice(6))?.label : term(icon?.split(":")[1] ?? "") || t("auto")) : t("multiple"))}</Text>
+						<Text style={{ fontSize: 11, color: theme.colors.foregroundMuted }}>{term(filter) || t("all")} · {logos.length}</Text>
+					</View>
+					<ScrollView key={filter + ":" + query + page} style={{ height: 278, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingRight: 5 }}>
+						{page === "icon" && !query && !filter && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, paddingBottom: 7, borderBottomWidth: 1, borderColor: theme.colors.border }}>
+							<Pressable accessibilityRole="button" accessibilityLabel={t("chooseAuto")} accessibilityState={{ selected: icon === null }} onPress={() => setIcon(null)}
+								style={{ height: 33, paddingHorizontal: 8, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: icon === null ? theme.colors.accent : theme.colors.border }}>
+								<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("auto")}</Text>
+							</Pressable>
+							{topics.map(({ name }) => tileButton(`topic:${name}`, { kind: "topic", name }, name))}
+							{CATEGORY_NAMES.map((name) => tileButton(`cat:${name}`, { kind: "cat", name }, name))}
+						</View>}
+						{logos.length === 0 && <Text style={label}>{t("empty")}</Text>}
+						<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
+							{logos.map((slug) => <ServiceMark key={slug} slug={slug} theme={theme} hint={setHint} choose={choose}
+								selected={page === "icon" ? icon === "brand:" + slug : brand.some((b) => b.toLowerCase() === slug)} />)}
+						</View>
+					</ScrollView>
+				</>}
+				<View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
+					<Pressable accessibilityRole="button" onPress={onClose} style={{ height: 32, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, justifyContent: "center" }}>
+						<Text style={{ fontSize: 13, color: theme.colors.foreground }}>{t("cancel")}</Text>
+					</Pressable>
+					<Pressable accessibilityRole="button" disabled={saving} onPress={() => void save()} style={{ height: 32, paddingHorizontal: 16, borderRadius: 8, backgroundColor: theme.colors.accent, justifyContent: "center", opacity: saving ? 0.6 : 1 }}>
+						<Text style={{ fontSize: 13, fontWeight: "600", color: theme.colors.accentForeground }}>{saving ? t("saving") : t("save")}</Text>
+					</Pressable>
+				</View>
+			</Modal.Content>
+		</Modal>
+	);
+}
+
+// ---------- 에이전트 줄 ----------
+function agentRecent(a: PluginAgentSnapshot, b: PluginAgentSnapshot): number {
+	return a.lastActivityAt < b.lastActivityAt ? 1 : a.lastActivityAt > b.lastActivityAt ? -1 : 0;
+}
+
+type SessionListProps = {
+	card?: boolean;
+	simple: boolean;
+	group?: string;
+	sessions: readonly AgentRef[];
+	activeKey: string | null;
+	theme: Theme;
+	onOpen: (ref: AgentRef) => void;
+};
+
+const SessionRow = memo(function SessionRow({ reference, selected, last, theme, onOpen, simple, card }: {
+	card?: boolean;
+	reference: AgentRef; simple: boolean; selected: boolean; last: boolean; theme: Theme; onOpen: (ref: AgentRef) => void;
+}) {
+	const { t, locale } = useLabels();
+	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a), at: a.lastActivityAt }));
+	const [hover, setHover] = useState(false);
+	if (!agent) return null;
+	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string };
+	const { foreground, foregroundMuted, surface1, surface2 } = theme.colors;
+	const status = data.activity ? activityLabels[data.activity] : null;
+	const color = selected ? foreground : foregroundMuted;
+	return (
+		<View testID={`radar-session-${encodeURIComponent(JSON.stringify([reference.hostId, reference.id]))}`} style={{ flexDirection: "row", paddingLeft: (card ? 9 : 14) + ICON / 2, paddingRight: 7 }}>
+			<View style={{ width: 16, opacity: 0.55 }}>
+				<View style={{ flex: 1, borderLeftWidth: 1, borderBottomWidth: 1, borderColor: foregroundMuted, marginRight: 3, borderBottomLeftRadius: last ? 4 : 0 }} />
+				<View style={{ flex: 1, borderLeftWidth: last ? 0 : 1, borderColor: foregroundMuted }} />
+			</View>
+			<Pressable accessibilityRole="button" accessibilityState={{ selected }}
+				accessibilityLabel={`${t("session")} ${data.title}${status ? ", " + t(status[0]) : ""}`}
+				onPress={() => onOpen(reference)} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
+				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7, minHeight: simple ? 22 : 28, paddingLeft: 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
+				<Icon name="MessageSquareText" size={13} color={color} />
+				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: fs(theme).meta + 1, color, fontWeight: selected ? "600" : "400" }}>{data.title}</Text>
+				{status && <Icon name={status[2]} color={status[1]} size={13} />}
+				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(data.at, t, locale)}</Text>
+			</Pressable>
+		</View>
+	);
+});
+
+function SessionList({ sessions, activeKey, theme, onOpen, group, simple, card }: SessionListProps) {
+	const render = (ref: AgentRef, index: number) => <SessionRow card={card} simple={simple} key={ref.key} reference={ref} last={index === sessions.length - 1}
+		selected={ref.key === activeKey} theme={theme} onOpen={onOpen} />;
+	return <View style={{ paddingBottom: simple ? 1 : 4 }}>
+		{group ? <OrderedList group={group} theme={theme} items={sessions} render={render} /> : sessions.map(render)}
+	</View>;
+}
+
+function SessionGroup({ label, icon, ...list }: SessionListProps & { label: string; icon: string }) {
+	const [expanded, setExpanded] = useState(false);
+	const { theme, sessions } = list;
+	return <View>
+		<Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+			onPress={() => setExpanded(!expanded)}
+			style={{ flexDirection: "row", alignItems: "center", gap: 5, marginLeft: 36, paddingLeft: 6, marginRight: 14, minHeight: list.simple ? 22 : 28, borderTopWidth: 1, borderTopColor: theme.colors.border }}>
+			<Icon name={icon} color={theme.colors.foregroundMuted} size={13} />
+			<Text style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{label} {sessions.length}</Text>
+			<Icon name={expanded ? "ChevronDown" : "ChevronRight"} size={14} color={theme.colors.foregroundMuted} />
+		</Pressable>
+		{expanded && <View style={{ marginLeft: 26 }}><SessionList {...list} card /></View>}
+	</View>;
+}
+
+function ActivityFolder({ workspace, ...list }: SessionListProps & { workspace: WorkspaceRef }) {
+	const row = useWorkspace(workspace, (item) => {
+		const title = item.title?.trim() || item.name;
+		const choice = pickIcon({ title, icon: item.metadata?.icon, brand: readList(item.metadata?.brand), category: readList(item.metadata?.category) });
+		return JSON.stringify({ title, choice });
+	});
+	if (!row) return null;
+	const { title, choice } = JSON.parse(row) as { title: string; choice: WorkspaceIconChoice };
+	return <View testID={`radar-row-${workspace.hostId}:${workspace.id}`}>
+		<View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 9, gap: 7, minHeight: list.simple ? 22 : 26 }}>
+			{choice.kind === "none" ? <Icon name="FolderOpen" size={ICON} color={list.theme.colors.foregroundMuted} /> : <IconTile choice={choice} size={ICON} theme={list.theme} />}
+			<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(list.theme).meta + 1, color: list.theme.colors.foreground }}>{title}</Text>
+		</View>
+		<SessionList {...list} card />
+	</View>;
+}
+
+// ---------- 행 ----------
+const WorkspaceRow = memo(function WorkspaceRow({
+	reference, sessions, activeSessions, childCount,
+	recent, days, now,
+	simple,
+	selected,
+	activeAgentKey,
+	expanded,
+	theme,
+	onOpen,
+	onToggleHold,
+	onOpenAgent,
+}: {
+	reference: WorkspaceRef;
+	sessions: readonly AgentRef[]; activeSessions: ReadonlySet<string>; childCount: number;
+	recent: boolean; days: number; now: number;
+	simple: boolean;
+	selected: boolean;
+	activeAgentKey: string | null;
+	expanded: boolean;
+	theme: Theme;
+	onOpen: (ref: WorkspaceRef) => void;
+	onToggleHold: (key: string) => void;
+	onOpenAgent: (ref: AgentRef) => void;
+}) {
+	const { t, locale } = useLabels();
+	const ws = useWorkspace(reference, (item) =>
+		JSON.stringify({
+			title: item.title?.trim() || item.name,
+			project: item.project,
+			projectName: item.projectDisplayName,
+			indicator: item.indicator,
+			indicatorLabel: item.indicatorLabel,
+			at: recency(item),
+			icon: typeof item.metadata?.icon === "string" ? item.metadata.icon : null,
+			category: item.metadata?.category ?? null,
+			brand: item.metadata?.brand ?? null,
+		}),
+	);
+	const tabs = useWorkspaceLayout(reference.id, (layout) => layout.tabs
+		.filter((tab) => tab.panelId === "paseo/agent").map((tab) => tab.params.agentId));
+	const agents: AgentRef[] = [], history: AgentRef[] = [];
+	if (expanded && sessions.length > 1) {
+		const openTabs = new Set(tabs);
+		for (const ref of sessions) {
+			const current = ref.key === activeAgentKey || openTabs.has(ref.id) || activeSessions.has(ref.key);
+			(current ? agents : history).push(ref);
+		}
+	}
+	const [hover, setHover] = useState(false);
+	const [picking, setPicking] = useState(false);
+	if (!ws) return null;
+	const data = JSON.parse(ws) as {
+		title: string; project: Snapshot["project"] | null; projectName: string; indicator: Snapshot["indicator"]; indicatorLabel: string | null;
+		at: string; icon: string | null; category: unknown; brand: unknown;
+	};
+	const cats = readList(data.category).filter((name) => CATEGORIES[name]);
+	const brands = readList(data.brand);
+	const choice = pickIcon({ title: data.title, icon: data.icon, category: cats, brand: brands });
+	const titleLine = Math.round(fs(theme).title * 1.35);
+	const total = sessions.length;
+	const foldable = total > 1;
+	const open = expanded && foldable;
+	const parentSelected = selected && !(open && agents.some((ref) => ref.key === activeAgentKey));
+	const muted = !recent && data.indicator === "done" && !childCount && !isRecent(data.at, days, now);
+	const rowBg = parentSelected ? theme.colors.surface2 : hover ? theme.colors.surface1 : "transparent";
+	const ring = parentSelected ? theme.colors.surface2 : theme.colors.surface0;
+	return (
+		<View testID={`radar-row-${reference.hostId}:${reference.id}`}>
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={data.indicatorLabel ? `${data.title}, ${data.indicatorLabel}` : data.title}
+				onPress={() => onOpen(reference)}
+				onHoverIn={() => setHover(true)}
+				onHoverOut={() => setHover(false)}
+				style={{ flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginHorizontal: 7, borderRadius: 7, backgroundColor: rowBg }}
+			>
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={`${data.title} · ${t("edit")}`}
+					onPress={() => setPicking(true)}
+					hitSlop={6}
+					style={{ width: ICON, height: ICON, marginRight: 7, filter: muted ? "grayscale(100%)" : "none" }}
+				>
+					{choice.kind === "none" && data.project ? (
+						<ProjectIcon project={data.project} size={ICON} displayName={data.projectName} />
+					) : (
+						<IconTile choice={choice} size={ICON} theme={theme} />
+					)}
+					<StatusMark indicator={data.indicator} ring={ring} />
+				</Pressable>
+				<View style={{ flex: 1, minWidth: 0 }}>
+					<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+						<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(theme).title, lineHeight: titleLine, color: theme.colors.foreground }}>{data.title}</Text>
+						{childCount ? (
+							<View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+								<Icon name="GitFork" size={12} color={BLUE} />
+								<Text style={{ fontSize: fs(theme).meta, color: BLUE }}>{childCount}</Text>
+							</View>
+						) : null}
+						<View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+							<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{ago(data.at, t, locale)}</Text>
+							{foldable ? (
+								<Pressable accessibilityRole="button"
+									accessibilityLabel={`${data.title} · ${t("session")} ${total} ${open ? t("collapse") : t("expand")}`}
+									accessibilityState={{ expanded: open }}
+									onPress={() => onToggleHold(reference.key)}
+									hitSlop={4}
+									style={{ width: FOLD, height: 20, alignItems: "center", justifyContent: "center" }}>
+									<Icon name={open ? "ChevronDown" : "ChevronRight"} size={16} color={theme.colors.accent} />
+								</Pressable>
+							) : <View style={{ width: FOLD }} />}
+						</View>
+					</View>
+					{!simple && <View style={{ filter: muted ? "grayscale(100%)" : "none" }}><BadgeLine cats={cats} brands={brands} iconChoice={choice} theme={theme} /></View>}
+				</View>
+				{picking ? (
+					<IconPicker
+						reference={reference}
+						title={data.title}
+						initial={{ icon: data.icon, category: cats, brand: brands }}
+						theme={theme}
+						onClose={() => setPicking(false)}
+					/>
+				) : null}
+			</Pressable>
+			{open && agents.length > 0 && <SessionList simple={simple} group={`tabs.${reference.key}`} sessions={agents} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+			{open && history.length > 0 && <SessionGroup simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+		</View>
+	);
+});
+
+function Section({ title, count, collapsed, onToggle, theme, mode }: { mode?: { simple: boolean; toggle: () => void }; title: string; count: number; collapsed: boolean; onToggle: () => void; theme: Theme }) {
+	const { t } = useLabels();
+	return (
+		<View style={{ flexDirection: "row", alignItems: "center", marginTop: 6, marginBottom: 2, paddingRight: 12 }}>
+			<Pressable accessibilityRole="button" accessibilityState={{ expanded: !collapsed }}
+				accessibilityLabel={`${title} ${collapsed ? t("expand") : t("collapse")}`} onPress={onToggle}
+				style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 5, paddingLeft: 13, minHeight: 32 }}>
+				<Icon name={title === t("pinned") ? "Pin" : "Folders"} size={18} color={theme.colors.foregroundMuted} />
+				<Text numberOfLines={1} style={{ flexShrink: 1, fontSize: fs(theme).meta + 1, fontWeight: "600", color: theme.colors.foreground }}>{title}</Text>
+				<Text style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{count}</Text>
+				<Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={16} color={theme.colors.accent} />
+			</Pressable>
+			{mode && <Pressable accessibilityRole="switch" accessibilityLabel={t("compactMode")} accessibilityState={{ checked: mode.simple }}
+				onPress={mode.toggle} style={{ flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28, paddingHorizontal: 4 }}>
+				<Text style={{ fontSize: fs(theme).meta, color: mode.simple ? theme.colors.foreground : theme.colors.foregroundMuted }}>{t("compact")}</Text>
+				<View style={{ width: 24, height: 14, borderRadius: 7, padding: 2, alignItems: mode.simple ? "flex-end" : "flex-start", backgroundColor: mode.simple ? theme.colors.foregroundMuted : theme.colors.surface2, borderWidth: 1, borderColor: theme.colors.foregroundMuted, justifyContent: "center" }}>
+					<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: mode.simple ? theme.colors.surface0 : theme.colors.foregroundMuted }} />
+				</View>
+			</Pressable>}
+		</View>
+	);
+}
+
+// 접힘·펼쳐 두기 상태는 창을 다시 열어도 남도록 저장한다(웹·데스크톱).
+function useStored<T>(key: string, initial: T): [T, (update: (old: T) => T) => void] {
+	const storage = typeof globalThis !== "undefined" ? (globalThis as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage : undefined;
+	const [value, setValue] = useState<T>(() => {
+		try {
+			const raw = storage?.getItem(key);
+			return raw ? (JSON.parse(raw) as T) : initial;
+		} catch {
+			return initial;
+		}
+	});
+	const update = (fn: (old: T) => T) =>
+		setValue((old) => {
+			const next = fn(old);
+			try {
+				storage?.setItem(key, JSON.stringify(next));
+			} catch {}
+			return next;
+		});
+	return [value, update];
+}
+
+const activityLabels = {
+	permission: ["permission", "#d5a15a", "Clock"],
+	error: ["error", "#d77970", "CircleAlert"],
+	running: ["running", BLUE, "LoaderCircle"],
+	waiting: ["waiting", BACKGROUND, "CircleDashed"],
+	finished: ["finished", GREEN, "CircleCheck"],
+} as const;
+type Activity = keyof typeof activityLabels;
+
+function useActivity(kind: Activity, visible: Set<string>) {
+	const folders = useAgents({
+		groupBy: (agent) => agent.workspace.key,
+		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent) === kind,
+		orderBy: agentRecent,
+	});
+	return { folders, count: folders.reduce((total, folder) => total + folder.items.length, 0) };
+}
+
+export function BrandSidebar({ theme, active, navigation, controller }: PluginSidebarViewProps & { controller: PluginClientContext["sidebarView"] }) {
+	const { t } = useLabels();
+	const [simple, setSimple] = useStored("icon-sidebar.simple", false);
+	const days = useRecentDays();
+	const mode = { simple, toggle: () => setSimple((v) => !v) };
+	const toast = useToast();
+	useEffect(() => {
+		if (typeof document === "undefined") return;
+		const menu = (event: MouseEvent) => {
+			const target = event.target as Element;
+			if (target.closest?.('input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+			const session = target.closest?.('[data-testid^="radar-session-"]')?.getAttribute("data-testid");
+			if (session) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				const [hostId, id] = JSON.parse(decodeURIComponent(session.slice("radar-session-".length))) as [string, string];
+				const ref: AgentRef = { kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) };
+				void agentTabMenu(ref, event.clientX, event.clientY, navigation.openAgent, t).catch((error) => toast.error(String(error)));
+				return;
+			}
+			const row = target.closest?.('[data-testid^="radar-row-"]');
+			const key = row?.getAttribute("data-testid")?.slice("radar-row-".length);
+			if (!key) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			void workspaceMenu(controller, key, event.clientX, event.clientY, theme.colors.foreground, fs(theme).meta + 1, theme.colors.surface0, theme.colors.accent, t).catch((error) => toast.error(String(error)));
+		};
+		window.addEventListener("contextmenu", menu, true);
+		return () => window.removeEventListener("contextmenu", menu, true);
+	}, [controller, toast, theme, navigation.openAgent, t]);
+	useNow(30_000);
+	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
+	const pinned = useWorkspaces({ where: (item) => !item.background && Boolean(item.pinnedAt), orderBy: byRecent });
+	const rest = useWorkspaces({ where: (item) => !item.background && !item.pinnedAt && !item.archivingAt, orderBy: byRecent });
+	const workspaceByKey = new Map([...pinned, ...rest].map((ref) => [ref.key, ref]));
+	const visible = new Set(workspaceByKey.keys());
+	const now = Date.now();
+	// Group once per sidebar. Rows only partition their own sessions when expanded.
+	const sessionGroups = useAgents({
+		where: (agent) => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId,
+		orderBy: agentRecent,
+		groupBy: (agent) => agent.workspace.key,
+	});
+	const sessionsByKey = new Map(sessionGroups.map(group => [group.key, group.items]));
+	const activeSessions = new Set(useAgents({ where: (agent) => activityOf(agent) !== null }).map(ref => ref.key));
+	const childGroups = useWorkspaces({
+		where: (item) => !!item.parentWorkspace && (item.indicator === "running" || item.indicator === "waiting"),
+		groupBy: (item) => item.parentWorkspace!.key,
+	});
+	const childCounts = new Map(childGroups.map(group => [group.key, group.items.length]));
+	const recentGroups = useAgents({
+		groupBy: (agent) => agent.workspace.key,
+		where: (agent) => !agent.background && !agent.parentAgentId && agent.status !== "closed"
+			&& (activityOf(agent) !== null || isRecent(agent.lastActivityAt, days, now)),
+	});
+	const colored = new Set(recentGroups.map((group) => group.key));
+	const groups = {
+		permission: useActivity("permission", visible),
+		error: useActivity("error", visible),
+		running: useActivity("running", visible),
+		waiting: useActivity("waiting", visible),
+		finished: useActivity("finished", visible),
+	};
+	const kinds = (Object.keys(groups) as Activity[]).filter((kind) => groups[kind].count);
+	const [focus, setFocus] = useState<Activity | null>(null);
+	const empty = focus !== null && !groups[focus].count;
+	useEffect(() => {
+		if (empty) setFocus(null);
+	}, [empty]);
+	const [closed, setClosed] = useStored<Record<string, boolean>>("icon-sidebar.closed", {});
+	const [held, setHeld] = useStored<string[]>("icon-sidebar.held", []);
+	// 행을 누르면 그 워크스페이스만 펼친다(다른 행을 누르면 접힘). 화살표로 펼친 것은 계속 남는다.
+	const [auto, setAuto] = useState<string | null>(null);
+	const activeKey = active.workspace?.key ?? null;
+	const activeAgentKey = active.agent?.key ?? null;
+	useEffect(() => {
+		if (activeKey) setAuto(activeKey);
+	}, [activeKey]);
+	const open = (ref: WorkspaceRef) => {
+		setAuto((cur) => (cur === ref.key && activeKey === ref.key ? null : ref.key));
+		navigation.openWorkspace(ref);
+	};
+	const toggleHold = (key: string) => {
+		const isHeld = held.includes(key);
+		setHeld((list) => (isHeld || auto === key ? list.filter((k) => k !== key) : [...list, key]));
+		if (auto === key) setAuto(null);
+	};
+	const list = (refs: readonly WorkspaceRef[], group: string) =>
+		<OrderedList group={group} theme={theme} items={refs} render={(reference) => (
+			<WorkspaceRow
+				key={reference.key}
+				reference={reference}
+				sessions={sessionsByKey.get(reference.key) ?? []} activeSessions={activeSessions}
+				childCount={childCounts.get(reference.key) ?? 0}
+				recent={colored.has(reference.key)} days={days} now={now}
+				simple={simple}
+				selected={reference.key === activeKey}
+				activeAgentKey={activeAgentKey}
+				expanded={auto === reference.key || held.includes(reference.key)}
+				theme={theme}
+				onOpen={open}
+				onToggleHold={toggleHold}
+				onOpenAgent={navigation.openAgent}
+			/>
+		)} />;
+	return (
+		<View testID="radar-list" style={{ flex: 1 }}>
+			{kinds.length > 0 && (
+				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, paddingHorizontal: 8, paddingTop: 6 }}>
+					{kinds.map((kind) => {
+						const [key, color, icon] = activityLabels[kind];
+						const label = t(key);
+						return (
+							<Pressable key={kind} accessibilityRole="button"
+								accessibilityLabel={`${label} · ${t("session")} ${groups[kind].count}`}
+								accessibilityState={{ expanded: focus === kind }}
+								onPress={() => setFocus(focus === kind ? null : kind)}
+								style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0, minWidth: kinds.length === 4 ? "46%" : undefined, flexGrow: kinds.length === 4 ? 1 : 0, paddingHorizontal: 7, minHeight: 30, borderRadius: 7, backgroundColor: focus === kind ? theme.colors.surface2 : theme.colors.surface1 }}>
+								<Icon name={icon} size={13} color={color} />
+								<Text numberOfLines={1} style={{ flexGrow: 1, fontSize: fs(theme).meta, color: theme.colors.foreground }}>{label} {groups[kind].count}</Text>
+								<Icon name={focus === kind ? "ChevronDown" : "ChevronRight"} size={17} color={theme.colors.accent} />
+							</Pressable>
+						);
+					})}
+				</View>
+			)}
+			{focus && !empty && (
+				<View testID="radar-activity-card" style={{ maxHeight: "36%", flexShrink: 1, marginLeft: 12, marginRight: 18, marginTop: 6, marginBottom: 5,
+					borderRadius: 9, backgroundColor: theme.colors.surface1, overflow: "hidden" }}>
+					<View style={{ height: 1, marginHorizontal: 9, opacity: 0.62, backgroundColor: activityLabels[focus][1] }} />
+					<ScrollView key={focus} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: simple ? 4 : 6, paddingHorizontal: 3 }}>
+						{focus === "waiting" && <Text style={{ paddingHorizontal: 9, paddingVertical: 4, color: theme.colors.foregroundMuted, fontSize: fs(theme).meta }}>{t("backgroundHint")}</Text>}
+						{groups[focus].folders.map(({ key, items }, index) => {
+							const workspace = workspaceByKey.get(key);
+							return workspace && <View key={key}>
+								{index > 0 && <View style={{ height: 1, marginHorizontal: 10, marginVertical: simple ? 2 : 4, backgroundColor: theme.colors.border }} />}
+								<ActivityFolder simple={simple} workspace={workspace} sessions={items}
+									activeKey={activeAgentKey} theme={theme} onOpen={navigation.openAgent} />
+							</View>;
+						})}
+					</ScrollView>
+				</View>
+			)}
+			<ScrollView testID="radar-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+				{pinned.length ? (
+					<>
+						<Section mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />
+						{closed.pinned ? null : list(pinned, "pinned")}
+					</>
+				) : null}
+				<Section mode={pinned.length ? undefined : mode} title={t("workspaces")} count={rest.length} collapsed={!!closed.rest} theme={theme} onToggle={() => setClosed((s) => ({ ...s, rest: !s.rest }))} />
+				{closed.rest ? null : list(rest, "rest")}
+			</ScrollView>
+		</View>
+	);
+}

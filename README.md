@@ -9,7 +9,7 @@
 Mira requires Paseo 0.21.5 or later. Plugins run on your Paseo host. Review the source before you install Mira.
 
 ```sh
-paseo plugin add git:june-oh/paseo-mira --ref v1.0.0
+paseo plugin add git:june-oh/paseo-mira --ref v1.0.1
 ```
 
 Open **Settings → Sidebar → View** and choose **Icon sidebar**.
@@ -36,7 +36,7 @@ If a deployment stalls while you're reviewing another project, select **Approval
 
 Mira counts each agent once and leaves out child agents and hidden helpers.
 
-## Pin the plugins you use
+## Pin the plugins you use on desktop
 
 Expand **Plugins**, pin your favorites and collapse the list. Here, Agent Observatory and Tasks stay visible. Two more workspaces now fit on screen.
 
@@ -59,6 +59,8 @@ Mira saves icons and tags in workspace metadata on your Paseo host. This device 
 Mira uses a temporary background agent for classification. It tries to delete that agent with the Paseo CLI when the request ends. If that fails, it tries to archive the agent.
 
 ## Compatibility
+
+On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira. We confirmed scrolling on an iPhone. Plugin pinning is available only on desktop.
 
 We tested Mira on Windows. We haven't verified macOS or Linux. Mira follows Paseo's language setting for English, Korean, Japanese and Simplified Chinese. Plugin pinning, right-click menus and drag sorting depend on Paseo's desktop layout and may break after an update.
 

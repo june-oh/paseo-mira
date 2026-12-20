@@ -10,16 +10,16 @@
     "paseo": ">=0.21.5"
   },
   "name": "Mira for Paseo",
-  "description": "Tell similar workspaces apart with icons and service badges. See which agents need approval and keep pinned plugins visible when you collapse the list.",
+  "description": "Tell similar workspaces apart with icons and service badges. Find agents waiting for approval. On desktop, keep pins visible when you collapse Plugins.",
   "translations": {
     "ko": {
-      "description": "아이콘과 서비스 배지로 이름이 비슷한 워크스페이스를 구분하세요. 승인을 기다리는 에이전트를 확인하고 플러그인 목록을 접어도 자주 쓰는 항목은 고정해 둘 수 있습니다."
+      "description": "아이콘과 서비스 배지로 이름이 비슷한 워크스페이스를 구분하세요. 승인을 기다리는 에이전트를 확인하고 데스크톱에서는 플러그인 목록을 접어도 자주 쓰는 항목은 고정해 둘 수 있습니다."
     },
     "ja": {
-      "description": "アイコンとサービスのバッジで、名前が似ているワークスペースを見分けられます。承認待ちのエージェントを確認でき、プラグイン一覧を折りたたんでもピン留めした項目は残ります。"
+      "description": "アイコンとサービスのバッジで、名前が似ているワークスペースを見分けられます。承認待ちのエージェントを確認でき、デスクトップではプラグイン一覧を折りたたんでもピン留めした項目は残ります。"
     },
     "zh-CN": {
-      "description": "用图标和服务徽章区分名称相似的工作区，查看哪些 Agent 正在等待批准。收起插件列表后，置顶的插件仍然可见。"
+      "description": "用图标和服务徽章区分名称相似的工作区，查看哪些 Agent 正在等待批准。在桌面端，收起插件列表后，置顶的插件仍然可见。"
     }
   },
   "icon": "assets/icon.png"

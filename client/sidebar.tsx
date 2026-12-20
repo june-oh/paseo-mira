@@ -23,7 +23,7 @@ import {
 	useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, Modal, ProjectIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
 import { classifyOne } from "../shared/classify";
@@ -66,11 +66,12 @@ function ago(iso: string | null, t: Translate, locale: string): string {
 }
 
 function useNow(ms: number) {
-	const [, tick] = useState(0);
+	const [now, tick] = useState(Date.now);
 	useEffect(() => {
-		const id = setInterval(() => tick((n) => n + 1), ms);
+		const id = setInterval(() => tick(Date.now()), ms);
 		return () => clearInterval(id);
 	}, [ms]);
+	return now;
 }
 
 // ---------- 아이콘 ----------
@@ -450,6 +451,28 @@ function ActivityFolder({ workspace, ...list }: SessionListProps & { workspace: 
 }
 
 // ---------- 행 ----------
+// Only expanded rows need subscriptions to the host's tab layout.
+function ExpandedSessions({ reference, sessions, activeSessions, simple, activeAgentKey, theme, onOpenAgent }: {
+	reference: WorkspaceRef; sessions: readonly AgentRef[]; activeSessions: ReadonlySet<string>;
+	simple: boolean; activeAgentKey: string | null; theme: Theme; onOpenAgent: (ref: AgentRef) => void;
+}) {
+	const { t } = useLabels();
+	const tabs = useWorkspaceLayout(reference.id, (layout) => layout.tabs
+	.filter((tab) => tab.panelId === "paseo/agent").map((tab) => tab.params.agentId));
+	const agents: AgentRef[] = [], history: AgentRef[] = [];
+	const openTabs = new Set(tabs);
+	for (const ref of sessions) {
+		const current = ref.key === activeAgentKey || openTabs.has(ref.id) || activeSessions.has(ref.key);
+		(current ? agents : history).push(ref);
+	}
+	return (
+		<>
+			{agents.length > 0 && <SessionList simple={simple} group={`tabs.${reference.key}`} sessions={agents} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+			{history.length > 0 && <SessionGroup simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+		</>
+	);
+}
+
 const WorkspaceRow = memo(function WorkspaceRow({
 	reference, sessions, activeSessions, childCount,
 	recent, days, now,
@@ -488,16 +511,6 @@ const WorkspaceRow = memo(function WorkspaceRow({
 			brand: item.metadata?.brand ?? null,
 		}),
 	);
-	const tabs = useWorkspaceLayout(reference.id, (layout) => layout.tabs
-		.filter((tab) => tab.panelId === "paseo/agent").map((tab) => tab.params.agentId));
-	const agents: AgentRef[] = [], history: AgentRef[] = [];
-	if (expanded && sessions.length > 1) {
-		const openTabs = new Set(tabs);
-		for (const ref of sessions) {
-			const current = ref.key === activeAgentKey || openTabs.has(ref.id) || activeSessions.has(ref.key);
-			(current ? agents : history).push(ref);
-		}
-	}
 	const [hover, setHover] = useState(false);
 	const [picking, setPicking] = useState(false);
 	if (!ws) return null;
@@ -512,7 +525,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 	const total = sessions.length;
 	const foldable = total > 1;
 	const open = expanded && foldable;
-	const parentSelected = selected && !(open && agents.some((ref) => ref.key === activeAgentKey));
+	const parentSelected = selected && !(open && sessions.some((ref) => ref.key === activeAgentKey));
 	const muted = !recent && data.indicator === "done" && !childCount && !isRecent(data.at, days, now);
 	const rowBg = parentSelected ? theme.colors.surface2 : hover ? theme.colors.surface1 : "transparent";
 	const ring = parentSelected ? theme.colors.surface2 : theme.colors.surface0;
@@ -524,7 +537,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 				onPress={() => onOpen(reference)}
 				onHoverIn={() => setHover(true)}
 				onHoverOut={() => setHover(false)}
-				style={{ flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginHorizontal: 7, borderRadius: 7, backgroundColor: rowBg }}
+				style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginHorizontal: 7, borderRadius: 7, backgroundColor: pressed ? theme.colors.surface2 : rowBg })}
 			>
 				<Pressable
 					accessibilityRole="button"
@@ -575,8 +588,8 @@ const WorkspaceRow = memo(function WorkspaceRow({
 					/>
 				) : null}
 			</Pressable>
-			{open && agents.length > 0 && <SessionList simple={simple} group={`tabs.${reference.key}`} sessions={agents} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
-			{open && history.length > 0 && <SessionGroup simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+			{open && <ExpandedSessions reference={reference} sessions={sessions} activeSessions={activeSessions}
+				simple={simple} activeAgentKey={activeAgentKey} theme={theme} onOpenAgent={onOpenAgent} />}
 		</View>
 	);
 });
@@ -606,23 +619,22 @@ function Section({ title, count, collapsed, onToggle, theme, mode }: { mode?: { 
 
 // 접힘·펼쳐 두기 상태는 창을 다시 열어도 남도록 저장한다(웹·데스크톱).
 function useStored<T>(key: string, initial: T): [T, (update: (old: T) => T) => void] {
-	const storage = typeof globalThis !== "undefined" ? (globalThis as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage : undefined;
 	const [value, setValue] = useState<T>(() => {
 		try {
-			const raw = storage?.getItem(key);
+			const raw = globalThis.localStorage?.getItem(key);
 			return raw ? (JSON.parse(raw) as T) : initial;
 		} catch {
 			return initial;
 		}
 	});
-	const update = (fn: (old: T) => T) =>
+	const update = useCallback((fn: (old: T) => T) =>
 		setValue((old) => {
 			const next = fn(old);
 			try {
-				storage?.setItem(key, JSON.stringify(next));
+				globalThis.localStorage?.setItem(key, JSON.stringify(next));
 			} catch {}
 			return next;
-		});
+		}), [key]);
 	return [value, update];
 }
 
@@ -644,14 +656,14 @@ function useActivity(kind: Activity, visible: Set<string>) {
 	return { folders, count: folders.reduce((total, folder) => total + folder.items.length, 0) };
 }
 
-export function BrandSidebar({ theme, active, navigation, controller }: PluginSidebarViewProps & { controller: PluginClientContext["sidebarView"] }) {
+export function BrandSidebar({ layout, theme, active, navigation, controller }: PluginSidebarViewProps & { controller: PluginClientContext["sidebarView"] }) {
 	const { t } = useLabels();
 	const [simple, setSimple] = useStored("icon-sidebar.simple", false);
 	const days = useRecentDays();
 	const mode = { simple, toggle: () => setSimple((v) => !v) };
 	const toast = useToast();
 	useEffect(() => {
-		if (typeof document === "undefined") return;
+		if (typeof document === "undefined" || typeof window === "undefined" || typeof window.addEventListener !== "function" || typeof window.removeEventListener !== "function") return;
 		const menu = (event: MouseEvent) => {
 			const target = event.target as Element;
 			if (target.closest?.('input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
@@ -674,13 +686,17 @@ export function BrandSidebar({ theme, active, navigation, controller }: PluginSi
 		window.addEventListener("contextmenu", menu, true);
 		return () => window.removeEventListener("contextmenu", menu, true);
 	}, [controller, toast, theme, navigation.openAgent, t]);
-	useNow(30_000);
 	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
+	const data = useSidebarData(days);
+	return <SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} />;
+}
+
+function useSidebarData(days: number) {
+	const now = useNow(30_000);
 	const pinned = useWorkspaces({ where: (item) => !item.background && Boolean(item.pinnedAt), orderBy: byRecent });
 	const rest = useWorkspaces({ where: (item) => !item.background && !item.pinnedAt && !item.archivingAt, orderBy: byRecent });
 	const workspaceByKey = new Map([...pinned, ...rest].map((ref) => [ref.key, ref]));
 	const visible = new Set(workspaceByKey.keys());
-	const now = Date.now();
 	// Group once per sidebar. Rows only partition their own sessions when expanded.
 	const sessionGroups = useAgents({
 		where: (agent) => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId,
@@ -688,7 +704,8 @@ export function BrandSidebar({ theme, active, navigation, controller }: PluginSi
 		groupBy: (agent) => agent.workspace.key,
 	});
 	const sessionsByKey = new Map(sessionGroups.map(group => [group.key, group.items]));
-	const activeSessions = new Set(useAgents({ where: (agent) => activityOf(agent) !== null }).map(ref => ref.key));
+	const activeRefs = useAgents({ where: (agent) => activityOf(agent) !== null });
+	const activeSessions = useMemo(() => new Set(activeRefs.map(ref => ref.key)), [activeRefs]);
 	const childGroups = useWorkspaces({
 		where: (item) => !!item.parentWorkspace && (item.indicator === "running" || item.indicator === "waiting"),
 		groupBy: (item) => item.parentWorkspace!.key,
@@ -707,6 +724,26 @@ export function BrandSidebar({ theme, active, navigation, controller }: PluginSi
 		waiting: useActivity("waiting", visible),
 		finished: useActivity("finished", visible),
 	};
+	return { pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
+}
+
+const noSessions: readonly AgentRef[] = [];
+const noActivity: ReadonlySet<string> = new Set();
+
+// Stable row handlers with the latest committed navigation and expansion state.
+function useRowAction<T,>(action: (value: T) => void) {
+	const latest = useRef(action);
+	useLayoutEffect(() => { latest.current = action; }, [action]);
+	return useCallback((value: T) => latest.current(value), []);
+}
+
+function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
+	Pick<PluginSidebarViewProps, "layout" | "theme" | "active" | "navigation"> & {
+		data: ReturnType<typeof useSidebarData>; mode: { simple: boolean; toggle: () => void }; days: number;
+	}) {
+	const { t } = useLabels();
+	const { simple } = mode;
+	const { pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now } = data;
 	const kinds = (Object.keys(groups) as Activity[]).filter((kind) => groups[kind].count);
 	const [focus, setFocus] = useState<Activity | null>(null);
 	const empty = focus !== null && !groups[focus].count;
@@ -722,35 +759,43 @@ export function BrandSidebar({ theme, active, navigation, controller }: PluginSi
 	useEffect(() => {
 		if (activeKey) setAuto(activeKey);
 	}, [activeKey]);
-	const open = (ref: WorkspaceRef) => {
+	const open = useRowAction((ref: WorkspaceRef) => {
 		setAuto((cur) => (cur === ref.key && activeKey === ref.key ? null : ref.key));
 		navigation.openWorkspace(ref);
-	};
-	const toggleHold = (key: string) => {
+	});
+	const openAgent = useRowAction((ref: AgentRef) => navigation.openAgent(ref));
+	const toggleHold = useRowAction((key: string) => {
 		const isHeld = held.includes(key);
 		setHeld((list) => (isHeld || auto === key ? list.filter((k) => k !== key) : [...list, key]));
 		if (auto === key) setAuto(null);
-	};
+	});
+	const expandedKeys = new Set(held);
+	if (auto) expandedKeys.add(auto);
 	const list = (refs: readonly WorkspaceRef[], group: string) =>
 		<OrderedList group={group} theme={theme} items={refs} render={(reference) => (
 			<WorkspaceRow
 				key={reference.key}
 				reference={reference}
-				sessions={sessionsByKey.get(reference.key) ?? []} activeSessions={activeSessions}
+				sessions={sessionsByKey.get(reference.key) ?? noSessions}
+				activeSessions={expandedKeys.has(reference.key) ? activeSessions : noActivity}
 				childCount={childCounts.get(reference.key) ?? 0}
 				recent={colored.has(reference.key)} days={days} now={now}
 				simple={simple}
 				selected={reference.key === activeKey}
-				activeAgentKey={activeAgentKey}
-				expanded={auto === reference.key || held.includes(reference.key)}
+				activeAgentKey={expandedKeys.has(reference.key) ? activeAgentKey : null}
+				expanded={expandedKeys.has(reference.key)}
 				theme={theme}
 				onOpen={open}
 				onToggleHold={toggleHold}
-				onOpenAgent={navigation.openAgent}
+				onOpenAgent={openAgent}
 			/>
 		)} />;
-	return (
-		<View testID="radar-list" style={{ flex: 1 }}>
+	// A phone drawer has a floating toolbar and little space below Paseo's header.
+	// Keep all of Mira in one vertical scroller so a swipe can start on any row.
+	const phone = layout?.compact || layout?.platform === "ios" || layout?.platform === "android";
+	const ActivityBody = phone ? View : ScrollView;
+	const activity = (
+		<>
 			{kinds.length > 0 && (
 				<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, paddingHorizontal: 8, paddingTop: 6 }}>
 					{kinds.map((kind) => {
@@ -771,23 +816,35 @@ export function BrandSidebar({ theme, active, navigation, controller }: PluginSi
 				</View>
 			)}
 			{focus && !empty && (
-				<View testID="radar-activity-card" style={{ maxHeight: "36%", flexShrink: 1, marginLeft: 12, marginRight: 18, marginTop: 6, marginBottom: 5,
+				<View testID="radar-activity-card" style={{ maxHeight: phone ? undefined : "36%", flexShrink: phone ? 0 : 1, marginLeft: 12, marginRight: 18, marginTop: 6, marginBottom: 5,
 					borderRadius: 9, backgroundColor: theme.colors.surface1, overflow: "hidden" }}>
 					<View style={{ height: 1, marginHorizontal: 9, opacity: 0.62, backgroundColor: activityLabels[focus][1] }} />
-					<ScrollView key={focus} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: simple ? 4 : 6, paddingHorizontal: 3 }}>
-						{focus === "waiting" && <Text style={{ paddingHorizontal: 9, paddingVertical: 4, color: theme.colors.foregroundMuted, fontSize: fs(theme).meta }}>{t("backgroundHint")}</Text>}
-						{groups[focus].folders.map(({ key, items }, index) => {
-							const workspace = workspaceByKey.get(key);
-							return workspace && <View key={key}>
-								{index > 0 && <View style={{ height: 1, marginHorizontal: 10, marginVertical: simple ? 2 : 4, backgroundColor: theme.colors.border }} />}
-								<ActivityFolder simple={simple} workspace={workspace} sessions={items}
-									activeKey={activeAgentKey} theme={theme} onOpen={navigation.openAgent} />
-							</View>;
-						})}
-					</ScrollView>
+					<ActivityBody key={focus} style={{ flexGrow: 0 }}>
+						<View style={{ paddingVertical: simple ? 4 : 6, paddingHorizontal: 3 }}>
+							{focus === "waiting" && <Text style={{ paddingHorizontal: 9, paddingVertical: 4, color: theme.colors.foregroundMuted, fontSize: fs(theme).meta }}>{t("backgroundHint")}</Text>}
+							{groups[focus].folders.map(({ key, items }, index) => {
+								const workspace = workspaceByKey.get(key);
+								return workspace && <View key={key}>
+									{index > 0 && <View style={{ height: 1, marginHorizontal: 10, marginVertical: simple ? 2 : 4, backgroundColor: theme.colors.border }} />}
+									<ActivityFolder simple={simple} workspace={workspace} sessions={items}
+										activeKey={activeAgentKey} theme={theme} onOpen={navigation.openAgent} />
+								</View>;
+							})}
+						</View>
+					</ActivityBody>
 				</View>
 			)}
-			<ScrollView testID="radar-scroll" style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
+		</>
+	);
+	return (
+		<View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
+			{!phone && activity}
+			<ScrollView testID="radar-scroll" style={{ flex: 1, minHeight: 0 }}
+				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
+				keyboardShouldPersistTaps="handled"
+				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}
+				contentContainerStyle={{ paddingBottom: phone ? 124 : 12 }}>
+				{phone && activity}
 				{pinned.length ? (
 					<>
 						<Section mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />

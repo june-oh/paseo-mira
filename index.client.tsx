@@ -1,27 +1,57 @@
+import { useLayoutEffect } from "react";
+import { View } from "react-native";
+import { phoneScroll } from "./client/phoneScroll";
 import { messages } from "./client/i18n";
-import { SidebarSettings } from "./client/appearance";
+import { PhoneViewToggle, SidebarSettings } from "./client/appearance";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { BrandBadges } from "./client/badge";
 import { ClassifySettingsScreen } from "./client/settings";
 import { BrandSidebar } from "./client/sidebar";
 
 export default function contribute(client: PluginClientContext) {
-	const removers: Array<() => void> = [];
+	const phone = phoneScroll(client.sidebarView);
+	const removers: Array<() => void> = [phone.dispose];
+	if (client.addSidebarHeaderItem) {
+		removers.push(client.addSidebarHeaderItem({
+			id: "mobile-scroll",
+			title: messages.message("mobileScroll"),
+			Component: ({ layout }) => {
+				useLayoutEffect(() => layout.compact ? phone.mountHeader() : undefined, [layout.compact]);
+				return null;
+			},
+		}));
+	}
 	if (client.addWorkspaceRowBadgeItem) {
 		removers.push(
 			client.addWorkspaceRowBadgeItem({ id: "brand", title: messages.message("badges"), icon: "Tag", Component: BrandBadges }),
 		);
+	}
+	if (client.addSidebarFooterItem) {
+		removers.push(client.addSidebarFooterItem({
+			id: "mobile-view",
+			title: messages.message("switchView"),
+			Component: (props) => <PhoneViewToggle {...props} controller={phone.preference} />,
+		}));
 	}
 	removers.push(
 		client.addSidebarView({
 			id: "brand-sidebar",
 			title: messages.message("sidebar"),
 			description: messages.message("description"),
-			Component: (props) => <BrandSidebar {...props} controller={client.sidebarView} />,
+			Component: (props) => {
+				const compact = props.layout.compact;
+				useLayoutEffect(() => {
+					if (compact) return () => phone.measure(0, 0);
+				}, [compact]);
+				const sidebar = <BrandSidebar {...props} controller={client.sidebarView} />;
+				if (!compact) return sidebar;
+				return <View style={{ flex: 1, minHeight: 0 }} onLayout={({ nativeEvent: { layout } }) =>
+					phone.measure(layout.width, layout.height)}>{sidebar}</View>;
+			},
 		}),
 	);
 	removers.push(
-		client.addSettingsScreen({ id: "appearance", title: messages.message("appearance"), icon: "Palette", Component: SidebarSettings }),
+		client.addSettingsScreen({ id: "appearance", title: messages.message("appearance"), icon: "Palette", Component: (props) => <SidebarSettings {...props} controller={phone.preference} /> }),
 		client.addSettingsScreen({ id: "classify", title: messages.message("classification"), icon: "Sparkles", Component: ClassifySettingsScreen }),
 	);
 	return () => {

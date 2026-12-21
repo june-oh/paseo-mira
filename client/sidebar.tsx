@@ -387,51 +387,121 @@ type SessionListProps = {
 type Requests = ReadonlyMap<string, "permission" | "question">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
-const PhoneNavigation = createContext<PluginSidebarViewProps["navigation"] | null>(null);
+const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
+const trayWidth = 144;
 
 function useRowMenu() {
-	const navigation = useContext(PhoneNavigation);
+	const owner = useContext(PhoneActions);
 	const { t } = useLabels();
-	const [visible, show] = useState(false);
+	const [width, setWidth] = useState(0);
 	const gesture = useRef(new RowGesture()).current;
-	const props: React.ComponentProps<typeof Pressable> = !navigation ? {} : {
+	const close = useCallback(() => setWidth(0), []);
+	useEffect(() => () => {
+		if (owner?.current === close) owner.current = null;
+	}, [owner, close]);
+	function reveal(distance: number) {
+		if (!owner) return;
+		if (distance && owner.current !== close) {
+			owner.current?.();
+			owner.current = close;
+		}
+		setWidth(distance);
+	}
+	const props: React.ComponentProps<typeof Pressable> = !owner ? {} : {
 		accessibilityHint: t("rowHint"),
-		onLongPress: () => { if (gesture.hold()) show(true); },
-		onTouchStart: ({nativeEvent: e}) => gesture.start(e.pageX, e.pageY, e.touches.length),
-		onTouchMove: ({nativeEvent: e}) => gesture.move(e.pageX, e.pageY, e.touches.length),
-		onTouchEnd: () => { if (gesture.finish()) show(true); },
-		onTouchCancel: () => gesture.cancel(),
+		onLongPress: () => { if (gesture.hold()) reveal(trayWidth); },
+		onTouchStart: ({nativeEvent: e}) => {
+			if (owner.current !== close) owner.current?.();
+			gesture.start(e.touches[0]?.pageX ?? e.pageX, e.touches[0]?.pageY ?? e.pageY, e.touches.length);
+		},
+		onTouchMove: ({nativeEvent: e}) => {
+			gesture.move(e.touches[0]?.pageX ?? e.pageX, e.touches[0]?.pageY ?? e.pageY, e.touches.length);
+			if (!gesture.canPress) reveal(gesture.distance);
+		},
+		onTouchEnd: () => {
+			if (gesture.finish()) reveal(trayWidth);
+			else if (!gesture.canPress && width < trayWidth) close();
+		},
+		onTouchCancel: () => { gesture.cancel(); close(); },
 	};
 	function press(action: () => void) {
-		if (!navigation || gesture.canPress) action();
+		if (owner && !gesture.canPress) return;
+		if (width) close();
+		else action();
 	}
-	return {navigation, visible, props, press, close: () => show(false)};
+	return {width, props, press, close};
 }
 
-function RowMenu({ title, theme, close, open, edit, agentId }: {
-	title: string; theme: Theme; close: () => void; open: () => void; edit?: () => void; agentId?: string;
+type RowTarget = {workspace: WorkspaceRef; pinned: boolean; edit: () => void} | {agent: AgentRef};
+
+function RowActions({ title, theme, close, width, target }: {
+	title: string; theme: Theme; close: () => void; width: number; target: RowTarget;
 }) {
 	const { t } = useLabels();
 	const toast = useToast();
-	const copy = async (value: string) => {
-		try { await copyText(value); toast.show(t("copied")); }
-		catch { toast.error(t("copyFailed")); }
+	const paseo = usePaseo();
+	const [confirm, setConfirm] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const lock = useRef(false);
+	const run = async (fn: () => Promise<void>) => {
+		if (lock.current) return;
+		lock.current = true;
+		setBusy(true);
+		try {
+			await fn();
+			close();
+		} catch {
+			toast.error(t("actionFailed"));
+		} finally {
+			lock.current = false;
+			setBusy(false);
+			setConfirm(false);
+		}
 	};
-	const action = (icon: string, label: string, run: () => void) =>
-		<Pressable accessibilityRole="button" onPress={() => { close(); run(); }}
-			style={{minHeight:48, flexDirection:"row", alignItems:"center", gap:12, paddingHorizontal:12}}>
-			<Icon name={icon} size={18} color={theme.colors.foregroundMuted} />
-			<Text style={{color:theme.colors.foreground, fontSize:15}}>{label}</Text>
+	const copy = async (value: string) => { await copyText(value); toast.show(t("copied")); };
+	const archive = () => run(async () => {
+		if ("workspace" in target) {
+			const result = await paseo.workspaces.ref(target.workspace).archive();
+			if (result.error || !result.archivedAt) throw Error("archive");
+		} else {
+			await paseo.agents.ref(target.agent).archive();
+		}
+	});
+	const action = (icon: string, label: string, color: string, press: () => void) =>
+		<Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy || width < trayWidth}
+			onPress={press} style={({pressed}) => ({width:48, minHeight:44, alignItems:"center", justifyContent:"center",
+				backgroundColor:color, opacity:pressed || busy ? 0.72 : 1})}>
+			<Icon name={icon} size={20} color="#ffffff" />
 		</Pressable>;
-	return <Modal title={title} open onOpenChange={value => { if (!value) close(); }}>
-		<Modal.Content contentContainerStyle={{padding:12}}>
-			{action("ArrowUpRight", t("openRow"), open)}
-			{edit && action("Palette", t("edit"), edit)}
-			{action("Copy", t("copyTitle"), () => void copy(title))}
-			{agentId && action("Hash", t("copyId"), () => void copy(agentId))}
-			{action("X", t("cancel"), close)}
-		</Modal.Content>
-	</Modal>;
+	return <View style={{width, overflow:"hidden", borderRadius:9, alignSelf:"stretch"}}>
+		<View style={{width:trayWidth, flex:1, flexDirection:"row", minHeight:44, marginLeft:width-trayWidth}}>
+			{"workspace" in target ? <>
+				{action(target.pinned ? "PinOff" : "Pin", t(target.pinned ? "unpin" : "pin"), "#2563c5",
+					() => void run(async () => { await paseo.workspaces.ref(target.workspace).setPinned(!target.pinned); }))}
+				{action("Palette", t("edit"), "#08796f", () => { close(); target.edit(); })}
+			</> : <>
+				{action("Copy", t("copyTitle"), "#2563c5", () => void run(() => copy(title)))}
+				{action("Hash", t("copyId"), "#08796f", () => void run(() => copy(target.agent.id)))}
+			</>}
+			{action("Archive", t("archiveRow"), "#be4823", () => setConfirm(true))}
+		</View>
+		{confirm && <Modal title={t("archiveRow")} open onOpenChange={open => { if (!open && !busy) setConfirm(false); }}>
+			<Modal.Content contentContainerStyle={{gap:14,padding:18}}>
+				<Text style={{color:theme.colors.foreground,fontWeight:"600"}}>{title}</Text>
+				<Text style={{color:theme.colors.foregroundMuted}}>{t("workspace" in target ? "askWorkspace" : "askChat")}</Text>
+				<View style={{flexDirection:"row",gap:10}}>
+					<Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirm(false)}
+						style={{flex:1,minHeight:46,borderRadius:10,alignItems:"center",justifyContent:"center",backgroundColor:theme.colors.surface2}}>
+						<Text style={{color:theme.colors.foreground}}>{t("cancel")}</Text>
+					</Pressable>
+					<Pressable accessibilityRole="button" disabled={busy} onPress={archive}
+						style={{flex:1,minHeight:46,borderRadius:10,alignItems:"center",justifyContent:"center",backgroundColor:"#be4823"}}>
+						<Text style={{color:"#fff",fontWeight:"600"}}>{t("archiveRow")}</Text>
+					</Pressable>
+				</View>
+			</Modal.Content>
+		</Modal>}
+	</View>;
 }
 
 const ShortNames = createContext<unknown>(null);
@@ -451,15 +521,16 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const status = data.activity ? activityLabels[data.activity] : null;
 	const color = selected ? foreground : foregroundMuted;
 	return (
-		<View testID={`radar-session-${encodeURIComponent(JSON.stringify([reference.hostId, reference.id]))}`} style={{ flexDirection: "row", paddingLeft: (card ? 9 : 14) + ICON / 2, paddingRight: 7 }}>
+		<View testID={`radar-session-${encodeURIComponent(JSON.stringify([reference.hostId, reference.id]))}`} style={{ flexDirection: "row", paddingLeft: (card ? 9 : 14) + ICON / 2, paddingRight: 7, overflow:"hidden" }}>
 			<View style={{ width: 16, opacity: 0.55 }}>
 				<View style={{ flex: 1, borderLeftWidth: 1, borderBottomWidth: 1, borderColor: foregroundMuted, marginRight: 3, borderBottomLeftRadius: last ? 4 : 0 }} />
 				<View style={{ flex: 1, borderLeftWidth: last ? 0 : 1, borderColor: foregroundMuted }} />
 			</View>
+			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close} target={{agent:reference}} />}
 			<Pressable accessibilityRole="button" accessibilityState={{ selected }}
 				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${status ? ", " + t(status[0]) : ""}`}
 				{...menu.props} onPress={() => menu.press(() => onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
-				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7, minHeight: simple ? 22 : 28, paddingLeft: 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
+				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7, marginRight: -menu.width, minHeight: simple ? 22 : 28, paddingLeft: 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				<Icon name="MessageSquareText" size={13} color={color} />
 				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: fs(theme).meta + 1, color, fontWeight: selected ? "600" : "400" }}>{sidebarTitle(data.title, locale, names, reference.id)}</Text>
 				{status && (data.activity === "permission" || data.activity === "question"
@@ -467,7 +538,6 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 					: <Icon name={status[2]} color={status[1]} size={13} />)}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(data.at, t, locale)}</Text>
 			</Pressable>
-			{menu.visible && <RowMenu title={data.title} theme={theme} close={menu.close} open={() => onOpen(reference)} agentId={reference.id} />}
 		</View>
 	);
 });
@@ -571,6 +641,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 			at: recency(item),
 			icon: typeof item.metadata?.icon === "string" ? item.metadata.icon : null,
 			names: item.metadata?.miraTitles,
+			pinned: Boolean(item.pinnedAt),
 			category: item.metadata?.category ?? null,
 			brand: item.metadata?.brand ?? null,
 		}),
@@ -581,7 +652,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 	if (!ws) return null;
 	const data = JSON.parse(ws) as {
 		title: string; project: Snapshot["project"] | null; projectName: string; indicator: Snapshot["indicator"]; indicatorLabel: string | null;
-		at: string; names?: unknown; icon: string | null; category: unknown; brand: unknown;
+		at: string; pinned: boolean; names?: unknown; icon: string | null; category: unknown; brand: unknown;
 	};
 	const cats = readList(data.category).filter((name) => CATEGORIES[name]);
 	const brands = readList(data.brand);
@@ -596,6 +667,9 @@ const WorkspaceRow = memo(function WorkspaceRow({
 	const ring = parentSelected ? theme.colors.surface2 : theme.colors.surface0;
 	return (
 		<View testID={`radar-row-${reference.hostId}:${reference.id}`}>
+			<View style={{flexDirection:"row", alignItems:"stretch", overflow:"hidden"}}>
+			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close}
+				target={{workspace:reference,pinned:data.pinned,edit:()=>setPicking(true)}} />}
 			<Pressable
 				accessibilityRole="button"
 				accessibilityState={foldable ? { expanded: open } : undefined}
@@ -603,7 +677,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 				{...menu.props} onPress={() => menu.press(() => onOpen(reference))}
 				onHoverIn={() => setHover(true)}
 				onHoverOut={() => setHover(false)}
-				style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginHorizontal: 7, borderRadius: 7, backgroundColor: pressed ? theme.colors.surface2 : rowBg })}
+				style={({ pressed }) => ({ flex:1, minWidth:0, flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginLeft: 7, marginRight: 7 - menu.width, borderRadius: 7, backgroundColor: pressed ? theme.colors.surface2 : rowBg })}
 			>
 				<Pressable
 					accessibilityRole="button"
@@ -654,7 +728,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 					/>
 				) : null}
 			</Pressable>
-			{menu.visible && <RowMenu title={data.title} theme={theme} close={menu.close} open={() => menu.navigation?.openWorkspace(reference)} edit={() => setPicking(true)} />}
+			</View>
 			{open && <ShortNames.Provider value={data.names}><ExpandedSessions reference={reference} sessions={sessions} activeSessions={activeSessions}
 				simple={simple} activeAgentKey={activeAgentKey} theme={theme} onOpenAgent={onOpenAgent} /></ShortNames.Provider>}
 		</View>
@@ -887,6 +961,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		)} />;
 	// A phone drawer has a floating toolbar and little space below Paseo's header.
 	// Keep all of Mira in one vertical scroller so a swipe can start on any row.
+	const tray = useRef<(() => void) | null>(null);
 	const nativePhone = layout?.platform === "ios" || layout?.platform === "android";
 	const phone = layout?.compact || nativePhone;
 	const ActivityBody = phone ? View : ScrollView;
@@ -933,9 +1008,9 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		</>
 	);
 	return (
-		<PhoneNavigation.Provider value={nativePhone ? navigation : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
+		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{!phone && activity}
-			<ScrollView testID="radar-scroll" style={{ flex: 1, minHeight: 0 }}
+			<ScrollView testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
 				keyboardShouldPersistTaps="handled"
 				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}
@@ -950,6 +1025,6 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				<Section mode={pinned.length ? undefined : mode} title={t("workspaces")} count={rest.length} collapsed={!!closed.rest} theme={theme} onToggle={() => setClosed((s) => ({ ...s, rest: !s.rest }))} />
 				{closed.rest ? null : list(rest, "rest")}
 			</ScrollView>
-		</View></PhoneNavigation.Provider>
+		</View></PhoneActions.Provider>
 	);
 }

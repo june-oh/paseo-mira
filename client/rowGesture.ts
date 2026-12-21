@@ -1,11 +1,11 @@
 // Observe touches without claiming the drawer or scroll view's responder.
 export class RowGesture {
 	private origin: { x: number; y: number } | null = null;
-	private ready = false;
+	distance = 0;
 	canPress = true;
 
 	start(x: number, y: number, fingers: number) {
-		this.ready = false;
+		this.distance = 0;
 		this.canPress = fingers === 1;
 		this.origin = this.canPress ? { x, y } : null;
 	}
@@ -16,17 +16,18 @@ export class RowGesture {
 		const dy = Math.abs(y - this.origin.y);
 		if (fingers !== 1) return this.cancel();
 		if (Math.max(Math.abs(dx), dy) < 10) {
-			this.ready = false;
+			this.distance = 0;
 			return;
 		}
 		this.canPress = false;
 		if (dx <= 0 || dy * 2 > dx) return this.cancel();
-		this.ready = dx >= 48;
+		this.distance = Math.min(dx, 144);
 	}
 
 	cancel() {
 		this.origin = null;
-		this.canPress = this.ready = false;
+		this.canPress = false;
+		this.distance = 0;
 	}
 
 	hold() {
@@ -36,9 +37,9 @@ export class RowGesture {
 	}
 
 	finish() {
-		const open = this.ready;
+		const open = this.distance >= 48;
 		this.origin = null;
-		this.ready = false;
+		this.distance = 0;
 		return open;
 	}
 }

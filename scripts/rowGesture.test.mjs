@@ -38,3 +38,15 @@ test("a hold opens the menu but a cancelled or reversed swipe does not", () => {
     assert.equal(row.finish(),false);
   }
 });
+
+test("the tray follows horizontal movement, caps at three actions and resets", () => {
+  const row = new RowGesture();
+  row.start(40, 80, 1);
+  row.move(73, 84, 1);
+  assert.equal(row.distance, 33);
+  row.move(350, 84, 1);
+  assert.equal(row.distance, 144);
+  row.move(61, 80, 1);
+  assert.equal(row.finish(), false);
+  assert.equal(row.distance, 0);
+});

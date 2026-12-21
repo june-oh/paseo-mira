@@ -8,10 +8,12 @@ Select a workspace icon to choose a topic, category or service logo. Search 305 
 
 ## Swipe right for actions on iOS and Android
 
-Swipe across a row **from left to right (→)** or press and hold it. The menu depends on what you touch.
+Swipe **from left to right (→)** or hold a row to reveal three actions on its left edge.
 
-- On a **workspace**, open it directly, change its icon or copy its title.
-- On a **chat**, open the conversation, copy its title or copy the agent ID.
+- **Workspace** · Pin or unpin the workspace, change its icon or archive it.
+- **Chat** · Copy the title, copy the agent ID or archive the chat.
+
+Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
 
 Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
 

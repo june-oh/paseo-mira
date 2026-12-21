@@ -1,10 +1,34 @@
 Mira adds icons and service badges to the Paseo sidebar. Two workspaces can both say **Research**. The arXiv badge tells you where you left your papers. Python and NVIDIA CUDA mark the training run.
 
+## Find a workspace by its tools
+
+Select a workspace to expand its chats. Mira opens a single chat directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
+
+Select a workspace icon to choose a topic, category or service logo. Search 305 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
+
+## Review completed chats in order
+
+Select **Completed** to review unread results one by one. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions.
+
+**Running** shows agents working on a reply. **Background** shows sessions with a command or monitor still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session appears once. Child agents and hidden helpers stay out of the list.
+
 ## Find the right chat before you send
 
 You start typing about GPU memory and realize you're still in a design chat. Select **Find chat** above the input. Mira compares your draft with open chat titles on the same host. Pick a match to copy the text into an empty draft. If the destination already has a draft, Mira opens it without overwriting it. The original stays where you wrote it. You decide when to send.
 
-**New in 1.1** · **Needs reply** separates questions from tool approvals. Active rows stay in place as agents report progress. If you left **Running** open, it comes back after you check **Completed** and return to a workspace.
+## Keep favorite plugins visible
+
+On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins stay visible. To find a conversation that needs permission, select **Approval** at the top of the sidebar.
+
+## Set up the sidebar
+
+Choose **Icon sidebar** in Paseo 0.21.5 or later. The interface follows the app language in English, Korean, Japanese and Simplified Chinese. The screenshots use English sample data. We tested the Windows desktop app. We have not verified macOS or Linux.
+
+On phones, swipe across a row from left to right (→) or press and hold it to open its menu. You can copy a title, change a workspace icon or copy an agent ID. Swipe from right to left (←) to close the drawer. We tested these menus with simulated touches.
+
+On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
+
+Drag items within a group to reorder them. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
 
 ## Keep the names you chose
 
@@ -12,23 +36,9 @@ Mira shortens the first request once for new chats and workspaces. Start a title
 
 Under **Shared AI model and automation**, choose one provider and model for classification, optional title refinement and chat matching. Mira puts recommended models first and hides options Paseo reports as unavailable. A fixed provider stays fixed.
 
-Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default and sends up to 60 characters of the first line when enabled. Provider charges may apply.
-
-On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins stay visible. To find a conversation that needs permission, select **Approval** at the top of the sidebar.
-
-**Running** shows agents working on a reply. **Background** shows sessions with a command or monitor still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session appears once. Child agents and hidden helpers stay out of the list.
-
-## Set up the sidebar
-
-Choose **Icon sidebar** in Paseo 0.21.5 or later. The interface follows the app language in English, Korean, Japanese and Simplified Chinese. The screenshots use English sample data. We tested the Windows desktop app. We have not verified macOS or Linux.
-
-On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
-
-Select a workspace icon to choose a topic, category or service logo. Search 305 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
-
-Drag items within a group to reorder them. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
-
 ## Data and model use
+
+Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default and sends up to 60 characters of the first line when enabled. Provider charges may apply.
 
 Icons and tags live in workspace metadata. This device remembers the order, display preferences and plugin pins. Desktop right-click menus, drag controls and plugin pinning depend on Paseo's sidebar layout. An update may affect them.
 

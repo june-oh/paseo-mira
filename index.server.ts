@@ -1,5 +1,5 @@
 import { rankedModels } from "./shared/routing";
-import { canName, initialTitle } from "./server/title";
+import { canName, categoryTitle, initialTitle } from "./server/title";
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { questionTracker } from "./server/questions";
@@ -99,9 +99,7 @@ export default function contribute(server: PluginServerContext) {
 		}),
 		server.addHook("agent.close.after", async ({ agent }) => { tabs.delete(agent.id); }),
 	];
-	async function nameOnce(paseo: PaseoApi, id: string, workspaceId: string, turnId: string | null) {
-		const tab = tabs.delete(id);
-		const workspace = workspaces.delete(workspaceId);
+	async function nameOnce(paseo: PaseoApi, id: string, workspaceId: string, turnId: string | null, tab: boolean, workspace: boolean) {
 		if ((!tab && !workspace) || !turnId || !(await read()).autoTitle || await contextTitlesEnabled()) return;
 		const ref = paseo.agents.ref(id);
 		const history = await ref.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true, projection: "canonical" });
@@ -118,29 +116,35 @@ export default function contribute(server: PluginServerContext) {
 			const latest = await read();
 			if (!latest.autoTitle || !latest.aiTitle || latest.provider !== settings.provider || latest.model !== settings.model || await contextTitlesEnabled()) return;
 		}
+		const handle = paseo.workspaces.ref(workspaceId);
+		const ws = await handle.refresh();
+		if (!ws || ws.archivingAt || ws.background) return;
+		const title = categoryTitle(result.title, ws.metadata?.category, result.provisional);
 		const current = (await ref.refresh())?.agent;
 		if (!current || current.archivedAt || current.activeTurn || current.workspaceId !== workspaceId) return;
-		if (tab && canName(current.title, result.provisional) && current.title !== result.title) {
-			await renameNewAgent(id, result.title);
+		if (tab && canName(current.title, result.provisional) && current.title !== title) {
+			await renameNewAgent(id, title);
 		}
 		if (workspace) {
-			const handle = paseo.workspaces.ref(workspaceId);
-			const ws = await handle.refresh();
-			if (ws && !ws.archivingAt && !ws.background && canName(ws.title, result.provisional) && ws.title !== result.title)
-				await handle.setTitle(result.title);
+			const latest = await handle.refresh();
+			if (latest && !latest.archivingAt && !latest.background && canName(latest.title, result.provisional) && latest.title !== title)
+				await handle.setTitle(title);
 		}
 	}
 	const stop = server.addHook("agent.turn.after", async ({ agent, outcome, turnId }, { paseo }) => {
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
-		try {
-			await nameOnce(paseo, agent.id, agent.workspaceId, turnId);
-		} catch {
-			console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
-		}
+		// Claim the first turn before classification can yield to another turn.
+		const tab = tabs.delete(agent.id);
+		const workspace = workspaces.delete(agent.workspaceId);
 		try {
 			await classifyWorkspace(paseo, agent.workspaceId, "auto");
 		} catch (error) {
 			console.warn("[workspace-radar] Auto classification failed", error);
+		}
+		try {
+			await nameOnce(paseo, agent.id, agent.workspaceId, turnId, tab, workspace);
+		} catch {
+			console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
 		}
 	});
 	return () => { stop(); for (const remove of cleanup) remove(); };

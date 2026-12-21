@@ -1,3 +1,5 @@
+import { RowGesture } from "./rowGesture";
+import { displayTitle, matchesTask, sidebarTitle } from "../shared/tasks";
 import { useLabels, suggestionError, type Translate } from "./i18n";
 import { findMarks } from "./findMarks";
 import { OrderedList } from "./order";
@@ -23,7 +25,7 @@ import {
 	useWorkspaceLayout,
 	useWorkspaces,
 } from "@getpaseo/plugin/client";
-import { Icon, Modal, ProjectIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, Icon, Modal, ProjectIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
@@ -222,6 +224,7 @@ function IconPicker({
 	const [filter, setFilter] = useState("");
 	const [hint, setHint] = useState("");
 	const query = search.trim();
+	const matchingTasks = CATEGORY_NAMES.filter(name => matchesTask(name, query));
 	const logos = useMemo(() => findMarks(SERVICE_GROUPS, BRANDS, filter, query, term), [filter, query, t]);
 	const choose = useCallback((slug: string) => {
 		if (page === "icon") setIcon((old) => old === "brand:" + slug ? null : "brand:" + slug);
@@ -306,19 +309,20 @@ function IconPicker({
 						</Pressable>
 					))}
 				</View>
-				{page === "category" ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-					{CATEGORY_NAMES.map((name) => <Chip key={name} on={category.includes(name)} label={term(name)} theme={theme} onPress={() => setCategory((list) => toggle(list, name))}>
-						<Icon name={CATEGORIES[name].icon} size={13} color={markPalette(theme.colors, name, CATEGORIES[name].color).ink} />
-					</Chip>)}
-				</View> : <>
 					<View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.colors.border, borderRadius: 7 }}>
-					<TextInput value={search} onChangeText={(text) => { setSearch(text); setFilter(""); }} placeholder={t("search") + "   C++, PyTorch, CUDA, Claude…"} accessibilityLabel={t("search")}
+					<TextInput value={search} onChangeText={(text) => { setSearch(text); setFilter(""); }} placeholder={page === "category" ? t("categories") + " · " + t("search") : t("search") + "   C++, PyTorch, CUDA, Claude…"} accessibilityLabel={t("search")}
 						placeholderTextColor={theme.colors.foregroundMuted} style={{ flex: 1, minWidth: 0, minHeight: 32, paddingHorizontal: 10, borderWidth: 0, color: theme.colors.foreground, fontSize: 13 }} />
 					{search.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={t("clear")} onPress={() => { setSearch(""); setHint(""); }}
 						style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
 						<Icon name="X" size={15} color={theme.colors.foregroundMuted} />
 					</Pressable>}
 					</View>
+				{page === "category" ? <ScrollView style={{ maxHeight: 310, flexGrow: 0 }}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+					{matchingTasks.map((name) => <Chip key={name} on={category.includes(name)} label={term(name)} theme={theme} onPress={() => setCategory((list) => toggle(list, name))}>
+						<Icon name={CATEGORIES[name].icon} size={13} color={markPalette(theme.colors, name, CATEGORIES[name].color).ink} />
+					</Chip>)}
+				{!matchingTasks.length && <Text style={label}>{t("empty")}</Text>}
+				</View></ScrollView> : <>
 					<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
 						{["", ...Object.keys(SERVICE_GROUPS)].map((name) => <Pressable key={name} accessibilityRole="button"
 							accessibilityState={{ selected: filter === name }} onPress={() => { setFilter(filter === name ? "" : name); setHint(""); }}
@@ -342,8 +346,8 @@ function IconPicker({
 								style={{ height: 33, paddingHorizontal: 8, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: icon === null ? theme.colors.accent : theme.colors.border }}>
 								<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("auto")}</Text>
 							</Pressable>
-							{topics.map(({ name }) => tileButton(`topic:${name}`, { kind: "topic", name }, name))}
-							{CATEGORY_NAMES.map((name) => tileButton(`cat:${name}`, { kind: "cat", name }, name))}
+							{topics.map(({ name }) => tileButton(`topic:${name}`, { kind: "topic", name }, term(name)))}
+							{CATEGORY_NAMES.map((name) => tileButton(`cat:${name}`, { kind: "cat", name }, term(name)))}
 						</View>}
 						{logos.length === 0 && <Text style={label}>{t("empty")}</Text>}
 						<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
@@ -383,11 +387,61 @@ type SessionListProps = {
 type Requests = ReadonlyMap<string, "permission" | "question">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
+const PhoneNavigation = createContext<PluginSidebarViewProps["navigation"] | null>(null);
+
+function useRowMenu() {
+	const navigation = useContext(PhoneNavigation);
+	const { t } = useLabels();
+	const [visible, show] = useState(false);
+	const gesture = useRef(new RowGesture()).current;
+	const props: React.ComponentProps<typeof Pressable> = !navigation ? {} : {
+		accessibilityHint: t("rowHint"),
+		onLongPress: () => { if (gesture.hold()) show(true); },
+		onTouchStart: ({nativeEvent: e}) => gesture.start(e.pageX, e.pageY, e.touches.length),
+		onTouchMove: ({nativeEvent: e}) => gesture.move(e.pageX, e.pageY, e.touches.length),
+		onTouchEnd: () => { if (gesture.finish()) show(true); },
+		onTouchCancel: () => gesture.cancel(),
+	};
+	function press(action: () => void) {
+		if (!navigation || gesture.canPress) action();
+	}
+	return {navigation, visible, props, press, close: () => show(false)};
+}
+
+function RowMenu({ title, theme, close, open, edit, agentId }: {
+	title: string; theme: Theme; close: () => void; open: () => void; edit?: () => void; agentId?: string;
+}) {
+	const { t } = useLabels();
+	const toast = useToast();
+	const copy = async (value: string) => {
+		try { await copyText(value); toast.show(t("copied")); }
+		catch { toast.error(t("copyFailed")); }
+	};
+	const action = (icon: string, label: string, run: () => void) =>
+		<Pressable accessibilityRole="button" onPress={() => { close(); run(); }}
+			style={{minHeight:48, flexDirection:"row", alignItems:"center", gap:12, paddingHorizontal:12}}>
+			<Icon name={icon} size={18} color={theme.colors.foregroundMuted} />
+			<Text style={{color:theme.colors.foreground, fontSize:15}}>{label}</Text>
+		</Pressable>;
+	return <Modal title={title} open onOpenChange={value => { if (!value) close(); }}>
+		<Modal.Content contentContainerStyle={{padding:12}}>
+			{action("ArrowUpRight", t("openRow"), open)}
+			{edit && action("Palette", t("edit"), edit)}
+			{action("Copy", t("copyTitle"), () => void copy(title))}
+			{agentId && action("Hash", t("copyId"), () => void copy(agentId))}
+			{action("X", t("cancel"), close)}
+		</Modal.Content>
+	</Modal>;
+}
+
+const ShortNames = createContext<unknown>(null);
 const SessionRow = memo(function SessionRow({ reference, selected, last, theme, onOpen, simple, card }: {
 	card?: boolean;
 	reference: AgentRef; simple: boolean; selected: boolean; last: boolean; theme: Theme; onOpen: (ref: AgentRef) => void;
 }) {
 	const { t, locale } = useLabels();
+	const menu = useRowMenu();
+	const names = useContext(ShortNames);
 	const asking = useContext(Questions).get(reference.id);
 	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt }));
 	const [hover, setHover] = useState(false);
@@ -403,16 +457,17 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				<View style={{ flex: 1, borderLeftWidth: last ? 0 : 1, borderColor: foregroundMuted }} />
 			</View>
 			<Pressable accessibilityRole="button" accessibilityState={{ selected }}
-				accessibilityLabel={`${t("session")} ${data.title}${status ? ", " + t(status[0]) : ""}`}
-				onPress={() => onOpen(reference)} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
+				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${status ? ", " + t(status[0]) : ""}`}
+				{...menu.props} onPress={() => menu.press(() => onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
 				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7, minHeight: simple ? 22 : 28, paddingLeft: 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				<Icon name="MessageSquareText" size={13} color={color} />
-				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: fs(theme).meta + 1, color, fontWeight: selected ? "600" : "400" }}>{data.title}</Text>
+				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: fs(theme).meta + 1, color, fontWeight: selected ? "600" : "400" }}>{sidebarTitle(data.title, locale, names, reference.id)}</Text>
 				{status && (data.activity === "permission" || data.activity === "question"
 					? <Text numberOfLines={1} style={{ fontWeight: "700", fontSize: fs(theme).meta, color: status[1] }}>{t(status[0])}</Text>
 					: <Icon name={status[2]} color={status[1]} size={13} />)}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(data.at, t, locale)}</Text>
 			</Pressable>
+			{menu.visible && <RowMenu title={data.title} theme={theme} close={menu.close} open={() => onOpen(reference)} agentId={reference.id} />}
 		</View>
 	);
 });
@@ -425,8 +480,8 @@ function SessionList({ sessions, activeKey, theme, onOpen, group, simple, card }
 	</View>;
 }
 
-function SessionGroup({ label, icon, ...list }: SessionListProps & { label: string; icon: string }) {
-	const [expanded, setExpanded] = useState(false);
+function SessionGroup({ label, icon, initiallyOpen, ...list }: SessionListProps & { label: string; icon: string; initiallyOpen: boolean }) {
+	const [expanded, setExpanded] = useState(initiallyOpen);
 	const { theme, sessions } = list;
 	return <View>
 		<Pressable accessibilityRole="button" accessibilityState={{ expanded }}
@@ -441,19 +496,20 @@ function SessionGroup({ label, icon, ...list }: SessionListProps & { label: stri
 }
 
 function ActivityFolder({ workspace, ...list }: SessionListProps & { workspace: WorkspaceRef }) {
+	const { locale } = useLabels();
 	const row = useWorkspace(workspace, (item) => {
 		const title = item.title?.trim() || item.name;
 		const choice = pickIcon({ title, icon: item.metadata?.icon, brand: readList(item.metadata?.brand), category: readList(item.metadata?.category) });
-		return JSON.stringify({ title, choice });
+		return JSON.stringify({ title, choice, names: item.metadata?.miraTitles });
 	});
 	if (!row) return null;
-	const { title, choice } = JSON.parse(row) as { title: string; choice: WorkspaceIconChoice };
+	const { title, choice, names } = JSON.parse(row) as { names?: unknown; title: string; choice: WorkspaceIconChoice };
 	return <View testID={`radar-row-${workspace.hostId}:${workspace.id}`}>
 		<View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 9, gap: 7, minHeight: list.simple ? 22 : 26 }}>
 			{choice.kind === "none" ? <Icon name="FolderOpen" size={ICON} color={list.theme.colors.foregroundMuted} /> : <IconTile choice={choice} size={ICON} theme={list.theme} />}
-			<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(list.theme).meta + 1, color: list.theme.colors.foreground }}>{title}</Text>
+			<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(list.theme).meta + 1, color: list.theme.colors.foreground }}>{sidebarTitle(title, locale, names)}</Text>
 		</View>
-		<SessionList {...list} card />
+		<ShortNames.Provider value={names}><SessionList {...list} card /></ShortNames.Provider>
 	</View>;
 }
 
@@ -475,7 +531,7 @@ function ExpandedSessions({ reference, sessions, activeSessions, simple, activeA
 	return (
 		<>
 			{agents.length > 0 && <SessionList simple={simple} group={`tabs.${reference.key}`} sessions={agents} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
-			{history.length > 0 && <SessionGroup simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+			{history.length > 0 && <SessionGroup initiallyOpen={!agents.length} simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
 		</>
 	);
 }
@@ -514,16 +570,18 @@ const WorkspaceRow = memo(function WorkspaceRow({
 			indicatorLabel: item.indicatorLabel,
 			at: recency(item),
 			icon: typeof item.metadata?.icon === "string" ? item.metadata.icon : null,
+			names: item.metadata?.miraTitles,
 			category: item.metadata?.category ?? null,
 			brand: item.metadata?.brand ?? null,
 		}),
 	);
 	const [hover, setHover] = useState(false);
+	const menu = useRowMenu();
 	const [picking, setPicking] = useState(false);
 	if (!ws) return null;
 	const data = JSON.parse(ws) as {
 		title: string; project: Snapshot["project"] | null; projectName: string; indicator: Snapshot["indicator"]; indicatorLabel: string | null;
-		at: string; icon: string | null; category: unknown; brand: unknown;
+		at: string; names?: unknown; icon: string | null; category: unknown; brand: unknown;
 	};
 	const cats = readList(data.category).filter((name) => CATEGORIES[name]);
 	const brands = readList(data.brand);
@@ -540,16 +598,17 @@ const WorkspaceRow = memo(function WorkspaceRow({
 		<View testID={`radar-row-${reference.hostId}:${reference.id}`}>
 			<Pressable
 				accessibilityRole="button"
-				accessibilityLabel={data.indicatorLabel ? `${data.title}, ${data.indicatorLabel}` : data.title}
-				onPress={() => onOpen(reference)}
+				accessibilityState={foldable ? { expanded: open } : undefined}
+				accessibilityLabel={data.indicatorLabel ? `${displayTitle(data.title, locale)}, ${data.indicatorLabel}` : displayTitle(data.title, locale)}
+				{...menu.props} onPress={() => menu.press(() => onOpen(reference))}
 				onHoverIn={() => setHover(true)}
 				onHoverOut={() => setHover(false)}
 				style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginHorizontal: 7, borderRadius: 7, backgroundColor: pressed ? theme.colors.surface2 : rowBg })}
 			>
 				<Pressable
 					accessibilityRole="button"
-					accessibilityLabel={`${data.title} · ${t("edit")}`}
-					onPress={() => setPicking(true)}
+					accessibilityLabel={`${displayTitle(data.title, locale)} · ${t("edit")}`}
+					onPress={() => menu.press(() => setPicking(true))}
 					hitSlop={6}
 					style={{ width: ICON, height: ICON, marginRight: 7, filter: muted ? "grayscale(100%)" : "none" }}
 				>
@@ -562,7 +621,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 				</Pressable>
 				<View style={{ flex: 1, minWidth: 0 }}>
 					<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-						<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(theme).title, lineHeight: titleLine, color: theme.colors.foreground }}>{data.title}</Text>
+						<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(theme).title, lineHeight: titleLine, color: theme.colors.foreground }}>{sidebarTitle(data.title, locale, data.names)}</Text>
 						{childCount ? (
 							<View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
 								<Icon name="GitFork" size={12} color={BLUE} />
@@ -573,9 +632,9 @@ const WorkspaceRow = memo(function WorkspaceRow({
 							<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{ago(data.at, t, locale)}</Text>
 							{foldable ? (
 								<Pressable accessibilityRole="button"
-									accessibilityLabel={`${data.title} · ${t("session")} ${total} ${open ? t("collapse") : t("expand")}`}
+									accessibilityLabel={`${displayTitle(data.title, locale)} · ${t("session")} ${total} ${open ? t("collapse") : t("expand")}`}
 									accessibilityState={{ expanded: open }}
-									onPress={() => onToggleHold(reference.key)}
+									onPress={() => menu.press(() => onToggleHold(reference.key))}
 									hitSlop={4}
 									style={{ width: FOLD, height: 20, alignItems: "center", justifyContent: "center" }}>
 									<Icon name={open ? "ChevronDown" : "ChevronRight"} size={16} color={theme.colors.accent} />
@@ -595,8 +654,9 @@ const WorkspaceRow = memo(function WorkspaceRow({
 					/>
 				) : null}
 			</Pressable>
-			{open && <ExpandedSessions reference={reference} sessions={sessions} activeSessions={activeSessions}
-				simple={simple} activeAgentKey={activeAgentKey} theme={theme} onOpenAgent={onOpenAgent} />}
+			{menu.visible && <RowMenu title={data.title} theme={theme} close={menu.close} open={() => menu.navigation?.openWorkspace(reference)} edit={() => setPicking(true)} />}
+			{open && <ShortNames.Provider value={data.names}><ExpandedSessions reference={reference} sessions={sessions} activeSessions={activeSessions}
+				simple={simple} activeAgentKey={activeAgentKey} theme={theme} onOpenAgent={onOpenAgent} /></ShortNames.Provider>}
 		</View>
 	);
 });
@@ -756,7 +816,7 @@ function useRowAction<T,>(action: (value: T) => void) {
 }
 
 // Native drawers can unmount between visits and have no localStorage.
-let runningOpenThisSession = false;
+let selectedActivity: Activity | null = null;
 
 function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	Pick<PluginSidebarViewProps, "layout" | "theme" | "active" | "navigation"> & {
@@ -766,24 +826,13 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const { simple } = mode;
 	const { pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now } = data;
 	const kinds = (Object.keys(groups) as Activity[]).filter((kind) => groups[kind].count);
-	const [runningOpen, setRunningOpen] = useStored("icon-sidebar.running-open", runningOpenThisSession);
-	const [preview, setPreview] = useState<Exclude<Activity, "running"> | null>(null);
-	const previewEmpty = preview !== null && !groups[preview].count;
-	const focus = preview && !previewEmpty ? preview : runningOpen && groups.running.count ? "running" : null;
-	useLayoutEffect(() => { runningOpenThisSession = runningOpen; }, [runningOpen]);
-	useLayoutEffect(() => {
-		if (previewEmpty) setPreview(null);
-	}, [previewEmpty]);
-	const returnToRunning = useCallback(() => {
-		if (runningOpen) setPreview(null);
-	}, [runningOpen]);
+	// Keep the user's choice through navigation and temporary gaps in the feed.
+	const [selection, setSelection] = useStored<Activity | null>("icon-sidebar.activity", selectedActivity);
+	const focus = selection && groups[selection]?.count ? selection : null;
 	function toggleActivity(kind: Activity) {
-		if (kind === "running") {
-			setRunningOpen(() => focus !== "running");
-			setPreview(null);
-		} else {
-			setPreview(current => current === kind ? null : kind);
-		}
+		const next = selection === kind ? null : kind;
+		selectedActivity = next;
+		setSelection(() => next);
 	}
 	const [closed, setClosed] = useStored<Record<string, boolean>>("icon-sidebar.closed", {});
 	const [held, setHeld] = useStored<string[]>("icon-sidebar.held", []);
@@ -794,20 +843,22 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	useEffect(() => {
 		if (activeKey) setAuto(activeKey);
 	}, [activeKey]);
-	const previousWorkspace = useRef(activeKey);
-	useLayoutEffect(() => {
-		if (activeKey && previousWorkspace.current !== activeKey) returnToRunning();
-		previousWorkspace.current = activeKey;
-	}, [activeKey, returnToRunning]);
 	const open = useRowAction((ref: WorkspaceRef) => {
-		returnToRunning();
-		setAuto((cur) => (cur === ref.key && activeKey === ref.key ? null : ref.key));
-		navigation.openWorkspace(ref);
+		const sessions = sessionsByKey.get(ref.key) ?? noSessions;
+		if (sessions.length > 1) {
+			if (held.includes(ref.key)) {
+				setHeld(list => list.filter(key => key !== ref.key));
+				setAuto(null);
+			} else {
+				setAuto(cur => cur === ref.key ? null : ref.key);
+			}
+			return;
+		}
+		setAuto(null);
+		if (sessions.length === 1) navigation.openAgent(sessions[0]);
+		else navigation.openWorkspace(ref);
 	});
-	const openAgent = useRowAction((ref: AgentRef) => {
-		returnToRunning();
-		navigation.openAgent(ref);
-	});
+	const openAgent = useRowAction((ref: AgentRef) => navigation.openAgent(ref));
 	const toggleHold = useRowAction((key: string) => {
 		const isHeld = held.includes(key);
 		setHeld((list) => (isHeld || auto === key ? list.filter((k) => k !== key) : [...list, key]));
@@ -836,7 +887,8 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		)} />;
 	// A phone drawer has a floating toolbar and little space below Paseo's header.
 	// Keep all of Mira in one vertical scroller so a swipe can start on any row.
-	const phone = layout?.compact || layout?.platform === "ios" || layout?.platform === "android";
+	const nativePhone = layout?.platform === "ios" || layout?.platform === "android";
+	const phone = layout?.compact || nativePhone;
 	const ActivityBody = phone ? View : ScrollView;
 	const activity = (
 		<>
@@ -881,7 +933,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		</>
 	);
 	return (
-		<View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
+		<PhoneNavigation.Provider value={nativePhone ? navigation : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{!phone && activity}
 			<ScrollView testID="radar-scroll" style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
@@ -898,6 +950,6 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				<Section mode={pinned.length ? undefined : mode} title={t("workspaces")} count={rest.length} collapsed={!!closed.rest} theme={theme} onToggle={() => setClosed((s) => ({ ...s, rest: !s.rest }))} />
 				{closed.rest ? null : list(rest, "rest")}
 			</ScrollView>
-		</View>
+		</View></PhoneNavigation.Provider>
 	);
 }

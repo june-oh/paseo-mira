@@ -1,3 +1,5 @@
+import { titleLabel } from "../shared/tasks.ts";
+
 // A leading category is an explicit title choice, even if Paseo used the same first line.
 function tagged(text: string) {
 	return /^(?:\[[^\]\r\n]+\]|【[^】\r\n]+】|［[^］\r\n]+］)/u.test(text.trimStart());
@@ -29,4 +31,9 @@ export function canName(current: string | null | undefined, provisional: string)
 
 export function hasTitleOwner(plugins: unknown) {
 	return !Array.isArray(plugins) || plugins.some(p => p?.id === "paseo-context-titles" && p.enabled !== false);
+}
+
+export function categoryTitle(title: string, category: unknown, prompt = title) {
+	if (tagged(title)) return title;
+	return "[" + titleLabel(title, category, prompt) + "] " + title;
 }

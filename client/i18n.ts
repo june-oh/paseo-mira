@@ -1,3 +1,4 @@
+import { taskLabel } from "../shared/tasks";
 import { defineTranslations, useTranslation } from "@getpaseo/plugin/client";
 import en from "./locales/en";
 import ko from "./locales/ko";
@@ -55,7 +56,7 @@ export function useLabels() {
 	const { t, locale } = useTranslation(messages);
 	const term = (name: string) => {
 		const key = terms.get(name as Parameters<typeof terms.get>[0]);
-		return key ? t(key) : name;
+		return taskLabel(name, locale) ?? (key ? t(key) : name);
 	};
 	return { t, locale, term };
 }

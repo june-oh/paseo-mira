@@ -1,3 +1,4 @@
+import { ClearDraft } from "./clearDraft";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
@@ -7,11 +8,18 @@ import { classifySettings, listModels, routeChat } from "../shared/classify";
 import { preferredModel, matches, type Candidate } from "../shared/routing";
 import { useLabels } from "./i18n";
 
-export function ChatFinder({agentId, openPopover}: PluginComposerPillItemProps) {
+export function ChatFinder({agentId, openPopover, layout, theme, host}: PluginComposerPillItemProps) {
 	const {t} = useLabels();
 	const [composer] = useComposers({agentId});
-	if (!composer || composer.prompt.trim().length < 4) return null;
-	return <ComposerPill icon="MessagesSquare" label={t("findChat")} onPress={() => openPopover(Finder)} />;
+	if (!composer?.prompt) return null;
+	const finder = composer.prompt.trim().length >= 4
+		? <ComposerPill icon="MessagesSquare" label={t("findChat")} onPress={() => openPopover(Finder)} />
+		: null;
+	if (layout.platform === "web") return finder;
+	return <View style={{flexDirection:"row",alignItems:"center",gap:4}}>
+		{finder}
+		<ClearDraft key={[host.id, agentId].join(":")} composer={composer} theme={theme} />
+	</View>;
 }
 
 function Destination({chat, text, close, theme}: Pick<PluginComposerPillPopoverProps,"close"|"theme"> & {chat:Candidate; text:string}) {

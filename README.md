@@ -1,58 +1,10 @@
 # Mira for Paseo
 
-**Find a workspace by its tools. Open the chat that needs you.**
+**Find workspaces by their tools. Pick up where you left off.**
 
 ![The same nine workspaces in the default Paseo sidebar and in Mira](assets/workspaces.png)
 
-## Tell similar workspaces apart
-
-Two workspaces share the Research tag. Look for **arXiv** to get back to your papers, or **Python** and **NVIDIA CUDA** to check on training.
-
-![The service badges distinguish paper review from model training](assets/icons.png)
-
-Click a workspace icon to pick a topic or service. Search 58 categories in English, Korean, Japanese or Simplified Chinese. Pair a subject with an activity to distinguish `[ASR Research]` from `[ASR Dev]`. The service picker has 305 logos in 16 groups.
-
-## Swipe right for actions on iOS and Android
-
-Swipe **from left to right (→)** or hold a row to reveal three actions on its left edge.
-
-- **Workspace** · Pin or unpin the workspace, change its icon or archive it.
-- **Chat** · Copy the title, copy the agent ID or archive the chat.
-
-Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
-
-Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
-
-![Mobile row menus and swipe directions for workspaces and chats](assets/mobile.png)
-
-## Review completed chats one at a time
-
-Select **Completed** and open a chat. When you come back, the next unread result is in the same list. **Approval** collects tool requests. **Needs reply** collects questions.
-
-![Completed stays selected above a workspace with three conversations](assets/activity.png)
-
-Select a workspace to see its conversations before you switch. If it has one chat, Mira opens it directly. If it has none, Mira opens the workspace. Find closed tabs under **Previous chats**.
-
-## Find the right chat for a draft
-
-You wrote a question about GPU memory in a design chat. Select **Find chat** above the input. Mira compares your draft with open chat titles on the same host.
-
-![Find chat offers to copy the draft or open a chat that already has one](assets/chat.png)
-
-Choose a match to copy your text into an empty draft. If the destination already has a draft, Mira opens the chat and leaves both drafts untouched. You decide when to send.
-
-## Keep favorite plugins visible
-
-On desktop, pin the plugins you use and collapse **Plugins**. In this example, two more workspaces fit below the pinned plugins.
-
-![Six plugins expanded and the same list collapsed with two pins](assets/plugins.png)
-
-## What's new in 1.2
-
-- **Mobile row menus.** [See the swipe guide](#swipe-right-for-actions-on-ios-and-android) for workspace and chat shortcuts.
-- **Activity selection.** Mira remembers your last filter when you leave the sidebar. It no longer switches back to Running after you open a chat.
-- **Workspace navigation.** Select a row with multiple chats to expand it in place.
-- **Shorter labels.** Mira drops repeated category words in the sidebar. It keeps familiar terms such as ASR, TTS, API and MCP across languages.
+[Watch the 36-second tour (MP4)](https://github.com/june-oh/paseo-mira/releases/download/v1.3.0/Mira-1.3.0.mp4) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
 
 ## Install
 
@@ -64,11 +16,68 @@ paseo plugin add git:june-oh/paseo-mira
 
 Open **Settings → Sidebar → View** and choose **Icon sidebar**.
 
+## Get back to the chat you wrote in
+
+You ask about GPU memory, then a staging check finishes in another chat. **Recent** keeps your GPU question first. It lists up to five open chats by the time you last sent a message in each one. Reading a reply or switching tabs leaves the order alone.
+
+[<img src="assets/recent.gif" width="386" alt="The staging check finishes in fifth place. The GPU question stays first. Approval opens the microphone request.">](assets/activity.png)
+
+Open **Approval** for permission requests or **Needs reply** for questions. To read results one by one, choose **Completed**. Mira remembers your selection when you come back. The tab disappears when you have read the last notification.
+
+## Tell similar workspaces apart
+
+Two workspaces share the Research tag. Look for **arXiv** to get back to your papers, or **Python** and **NVIDIA CUDA** to check on training.
+
+![The service badges distinguish paper review from model training](assets/icons.png)
+
+Click a workspace icon to pick a topic or service. Search 58 categories in English, Korean, Japanese or Simplified Chinese. Pair a subject with an activity to distinguish `[ASR Research]` from `[ASR Dev]`. The service picker has 305 logos in 16 groups.
+
+Select a workspace to see its conversations before you switch. If it has one chat, Mira opens it directly. If it has none, Mira opens the workspace. Find closed tabs under **Previous chats**.
+
+## Keep favorite plugins visible
+
+On desktop, pin the plugins you use and collapse **Plugins**. In this example, two more workspaces fit below the pinned plugins.
+
+![Six plugins expanded and the same list collapsed with two pins](assets/plugins.png)
+
 ## Customize the sidebar
 
 Switch to **Compact** to hide tags and fit more rows on screen. Drag a row within its group to reorder it on desktop. Press Esc to cancel. Icons fade after three days of inactivity. Change the interval in **Sidebar appearance**.
 
 ![Previous chats in standard and compact views](assets/sessions.png)
+
+## Swipe right for actions on iOS and Android
+
+Swipe **from left to right (→)** or hold a row to reveal three actions on its left edge.
+
+- **Workspace** · Pin or unpin the workspace, change its icon or archive it.
+- **Chat** · Copy the title, copy the agent ID or archive the chat.
+
+Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
+
+Swipe left across an open row to close its menu. With the menu closed, swipe left to dismiss the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
+
+![Mobile row menus and swipe directions for workspaces and chats](assets/mobile.png)
+
+Pasted the wrong text on your phone? Tap the trash icon above the input and confirm. Mira clears the unsent text and keeps your attachments and chat history.
+
+## Find the right chat for a draft
+
+You wrote a question about GPU memory in a design chat. Select **Find chat** above the input. Mira compares your draft with open chat titles on the same host.
+
+![Find chat offers to copy the draft or open a chat that already has one](assets/chat.png)
+
+Choose a match to copy your text into an empty draft. If the destination already has a draft, Mira opens the chat and leaves both drafts untouched. You decide when to send.
+
+## What's new in 1.3
+
+- **Recent** shows the last five chats you wrote in. The time beside each chat is when you sent your last message.
+- **Mobile menus** close with a swipe back across the open row.
+- **Clear draft** asks before deleting text. If you keep typing while the confirmation is open, Mira keeps the updated draft.
+
+[Release notes and earlier versions](https://github.com/june-oh/paseo-mira/releases)
+
+## Activity reference
 
 | Status | What it means |
 | --- | --- |
@@ -79,7 +88,7 @@ Switch to **Compact** to hide tags and fit more rows on screen. Drag a row withi
 | Completed | You have an unread completion notice. |
 | Error | A session reported an error. |
 
-Mira counts each agent once and leaves out child agents and hidden helpers.
+Each agent counts toward one status. Recent is a separate list, so a chat can appear there and under a status. Mira skips child agents and hidden helpers.
 
 ## Keep the names you chose
 
@@ -103,7 +112,7 @@ On phones, Mira temporarily switches to the default sidebar when a long plugin l
 
 We tested Mira on Windows. We haven't verified macOS or Linux. Mira follows Paseo's language setting for English, Korean, Japanese and Simplified Chinese. Plugin pinning, right-click menus and drag sorting depend on Paseo's desktop layout and may break after an update.
 
-The images use English sample data. The mobile menu, activity and chat examples render Mira components with a simulated host. We tested phone gestures in a component harness. We have not confirmed them on a physical device.
+The images and video use English sample data. The video animates interactions for the tour. The mobile menu, activity and chat examples render Mira components with a simulated host. We tested phone gestures in a component harness. We have not confirmed them on a physical device.
 
 ## Development
 

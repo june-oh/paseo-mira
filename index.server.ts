@@ -2,7 +2,7 @@ import { rankedModels } from "./shared/routing";
 import { canName, categoryTitle, initialTitle } from "./server/title";
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
-import { questionTracker } from "./server/questions";
+import { messageTimes, questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listModels, routeChat } from "./shared/classify";
 import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
@@ -74,14 +74,22 @@ export default function contribute(server: PluginServerContext) {
 		const list = await paseo.agents.list({ subscribe: {} });
 		const release = () => { void list.subscription.release().catch(() => {}); };
 		if (signal.aborted) { release(); return; }
-		for (const { agent } of list.entries) pending.update(agent.id, agent.pendingPermissions);
-		const send = () => { void push(pending.snapshot()).catch(() => {}); };
+		const sent = messageTimes();
+		const track = (agent: (typeof list.entries)[number]["agent"]) => {
+			const requestsChanged = pending.update(agent.id, agent.pendingPermissions);
+			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt || agent.status === "closed" ? null : agent.lastUserMessageAt);
+			return requestsChanged || timeChanged;
+		};
+		for (const { agent } of list.entries) track(agent);
+		const send = () => { void push({pending: pending.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
-			const changed = update.kind === "upsert"
-				? pending.update(update.agent.id, update.agent.pendingPermissions)
-				: pending.update(update.agentId, []);
-			if (changed) send();
+			if (update.kind === "upsert") {
+				if (track(update.agent)) send();
+			} else {
+				const removed = sent.update(update.agentId, null);
+				if (pending.update(update.agentId, []) || removed) send();
+			}
 		});
 		send();
 		return () => { stop(); release(); };

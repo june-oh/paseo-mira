@@ -5,5 +5,8 @@ import { z } from "zod";
 export const questions = defineSubscription({
 	name: "activity.pending",
 	input: z.object({}),
-	event: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
+	event: z.object({
+		pending: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
+		sent: z.array(z.object({ id: z.string(), at: z.string() })),
+	}),
 });

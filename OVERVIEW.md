@@ -15,7 +15,7 @@ Swipe **from left to right (→)** or hold a row to reveal three actions on its 
 
 Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
 
-Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
+Swipe left on an open row to close its menu first. Tap the trash icon above the mobile input and confirm to clear unsent text. Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
 
 On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
 
@@ -23,9 +23,11 @@ We checked scrolling on an iPhone. We tested the new menus with simulated touche
 
 ## Review completed chats in order
 
+**Recent** lists up to five open chats by your last message in each. Finishing a task leaves the order alone. A chat can also appear under its current status.
+
 Select **Completed** to review unread results one by one. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions.
 
-**Running** shows agents working on a reply. **Background** shows sessions with a command or monitor still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session appears once. Child agents and hidden helpers stay out of the list.
+**Running** shows agents working on a reply. **Background** shows sessions with a command or monitor still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session counts toward one status. Child agents and hidden helpers stay out of the list.
 
 ## Find the right chat before you send
 

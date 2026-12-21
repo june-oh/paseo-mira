@@ -1,4 +1,4 @@
-// Only an agent ID and a category leave the daemon. No tool input or prompts.
+// No tool input or message text leaves the daemon.
 export function questionTracker() {
 	const pending = new Map<string, "question" | "permission">();
 	return {
@@ -10,5 +10,18 @@ export function questionTracker() {
 			return true;
 		},
 		snapshot: () => [...pending].map(([id, kind]) => ({ id, kind })),
+	};
+}
+
+export function messageTimes() {
+	const sent = new Map<string, string>();
+	return {
+		update(id: string, at: string | null | undefined) {
+			if (!at || !Number.isFinite(Date.parse(at))) return sent.delete(id);
+			if (sent.get(id) === at) return false;
+			sent.set(id, at);
+			return true;
+		},
+		snapshot: () => [...sent].map(([id, at]) => ({ id, at })),
 	};
 }

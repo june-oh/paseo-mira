@@ -1,3 +1,4 @@
+import { DraftToolbar } from "./client/clearDraft";
 import { ChatFinder } from "./client/chatFinder";
 import { useLayoutEffect } from "react";
 import { View } from "react-native";
@@ -12,6 +13,9 @@ import { BrandSidebar } from "./client/sidebar";
 export default function contribute(client: PluginClientContext) {
 	const phone = phoneScroll(client.sidebarView);
 	const removers: Array<() => void> = [phone.dispose];
+	if (client.addComposerItem) {
+		removers.push(client.addComposerItem({ id: "clear-draft", Component: DraftToolbar }));
+	}
 	if (client.addComposerPillItem) {
 		removers.push(client.addComposerPillItem({
 			id: "chat-finder", title: messages.message("findChat"), Component: ChatFinder,

@@ -2,8 +2,8 @@
   "id": "mira",
   "media": [
     "assets/workspaces.png",
-    "assets/mobile.png",
     "assets/activity.png",
+    "assets/mobile.png",
     "assets/chat.png",
     "assets/plugins.png"
   ],

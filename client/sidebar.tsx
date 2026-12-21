@@ -479,7 +479,7 @@ function RowActions({ title, theme, close, width, target }: {
 				{workspaceRow ? (
 					<View pointerEvents="none" style={{
 						position: "absolute", top: 0, bottom: 0,
-						left: icon === "Pin" || icon === "PinOff" ? -10 : -0.5, right: icon === "Archive" ? -10 : -0.5,
+						left: icon === "Pin" || icon === "PinOff" ? -10 : -0.5, right: icon === "Archive" ? 0 : -0.5,
 						backgroundColor: tile, transform: [{ skewX: "-10deg" }],
 					}} />
 				) : (
@@ -489,7 +489,8 @@ function RowActions({ title, theme, close, width, target }: {
 			</Pressable>
 		);
 	};
-	return <View style={{ width, overflow: "hidden", alignSelf: "stretch" }}>
+	// The workspace row clips the outer edge. Let the final slant extend into its title gutter.
+	return <View style={{ width, overflow: workspaceRow ? "visible" : "hidden", alignSelf: "stretch" }}>
 		<View style={{ width: trayWidth, flex: 1, flexDirection: "row", minHeight: 44, marginLeft: width - trayWidth }}>
 			{"workspace" in target ? <>
 				{action(target.pinned ? "PinOff" : "Pin", t(target.pinned ? "unpin" : "pin"), "#5588de",
@@ -683,7 +684,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 	const ring = parentSelected ? theme.colors.surface2 : theme.colors.surface0;
 	return (
 		<View testID={`radar-row-${reference.hostId}:${reference.id}`}>
-			<View style={{flexDirection:"row", alignItems:"stretch", overflow:"hidden"}}>
+			<View style={{flexDirection:"row", alignItems:"stretch", overflow:"hidden", backgroundColor: menu.width ? rowBg : "transparent"}}>
 			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close}
 				target={{workspace:reference,pinned:data.pinned,edit:()=>setPicking(true)}} />}
 			<Pressable
@@ -693,7 +694,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 				{...menu.props} onPress={() => menu.press(() => onOpen(reference))}
 				onHoverIn={() => setHover(true)}
 				onHoverOut={() => setHover(false)}
-				style={({ pressed }) => ({ flex:1, minWidth:0, flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginLeft: 7, marginRight: 7 - menu.width, borderRadius: 7, backgroundColor: pressed ? theme.colors.surface2 : rowBg })}
+				style={({ pressed }) => ({ flex:1, minWidth:0, flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginLeft: 7, marginRight: 7 - menu.width, borderRadius: 7, backgroundColor: menu.width ? "transparent" : pressed ? theme.colors.surface2 : rowBg })}
 			>
 				<Pressable
 					accessibilityRole="button"

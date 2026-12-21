@@ -467,17 +467,25 @@ function RowActions({ title, theme, close, width, target }: {
 			await paseo.agents.ref(target.agent).archive();
 		}
 	});
+	const workspaceRow = "workspace" in target;
 	const action = (icon: string, label: string, color: string, press: () => void) => {
 		const { ink, tile } = markPalette(theme.colors, icon, color);
 		return (
 			<Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy || width < trayWidth}
 				onPress={press} style={({ pressed }) => ({
-					width: 44, minHeight: 44, alignItems: "center", justifyContent: "center",
-					opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.9 : 1 }],
+					width: 44, minHeight: workspaceRow ? 54 : 44, alignItems: "center", justifyContent: "center",
+					opacity: busy ? 0.6 : pressed ? 0.78 : 1,
 				})}>
-				<View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: tile }}>
-					<Icon name={icon} size={17} color={ink} />
-				</View>
+				{workspaceRow ? (
+					<View pointerEvents="none" style={{
+						position: "absolute", top: 0, bottom: 0,
+						left: icon === "Pin" || icon === "PinOff" ? -10 : -0.5, right: icon === "Archive" ? -10 : -0.5,
+						backgroundColor: tile, transform: [{ skewX: "-10deg" }],
+					}} />
+				) : (
+					<View pointerEvents="none" style={{ position: "absolute", width: 28, height: 28, borderRadius: 14, backgroundColor: tile }} />
+				)}
+				<View pointerEvents="none" style={{ zIndex: 1 }}><Icon name={icon} size={workspaceRow ? 20 : 15} color={ink} /></View>
 			</Pressable>
 		);
 	};

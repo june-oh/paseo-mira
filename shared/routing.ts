@@ -1,0 +1,93 @@
+type Provider = { id: string; label: string; models: {id:string; label:string}[] };
+
+// B suffixes describe parameter counts. M is ambiguous (often a context window).
+function sizeHint(name: string) {
+	const match = /(?:^|[^a-z0-9.])(\d+(?:\.\d+)?)b(?=$|[^a-z0-9])/i.exec(name);
+	if (match) {
+		const b = Number(match[1]);
+		return [b <= 3 ? 0 : b <= 14 ? 1 : b <= 40 ? 2 : 4, b];
+	}
+	if (/(?:^|[^a-z])(nano|flash[-_ ]?lite|lite|tiny)\b/i.test(name)) return [0, Infinity];
+	if (/(?:^|[^a-z])(mini|haiku|small|flash)\b/i.test(name)) return [1, Infinity];
+	if (/\b(sonnet|medium)\b/i.test(name)) return [2, Infinity];
+	if (/\b(opus|large|pro|max|ultra)\b/i.test(name)) return [4, Infinity];
+	return [3, Infinity];
+}
+
+// Short text jobs, December 2026. Prefer native routes; the price of
+// third-party models in Cursor can differ from included Composer usage.
+function priority(provider:string, id:string) {
+	const m = id.toLowerCase();
+	if (provider === "cursor") return m === "composer-2.5" ? 10 : 30;
+	if (/^claude-haiku-5-5(?:$|-)/.test(m) && provider !== "gemini") return 0;
+	if (m === "gpt-6-luna") return 1;
+	if (/^gemini-3[.]1-flash-lite(?:$|-)/.test(m)) return 2;
+	if (m === "gpt-5.6-luna" || m === "gpt-5.4-nano") return 4;
+	if (/flash[-_. ]?lite/.test(m)) return 5;
+	if (/^gemini-[\d.]+-flash(?:$|-low$)/.test(m)) return 6;
+	if (/^claude-haiku/.test(m) && provider !== "gemini") return 7;
+	if (/^gemini-helium(-low)?$/.test(m)) return 8;
+	if (/^gemini-4-hydrogen(-low)?$/.test(m)) return 9;
+	return 20;
+}
+
+export function rankedModels(providers: Provider[]) {
+	return providers.flatMap(p => p.models.map(m => ({
+		provider: p.id, model: m.id, label: p.label + " · " + m.label,
+		priority: priority(p.id,m.id), size: sizeHint(m.id + " " + m.label),
+	}))).sort((a,b) => a.priority - b.priority || a.size[0] - b.size[0] || a.size[1] - b.size[1] || a.label.localeCompare(b.label))
+		.map(({provider,model,label}) => ({provider,model,label}));
+}
+
+export function preferredModel(ranked: ReturnType<typeof rankedModels>, settings: {provider:string; model:string}) {
+	if (!settings.provider) return ranked[0] ?? null;
+	return ranked.find(m => m.provider === settings.provider && (!settings.model || settings.model === m.model)) ?? null;
+}
+
+function words(text: string) {
+	return new Set((text.toLowerCase().replace(/쿠다/g, "cuda").replace(/파이썬/g, "python").replace(/파이토치/g, "pytorch").match(/[\p{L}\p{N}+#]+/gu) ?? [])
+		.map(s => s.replace(/([가-힣]{2,})(을|를|에서|으로|이랑|은|는|가|에|도)$/u, "$1"))
+		.filter(s => s.length >= 2 && !/^(the|and|for|this|that|좀|다시|확인|해줘|작업|개발|please|with)$/.test(s)));
+}
+
+export type Candidate = {id:string; title:string};
+export function matches(draft:string, chats:Candidate[], current:string) {
+	const tokens = words(draft);
+	const score = (text:string) => [...words(text)].reduce((n,w) => n + (tokens.has(w) ? Math.min(8,w.length) : 0), 0);
+	const baseline = score(chats.find(c => c.id === current)?.title ?? "");
+	return chats.filter(c => c.id !== current).map(chat => ({chat, score:score(chat.title)}))
+		.filter(row => row.score > baseline).sort((a,b) => b.score - a.score)
+		.slice(0,5).map(row => row.chat);
+}
+
+export function parsePick(raw:string, count:number) {
+	const n = Number(raw.trim());
+	return /^\d+$/.test(raw.trim()) && n >= 1 && n <= count ? n : 0;
+}
+
+type CatalogEntry = {
+	provider: string; enabled: boolean; status: string; label?: string | null;
+	models?: readonly { id: string; label: string; isSelectable?: boolean; metadata?: unknown }[] | null;
+};
+
+export function availableProviders(entries: readonly CatalogEntry[], available: Set<string>, blocked: (provider:string, model:string) => boolean) {
+	const providers: Provider[] = [];
+	for (const entry of entries) {
+		const id = entry.provider;
+		if (!entry.enabled || entry.status !== "ready" || !available.has(id) || id === "better-paseo-antigravity") continue;
+		const models = new Map<string, string>();
+		for (const model of entry.models ?? []) {
+			const meta = model.metadata as Record<string, unknown> | undefined;
+			if (!model.id.trim() || model.isSelectable === false || blocked(id,model.id)
+				|| meta?.available === false || meta?.isAvailable === false || meta?.enabled === false
+				|| meta?.hasAccess === false || meta?.requiresUpgrade === true) continue;
+			models.set(model.id, model.label || model.id);
+		}
+		if (models.size) providers.push({id, label:entry.label || id, models:[...models].map(([id,label])=>({id,label}))});
+	}
+	const ordered = rankedModels(providers);
+	const positions = new Map(ordered.map((m,i)=>[JSON.stringify([m.provider,m.model]),i]));
+	function rank(id:string,model:string) { return positions.get(JSON.stringify([id,model])) ?? Infinity; }
+	for (const p of providers) p.models.sort((a,b)=>rank(p.id,a.id)-rank(p.id,b.id));
+	return providers.sort((a,b)=>rank(a.id,a.models[0].id)-rank(b.id,b.models[0].id));
+}

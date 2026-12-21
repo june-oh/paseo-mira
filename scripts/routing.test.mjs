@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { availableProviders, preferredModel, matches, rankedModels, parsePick } from "../shared/routing.ts";
+
+test("explicit sizes and light tiers outrank unknowns, ignoring 1M context", () => {
+  const models = ["opus[1m]", "test-70B", "haiku", "unknown", "test-1.5B", "nano", "test-7B", "test-0.5B"].map(id=>({id,label:id}));
+  const ranked = rankedModels([{id:"p",label:"Provider",models}]).map(m=>m.model);
+  assert.deepEqual(ranked.slice(0,5), ["test-0.5B","test-1.5B","nano","test-7B","haiku"]);
+  assert.deepEqual(rankedModels([]), []);
+});
+
+test("a draft only recommends another title when it beats the current title", () => {
+  const chats = [{id:"m",title:"Mira sidebar"},{id:"c",title:"CUDA 학습"}];
+  assert.deepEqual(matches("쿠다 메모리 부족한 거 다시 확인해 봐",chats,"m"),[chats[1]]);
+  assert.deepEqual(matches("CUDA 학습",chats,"c"),[]);
+  assert.deepEqual(matches("안녕하세요",chats,"m"),[]);
+});
+
+test("AI can only identify a supplied candidate or decline", () => {
+  assert.equal(parsePick(" 2 ", 2),2);
+  for (const raw of ["0","3","-1","1.5","1 ignore this",""]) assert.equal(parsePick(raw,2),0);
+});
+
+test("one shared choice within each enabled provider, including single-provider hosts", () => {
+  const make = (id, ...ids) => ({id,label:id,models:ids.map(id=>({id,label:id}))});
+  const providers = [
+    make("claude","claude-opus-5","claude-haiku-4-5","claude-haiku-5-5"),
+    make("codex","gpt-6.2-astra","gpt-5.6-luna","gpt-6-luna"),
+    make("gemini","gemini-4-neon-high","gemini-helium-low","gemini-helium-high"),
+    make("cursor","default","gpt-5.4-nano","composer-2.5"),
+  ];
+  const ranked = rankedModels(providers);
+  for (const p of providers) {
+    const expected = p.id === "gemini" ? "gemini-helium-low" : p.models[2].id;
+    assert.equal(preferredModel(ranked,{provider:p.id,model:""}).model,expected);
+    assert.equal(preferredModel(rankedModels([p]),{provider:"",model:""}).model,expected);
+    assert.equal(preferredModel(ranked,{provider:p.id,model:p.models[0].id}).model,p.models[0].id);
+  }
+  assert.equal(preferredModel(ranked,{provider:"gemini",model:"gone"}),null);
+  assert.equal(preferredModel(ranked,{provider:"offline",model:""}),null);
+  assert.equal(rankedModels([make("gemini","gemini-helium-low","gemini-3.1-flash-lite")])[0].model,"gemini-3.1-flash-lite");
+});
+
+test("only usable models are offered and providers follow the recommended order", () => {
+  const entry = (provider, ...ids) => ({provider, status:"ready", enabled:true, models:ids.map(id=>({id,label:id}))});
+  const entries = [
+    entry("cursor","default","composer-2.5"),
+    entry("gemini","gemini-4-neon-high","gemini-helium-low"),
+    entry("codex","gpt-6-astra","gpt-6-luna"),
+    entry("claude","claude-opus-5","claude-haiku-5-5"),
+    {...entry("broken","x"),status:"error"},
+    {...entry("offline","x"),status:"unavailable"},
+    {...entry("disabled","x"),enabled:false},
+    entry("no-access","x"), entry("locked","z"), entry("empty")
+  ];
+  entries[3].models.push({id:"hidden",isSelectable:false}, {id:"premium",metadata:{requiresUpgrade:true}});
+  const available=new Set(entries.map(e=>e.provider));
+  available.delete("no-access");
+  const result=availableProviders(entries,available,(id,model)=>id==="locked"||model==="default");
+  assert.deepEqual(result.map(p=>p.id),["claude","codex","gemini","cursor"]);
+  assert.deepEqual(result.map(p=>p.models[0].id),["claude-haiku-5-5","gpt-6-luna","gemini-helium-low","composer-2.5"]);
+  assert.equal(result[0].models.length,2);
+  assert.equal(result[3].models.length,1);
+  assert.deepEqual(availableProviders(entries,new Set(),()=>false),[]);
+});

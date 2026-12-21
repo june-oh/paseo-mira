@@ -7,6 +7,8 @@ export const classifySettings = defineSettings({
 	scope: "host",
 	version: 1,
 	schema: z.object({
+		aiTitle: z.boolean().default(false),
+		autoTitle: z.boolean().default(true),
 		auto: z.boolean().default(false),
 		provider: z.string().trim().max(100).default(""),
 		model: z.string().trim().max(200).default(""),
@@ -19,6 +21,7 @@ export const listModels = defineRpc({
 	input: z.object({}),
 	output: z.object({
 		providers: z.array(choice.extend({ models: z.array(choice) })),
+		ranked: z.array(z.object({ provider: z.string(), model: z.string(), label: z.string() })),
 		lightest: z.object({ provider: z.string(), model: z.string(), label: z.string() }).nullable(),
 	}),
 });
@@ -33,4 +36,14 @@ export const classifyMissing = defineRpc({
 	name: "classify.missing",
 	input: z.object({}),
 	output: z.object({ done: z.number(), failed: z.number(), skipped: z.number() }),
+});
+
+export const routeChat = defineRpc({
+	name: "route.chat",
+	input: z.object({
+		workspaceId: z.string(), provider: z.string(), model: z.string(),
+		text: z.string().min(1).max(2000), current: z.string().max(140),
+		titles: z.array(z.string().max(140)).min(1).max(5),
+	}),
+	output: z.number().int().min(0).max(5),
 });

@@ -1,3 +1,4 @@
+import { questionTracker } from "../server/questions.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,6 +17,7 @@ function fixture(auto = true) {
   };
   const context = {paseo:{workspaces:{ref:()=>handle,list:async()=>({entries:[{id:"sample"}]})}}};
   const api = {
+    questionTracker, questions:"questions",
     classifyOne:"one", classifyMissing:"batch", listModels:"models",
     resolveModel:async()=>({model:"mock",label:"mock"}),
     classify:async()=>{f.calls++; started.resolve(); await wait.promise; return {category:["auto"],brand:[]}},
@@ -25,7 +27,10 @@ function fixture(auto = true) {
   mod.default({
     registerSettings:()=>({read:async()=>({status:"ready",values:{auto:f.auto,provider:"",model:""}})}),
     handle:(key,cb)=>handlers[key]=(input={})=>cb(input,context),
-    addHook:(_,cb)=>f.turn=()=>cb({agent:{workspaceId:"sample"},outcome:{kind:"completed"}},context)
+    addHook:(name,cb)=>{
+      if(name==="agent.turn.after") f.turn=()=>cb({agent:{workspaceId:"sample"},outcome:{kind:"completed"}},context);
+      return () => {};
+    }
   });
   return f;
 }

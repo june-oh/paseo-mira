@@ -1,12 +1,17 @@
+import { rankedModels } from "./shared/routing";
+import { canName, initialTitle } from "./server/title";
+import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
+import { questions } from "./shared/questions";
+import { questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listModels } from "./shared/classify";
-import { type PaseoApi, classify, lightest, listProviders, mergeBrands, resolveModel } from "./server/classify";
+import { classifyMissing, classifyOne, classifySettings, listModels, routeChat } from "./shared/classify";
+import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
 	const read = async () => {
 		const state = await settings.read();
-		return state.status === "ready" ? state.values : { auto: false, provider: "", model: "" };
+		return state.status === "ready" ? state.values : { auto: false, aiTitle: false, autoTitle: false, provider: "", model: "" };
 	};
 	const running = new Set<string>();
 
@@ -39,7 +44,13 @@ export default function contribute(server: PluginServerContext) {
 
 	server.handle(listModels, async (_input, { paseo }) => {
 		const providers = await listProviders(paseo);
-		return { providers, lightest: lightest(providers) };
+		const ranked = rankedModels(providers);
+		return { providers, ranked, lightest: ranked[0] ?? null };
+	});
+	server.handle(routeChat, async (input, {paseo}) => {
+		const selected = await resolveModel(paseo, await read());
+		if (selected.provider !== input.provider || selected.model !== input.model) throw new Error("RADAR_noModel");
+		return chooseChat(paseo, selected, input);
 	});
 	server.handle(classifyOne, async ({ workspaceId, apply }, { paseo }) => {
 		const result = await classifyWorkspace(paseo, workspaceId, apply ? "batch" : "preview");
@@ -58,14 +69,81 @@ export default function contribute(server: PluginServerContext) {
 		return { done, failed, skipped };
 	});
 
-	return server.addHook("agent.turn.after", async ({ agent, outcome }, { paseo }) => {
+	server.handle(questions, async (_, { paseo, push, signal }) => {
+		const pending = questionTracker();
+		const list = await paseo.agents.list({ subscribe: {} });
+		const release = () => { void list.subscription.release().catch(() => {}); };
+		if (signal.aborted) { release(); return; }
+		for (const { agent } of list.entries) pending.update(agent.id, agent.pendingPermissions);
+		const send = () => { void push(pending.snapshot()).catch(() => {}); };
+		const stop = paseo.agents.subscribe(update => {
+			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
+			const changed = update.kind === "upsert"
+				? pending.update(update.agent.id, update.agent.pendingPermissions)
+				: pending.update(update.agentId, []);
+			if (changed) send();
+		});
+		send();
+		return () => { stop(); release(); };
+	});
+	// Only consider creations seen by this plugin, never backfill existing conversations.
+	const tabs = new Set<string>();
+	const workspaces = new Set<string>();
+	const cleanup = [
+		server.addHook("workspace.create.after", async ({ workspace }) => {
+			if (!workspace.untrusted) workspaces.add(workspace.id);
+		}),
+		server.addHook("workspace.archive.after", async ({ workspace }) => { workspaces.delete(workspace.id); }),
+		server.addHook("agent.create.after", async ({ agent }) => {
+			if (!agent.background && !agent.parentAgentId) tabs.add(agent.id);
+		}),
+		server.addHook("agent.close.after", async ({ agent }) => { tabs.delete(agent.id); }),
+	];
+	async function nameOnce(paseo: PaseoApi, id: string, workspaceId: string, turnId: string | null) {
+		const tab = tabs.delete(id);
+		const workspace = workspaces.delete(workspaceId);
+		if ((!tab && !workspace) || !turnId || !(await read()).autoTitle || await contextTitlesEnabled()) return;
+		const ref = paseo.agents.ref(id);
+		const history = await ref.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true, projection: "canonical" });
+		const request = history.entries.find(entry => entry.turnId === turnId && entry.item.type === "user_message")?.item;
+		if (request?.type !== "user_message") return;
+		const result = initialTitle(request.text);
+		const settings = await read();
+		if (!result || !settings.autoTitle) return;
+		if (settings.aiTitle && canName((await ref.refresh())?.agent.title, result.provisional)) {
+			try {
+				const choice = await resolveModel(paseo, settings);
+				result.title = await suggestTitle(paseo, workspaceId, choice, result.provisional) ?? result.title;
+			} catch { /* Keep the local title if the selected model is unavailable. */ }
+			const latest = await read();
+			if (!latest.autoTitle || !latest.aiTitle || latest.provider !== settings.provider || latest.model !== settings.model || await contextTitlesEnabled()) return;
+		}
+		const current = (await ref.refresh())?.agent;
+		if (!current || current.archivedAt || current.activeTurn || current.workspaceId !== workspaceId) return;
+		if (tab && canName(current.title, result.provisional) && current.title !== result.title) {
+			await renameNewAgent(id, result.title);
+		}
+		if (workspace) {
+			const handle = paseo.workspaces.ref(workspaceId);
+			const ws = await handle.refresh();
+			if (ws && !ws.archivingAt && !ws.background && canName(ws.title, result.provisional) && ws.title !== result.title)
+				await handle.setTitle(result.title);
+		}
+	}
+	const stop = server.addHook("agent.turn.after", async ({ agent, outcome, turnId }, { paseo }) => {
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
+		try {
+			await nameOnce(paseo, agent.id, agent.workspaceId, turnId);
+		} catch {
+			console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
+		}
 		try {
 			await classifyWorkspace(paseo, agent.workspaceId, "auto");
 		} catch (error) {
 			console.warn("[workspace-radar] Auto classification failed", error);
 		}
 	});
+	return () => { stop(); for (const remove of cleanup) remove(); };
 }
 
 type Metadata = Readonly<Record<string, unknown>> | null | undefined;

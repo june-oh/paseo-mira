@@ -1,0 +1,9 @@
+import { defineSubscription } from "@getpaseo/plugin";
+import { z } from "zod";
+
+// Never send the question, tool input, or answer to the sidebar.
+export const questions = defineSubscription({
+	name: "activity.pending",
+	input: z.object({}),
+	event: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
+});

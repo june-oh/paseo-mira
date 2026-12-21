@@ -4,14 +4,15 @@ import { SettingsAction, SettingsCard, SettingsSection, SettingsSelect, Settings
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text } from "react-native";
+import { preferredModel } from "../shared/routing";
 import { classifyMissing, classifySettings, listModels } from "../shared/classify";
 
-export function ClassifySettingsScreen({ theme }: PluginSurfaceProps) {
+export function ClassifySettingsScreen({ theme, host }: PluginSurfaceProps) {
 	const { t } = useLabels();
 	const state = useSettings(classifySettings);
 	const fetchModels = useRpc(listModels);
 	const runMissing = useRpc(classifyMissing);
-	const models = useQuery({ queryKey: ["brand-classify-models"], queryFn: () => fetchModels({}), retry: false, staleTime: 60_000 });
+	const models = useQuery({ queryKey: ["mira-route-models",host.id], queryFn: () => fetchModels({}), retry: false, staleTime: 0, refetchInterval: 60_000 });
 	const [result, setResult] = useState<Awaited<ReturnType<typeof runMissing>> | string | null>(null);
 	const [busy, setBusy] = useState(false);
 
@@ -27,7 +28,10 @@ export function ClassifySettingsScreen({ theme }: PluginSurfaceProps) {
 	}
 	const values = state.values;
 	const save = (patch: Partial<typeof values>) => void state.save({ ...values, ...patch }, state.revision);
-	const providers = models.data?.providers ?? [];
+	const providers = models.error ? [] : models.data?.providers ?? [];
+	const ranked = models.error ? [] : models.data?.ranked ?? [];
+	const usable = !!preferredModel(ranked,values);
+	const missing = !models.isLoading && !models.error && !usable;
 	const light = models.data?.lightest;
 	const provider = providers.find((p) => p.id === values.provider);
 	const autoLabel = light ? `${t("lightest")} (${light.label})` : t("lightest");
@@ -36,37 +40,56 @@ export function ClassifySettingsScreen({ theme }: PluginSurfaceProps) {
 		<SettingsSection title={t("classification")}>
 			<SettingsCard>
 				<SettingsSwitch
+					label={t("autoTitle")}
+					hint={t("autoTitleHint")}
+					value={values.autoTitle}
+					onValueChange={(autoTitle) => save({ autoTitle })}
+				/>
+				{values.autoTitle && <SettingsSwitch
+					label={t("aiTitle")}
+					hint={t("aiTitleHint")}
+					value={values.aiTitle}
+					onValueChange={(aiTitle) => save({ aiTitle })}
+				/>}
+				<SettingsSwitch
 					label={t("autoClassify")}
 					hint={t("autoHint") + " " + t("privacy")}
 					value={values.auto}
 					onValueChange={(auto) => save({ auto })}
 				/>
-				<SettingsSelect
+				{providers.length > 0 && <SettingsSelect
 					label={t("provider")}
-					hint={models.isLoading ? t("models") : models.error ? t("modelsError") : undefined}
+					hint={models.isLoading ? t("models") : models.error ? t("modelsError") : t("rankHint")}
+					disabled={state.saving}
 					value={values.provider}
 					options={[{ value: "", label: autoLabel }, ...providers.map((p) => ({ value: p.id, label: p.label }))]}
-					onValueChange={(id) => save({ provider: id, model: id ? (providers.find((p) => p.id === id)?.models[0]?.id ?? "") : "" })}
-				/>
+					onValueChange={(id) => save({ provider: id, model: "" })}
+				/>}
 				{provider ? (
 					<SettingsSelect
 						label={t("model")}
+						disabled={state.saving}
 						value={values.model}
-						options={provider.models.map((m) => ({ value: m.id, label: m.label }))}
+						options={[{ value: "", label: t("lightest") + " · " + (ranked.find(m => m.provider === provider.id)?.label ?? "") },
+							...ranked.filter(m => m.provider === provider.id).map(m => ({value:m.model,label:provider.models.find(item=>item.id===m.model)?.label ?? m.model}))]}
 						onValueChange={(model) => save({ model })}
 					/>
 				) : null}
+				{(missing || models.error) && <SettingsAction label={t("provider")} hint={models.error ? t("modelsError") : t("noModel")} actionLabel={t("retry")}
+					disabled={models.isFetching} onPress={() => void models.refetch()} />}
 				<SettingsAction
 					label={t("fill")}
+					disabled={!usable || busy}
 					hint={result === null ? t("skip") + " " + t("privacy") : typeof result === "string" ? t("failed") + " · " + result : t("result", result)}
 					actionLabel={busy ? t("busy") : t("run")}
 					onPress={async () => {
-						if (busy) return;
+						if (busy || !usable) return;
 						setBusy(true);
 						try {
 							const r = await runMissing({});
 							setResult(r);
 						} catch (error) {
+							void models.refetch();
 							setResult(error instanceof Error ? error.message : String(error));
 						} finally {
 							setBusy(false);

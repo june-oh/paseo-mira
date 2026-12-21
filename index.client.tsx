@@ -1,3 +1,4 @@
+import { ChatFinder } from "./client/chatFinder";
 import { useLayoutEffect } from "react";
 import { View } from "react-native";
 import { phoneScroll } from "./client/phoneScroll";
@@ -11,6 +12,11 @@ import { BrandSidebar } from "./client/sidebar";
 export default function contribute(client: PluginClientContext) {
 	const phone = phoneScroll(client.sidebarView);
 	const removers: Array<() => void> = [phone.dispose];
+	if (client.addComposerPillItem) {
+		removers.push(client.addComposerPillItem({
+			id: "chat-finder", title: messages.message("findChat"), Component: ChatFinder,
+		}));
+	}
 	if (client.addSidebarHeaderItem) {
 		removers.push(client.addSidebarHeaderItem({
 			id: "mobile-scroll",

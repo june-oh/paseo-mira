@@ -8,14 +8,15 @@ import { isRecent } from "./recency";
 import { agentTabMenu, workspaceMenu } from "./workspaceMenu";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { usePluginHeader } from "./pluginHeader";
-import { activityOf } from "./activity";
+import { questions } from "../shared/questions";
+import { activityOf, stableRows } from "./activity";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import {
 	type AgentRef,
 	type PluginSidebarViewProps,
 	useAgent,
 	useAgents,
-	useRpc,
+	useRpc, useSubscription,
 	type WorkspaceRef,
 	usePaseo,
 	useWorkspace,
@@ -23,7 +24,7 @@ import {
 	useWorkspaces,
 } from "@getpaseo/plugin/client";
 import { Icon, Modal, ProjectIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
 import { classifyOne } from "../shared/classify";
@@ -379,12 +380,16 @@ type SessionListProps = {
 	onOpen: (ref: AgentRef) => void;
 };
 
+type Requests = ReadonlyMap<string, "permission" | "question">;
+const noRequests: Requests = new Map();
+const Questions = createContext<Requests>(noRequests);
 const SessionRow = memo(function SessionRow({ reference, selected, last, theme, onOpen, simple, card }: {
 	card?: boolean;
 	reference: AgentRef; simple: boolean; selected: boolean; last: boolean; theme: Theme; onOpen: (ref: AgentRef) => void;
 }) {
 	const { t, locale } = useLabels();
-	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a), at: a.lastActivityAt }));
+	const asking = useContext(Questions).get(reference.id);
+	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt }));
 	const [hover, setHover] = useState(false);
 	if (!agent) return null;
 	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string };
@@ -403,7 +408,9 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 7, minHeight: simple ? 22 : 28, paddingLeft: 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				<Icon name="MessageSquareText" size={13} color={color} />
 				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontSize: fs(theme).meta + 1, color, fontWeight: selected ? "600" : "400" }}>{data.title}</Text>
-				{status && <Icon name={status[2]} color={status[1]} size={13} />}
+				{status && (data.activity === "permission" || data.activity === "question"
+					? <Text numberOfLines={1} style={{ fontWeight: "700", fontSize: fs(theme).meta, color: status[1] }}>{t(status[0])}</Text>
+					: <Icon name={status[2]} color={status[1]} size={13} />)}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(data.at, t, locale)}</Text>
 			</Pressable>
 		</View>
@@ -639,20 +646,27 @@ function useStored<T>(key: string, initial: T): [T, (update: (old: T) => T) => v
 }
 
 const activityLabels = {
-	permission: ["permission", "#d5a15a", "Clock"],
+	permission: ["permission", "#e59a31", "ShieldAlert"],
 	error: ["error", "#d77970", "CircleAlert"],
 	running: ["running", BLUE, "LoaderCircle"],
+	question: ["question", "#f27c48", "MessageCircleQuestion"],
 	waiting: ["waiting", BACKGROUND, "CircleDashed"],
 	finished: ["finished", GREEN, "CircleCheck"],
 } as const;
 type Activity = keyof typeof activityLabels;
 
-function useActivity(kind: Activity, visible: Set<string>) {
-	const folders = useAgents({
+function useActivity(kind: Activity, visible: Set<string>, asking: Requests) {
+	const next = useAgents({
 		groupBy: (agent) => agent.workspace.key,
-		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent) === kind,
+		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent, asking.get(agent.id)) === kind,
 		orderBy: agentRecent,
 	});
+	const previous = useRef<typeof next>([]);
+	const old = new Map(previous.current.map(group => [group.key, group.items]));
+	const folders = stableRows(previous.current, next).map(group => ({
+		...group, items: stableRows(old.get(group.key) ?? [], group.items),
+	}));
+	useLayoutEffect(() => { previous.current = folders; }, [folders]);
 	return { folders, count: folders.reduce((total, folder) => total + folder.items.length, 0) };
 }
 
@@ -688,10 +702,13 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 	}, [controller, toast, theme, navigation.openAgent, t]);
 	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
 	const data = useSidebarData(days);
-	return <SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} />;
+	return <Questions.Provider value={data.asking}><SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} /></Questions.Provider>;
 }
 
 function useSidebarData(days: number) {
+	const [pending, setPending] = useState<Requests>(noRequests);
+	const subscription = useSubscription(questions, {}, items => setPending(new Map(items.map(item => [item.id, item.kind]))));
+	const asking = subscription.status === "live" ? pending : noRequests;
 	const now = useNow(30_000);
 	const pinned = useWorkspaces({ where: (item) => !item.background && Boolean(item.pinnedAt), orderBy: byRecent });
 	const rest = useWorkspaces({ where: (item) => !item.background && !item.pinnedAt && !item.archivingAt, orderBy: byRecent });
@@ -704,7 +721,7 @@ function useSidebarData(days: number) {
 		groupBy: (agent) => agent.workspace.key,
 	});
 	const sessionsByKey = new Map(sessionGroups.map(group => [group.key, group.items]));
-	const activeRefs = useAgents({ where: (agent) => activityOf(agent) !== null });
+	const activeRefs = useAgents({ where: (agent) => activityOf(agent, asking.get(agent.id)) !== null });
 	const activeSessions = useMemo(() => new Set(activeRefs.map(ref => ref.key)), [activeRefs]);
 	const childGroups = useWorkspaces({
 		where: (item) => !!item.parentWorkspace && (item.indicator === "running" || item.indicator === "waiting"),
@@ -714,17 +731,18 @@ function useSidebarData(days: number) {
 	const recentGroups = useAgents({
 		groupBy: (agent) => agent.workspace.key,
 		where: (agent) => !agent.background && !agent.parentAgentId && agent.status !== "closed"
-			&& (activityOf(agent) !== null || isRecent(agent.lastActivityAt, days, now)),
+			&& (activityOf(agent, asking.get(agent.id)) !== null || isRecent(agent.lastActivityAt, days, now)),
 	});
 	const colored = new Set(recentGroups.map((group) => group.key));
 	const groups = {
-		permission: useActivity("permission", visible),
-		error: useActivity("error", visible),
-		running: useActivity("running", visible),
-		waiting: useActivity("waiting", visible),
-		finished: useActivity("finished", visible),
+		permission: useActivity("permission", visible, asking),
+		error: useActivity("error", visible, asking),
+		running: useActivity("running", visible, asking),
+		question: useActivity("question", visible, asking),
+		waiting: useActivity("waiting", visible, asking),
+		finished: useActivity("finished", visible, asking),
 	};
-	return { pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
+	return { asking, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
 }
 
 const noSessions: readonly AgentRef[] = [];
@@ -737,6 +755,9 @@ function useRowAction<T,>(action: (value: T) => void) {
 	return useCallback((value: T) => latest.current(value), []);
 }
 
+// Native drawers can unmount between visits and have no localStorage.
+let runningOpenThisSession = false;
+
 function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	Pick<PluginSidebarViewProps, "layout" | "theme" | "active" | "navigation"> & {
 		data: ReturnType<typeof useSidebarData>; mode: { simple: boolean; toggle: () => void }; days: number;
@@ -745,11 +766,25 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const { simple } = mode;
 	const { pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now } = data;
 	const kinds = (Object.keys(groups) as Activity[]).filter((kind) => groups[kind].count);
-	const [focus, setFocus] = useState<Activity | null>(null);
-	const empty = focus !== null && !groups[focus].count;
-	useEffect(() => {
-		if (empty) setFocus(null);
-	}, [empty]);
+	const [runningOpen, setRunningOpen] = useStored("icon-sidebar.running-open", runningOpenThisSession);
+	const [preview, setPreview] = useState<Exclude<Activity, "running"> | null>(null);
+	const previewEmpty = preview !== null && !groups[preview].count;
+	const focus = preview && !previewEmpty ? preview : runningOpen && groups.running.count ? "running" : null;
+	useLayoutEffect(() => { runningOpenThisSession = runningOpen; }, [runningOpen]);
+	useLayoutEffect(() => {
+		if (previewEmpty) setPreview(null);
+	}, [previewEmpty]);
+	const returnToRunning = useCallback(() => {
+		if (runningOpen) setPreview(null);
+	}, [runningOpen]);
+	function toggleActivity(kind: Activity) {
+		if (kind === "running") {
+			setRunningOpen(() => focus !== "running");
+			setPreview(null);
+		} else {
+			setPreview(current => current === kind ? null : kind);
+		}
+	}
 	const [closed, setClosed] = useStored<Record<string, boolean>>("icon-sidebar.closed", {});
 	const [held, setHeld] = useStored<string[]>("icon-sidebar.held", []);
 	// 행을 누르면 그 워크스페이스만 펼친다(다른 행을 누르면 접힘). 화살표로 펼친 것은 계속 남는다.
@@ -759,11 +794,20 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	useEffect(() => {
 		if (activeKey) setAuto(activeKey);
 	}, [activeKey]);
+	const previousWorkspace = useRef(activeKey);
+	useLayoutEffect(() => {
+		if (activeKey && previousWorkspace.current !== activeKey) returnToRunning();
+		previousWorkspace.current = activeKey;
+	}, [activeKey, returnToRunning]);
 	const open = useRowAction((ref: WorkspaceRef) => {
+		returnToRunning();
 		setAuto((cur) => (cur === ref.key && activeKey === ref.key ? null : ref.key));
 		navigation.openWorkspace(ref);
 	});
-	const openAgent = useRowAction((ref: AgentRef) => navigation.openAgent(ref));
+	const openAgent = useRowAction((ref: AgentRef) => {
+		returnToRunning();
+		navigation.openAgent(ref);
+	});
 	const toggleHold = useRowAction((key: string) => {
 		const isHeld = held.includes(key);
 		setHeld((list) => (isHeld || auto === key ? list.filter((k) => k !== key) : [...list, key]));
@@ -805,17 +849,17 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 							<Pressable key={kind} accessibilityRole="button"
 								accessibilityLabel={`${label} · ${t("session")} ${groups[kind].count}`}
 								accessibilityState={{ expanded: focus === kind }}
-								onPress={() => setFocus(focus === kind ? null : kind)}
-								style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0, minWidth: kinds.length === 4 ? "46%" : undefined, flexGrow: kinds.length === 4 ? 1 : 0, paddingHorizontal: 7, minHeight: 30, borderRadius: 7, backgroundColor: focus === kind ? theme.colors.surface2 : theme.colors.surface1 }}>
+								onPress={() => toggleActivity(kind)}
+								style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0, minWidth: kinds.length >= 4 ? "46%" : undefined, flexGrow: kinds.length >= 4 ? 1 : 0, paddingHorizontal: 7, minHeight: 30, borderRadius: 7, borderWidth: (kind === "question" || kind === "permission") ? 1 : 0, borderColor: color, backgroundColor: focus === kind ? theme.colors.surface2 : theme.colors.surface1 }}>
 								<Icon name={icon} size={13} color={color} />
-								<Text numberOfLines={1} style={{ flexGrow: 1, fontSize: fs(theme).meta, color: theme.colors.foreground }}>{label} {groups[kind].count}</Text>
+								<Text numberOfLines={1} style={{ flexGrow: 1, fontSize: fs(theme).meta, fontWeight: (kind === "question" || kind === "permission") ? "700" : "400", color: theme.colors.foreground }}>{label} {groups[kind].count}</Text>
 								<Icon name={focus === kind ? "ChevronDown" : "ChevronRight"} size={17} color={theme.colors.accent} />
 							</Pressable>
 						);
 					})}
 				</View>
 			)}
-			{focus && !empty && (
+			{focus && (
 				<View testID="radar-activity-card" style={{ maxHeight: phone ? undefined : "36%", flexShrink: phone ? 0 : 1, marginLeft: 12, marginRight: 18, marginTop: 6, marginBottom: 5,
 					borderRadius: 9, backgroundColor: theme.colors.surface1, overflow: "hidden" }}>
 					<View style={{ height: 1, marginHorizontal: 9, opacity: 0.62, backgroundColor: activityLabels[focus][1] }} />
@@ -827,7 +871,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 								return workspace && <View key={key}>
 									{index > 0 && <View style={{ height: 1, marginHorizontal: 10, marginVertical: simple ? 2 : 4, backgroundColor: theme.colors.border }} />}
 									<ActivityFolder simple={simple} workspace={workspace} sessions={items}
-										activeKey={activeAgentKey} theme={theme} onOpen={navigation.openAgent} />
+										activeKey={activeAgentKey} theme={theme} onOpen={openAgent} />
 								</View>;
 							})}
 						</View>

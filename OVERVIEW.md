@@ -1,5 +1,19 @@
 Mira adds icons and service badges to the Paseo sidebar. Two workspaces can both say **Research**. The arXiv badge tells you where you left your papers. Python and NVIDIA CUDA mark the training run.
 
+## Find the right chat before you send
+
+You start typing about GPU memory and realize you're still in a design chat. Select **Find chat** above the input. Mira compares your draft with open chat titles on the same host. Pick a match to copy the text into an empty draft. If the destination already has a draft, Mira opens it without overwriting it. The original stays where you wrote it. You decide when to send.
+
+**New in 1.1** · **Needs reply** separates questions from tool approvals. Active rows stay in place as agents report progress. If you left **Running** open, it comes back after you check **Completed** and return to a workspace.
+
+## Keep the names you chose
+
+Mira shortens the first request once for new chats and workspaces. Start a title with a category like `[Research] GPU memory` to keep it intact. Mira leaves custom titles alone and defers to Context Titles when that plugin is enabled.
+
+Under **Shared AI model and automation**, choose one provider and model for classification, optional title refinement and chat matching. Mira puts recommended models first and hides options Paseo reports as unavailable. A fixed provider stays fixed.
+
+Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default and sends up to 60 characters of the first line when enabled. Provider charges may apply.
+
 On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins stay visible. To find a conversation that needs permission, select **Approval** at the top of the sidebar.
 
 **Running** shows agents working on a reply. **Background** shows sessions with a command or monitor still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session appears once. Child agents and hidden helpers stay out of the list.
@@ -18,6 +32,6 @@ Drag items within a group to reorder them. Press Escape to cancel. **Compact** h
 
 Icons and tags live in workspace metadata. This device remembers the order, display preferences and plugin pins. Desktop right-click menus, drag controls and plugin pinning depend on Paseo's sidebar layout. An update may affect them.
 
-Automatic classification starts off. Under **Automatic classification**, choose a provider and model before enabling it or running a batch. The automatic model option picks a lightweight model from available providers. After a completed turn, automatic classification fills missing categories and skips manual selections.
+Automatic classification starts off. Under **Shared AI model and automation**, choose a provider and model before enabling it or running a batch. The automatic model option picks a lightweight model from available providers. After a completed turn, automatic classification fills missing categories and skips manual selections.
 
 **Ask AI** previews suggestions before you save. Each classification sends the workspace title, workspace name, project name and recognized service tags to the model provider. Charges may apply. The plugin uses a temporary background agent and tries to delete it with the Paseo CLI. If deletion fails, it tries to archive the agent.

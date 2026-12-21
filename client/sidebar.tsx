@@ -388,7 +388,7 @@ type Requests = ReadonlyMap<string, "permission" | "question">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
 const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
-const trayWidth = 144;
+const trayWidth = RowGesture.limit;
 
 function useRowMenu() {
 	const owner = useContext(PhoneActions);
@@ -467,23 +467,31 @@ function RowActions({ title, theme, close, width, target }: {
 			await paseo.agents.ref(target.agent).archive();
 		}
 	});
-	const action = (icon: string, label: string, color: string, press: () => void) =>
-		<Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy || width < trayWidth}
-			onPress={press} style={({pressed}) => ({width:48, minHeight:44, alignItems:"center", justifyContent:"center",
-				backgroundColor:color, opacity:pressed || busy ? 0.72 : 1})}>
-			<Icon name={icon} size={20} color="#ffffff" />
-		</Pressable>;
-	return <View style={{width, overflow:"hidden", borderRadius:9, alignSelf:"stretch"}}>
-		<View style={{width:trayWidth, flex:1, flexDirection:"row", minHeight:44, marginLeft:width-trayWidth}}>
+	const action = (icon: string, label: string, color: string, press: () => void) => {
+		const { ink, tile } = markPalette(theme.colors, icon, color);
+		return (
+			<Pressable accessibilityRole="button" accessibilityLabel={label} disabled={busy || width < trayWidth}
+				onPress={press} style={({ pressed }) => ({
+					width: 44, minHeight: 44, alignItems: "center", justifyContent: "center",
+					opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.9 : 1 }],
+				})}>
+				<View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: tile }}>
+					<Icon name={icon} size={17} color={ink} />
+				</View>
+			</Pressable>
+		);
+	};
+	return <View style={{ width, overflow: "hidden", alignSelf: "stretch" }}>
+		<View style={{ width: trayWidth, flex: 1, flexDirection: "row", minHeight: 44, marginLeft: width - trayWidth }}>
 			{"workspace" in target ? <>
-				{action(target.pinned ? "PinOff" : "Pin", t(target.pinned ? "unpin" : "pin"), "#2563c5",
+				{action(target.pinned ? "PinOff" : "Pin", t(target.pinned ? "unpin" : "pin"), "#5588de",
 					() => void run(async () => { await paseo.workspaces.ref(target.workspace).setPinned(!target.pinned); }))}
-				{action("Palette", t("edit"), "#08796f", () => { close(); target.edit(); })}
+				{action("Palette", t("edit"), "#319c89", () => { close(); target.edit(); })}
 			</> : <>
-				{action("Copy", t("copyTitle"), "#2563c5", () => void run(() => copy(title)))}
-				{action("Hash", t("copyId"), "#08796f", () => void run(() => copy(target.agent.id)))}
+				{action("Copy", t("copyTitle"), "#5588de", () => void run(() => copy(title)))}
+				{action("Hash", t("copyId"), "#319c89", () => void run(() => copy(target.agent.id)))}
 			</>}
-			{action("Archive", t("archiveRow"), "#be4823", () => setConfirm(true))}
+			{action("Archive", t("archiveRow"), "#df7437", () => setConfirm(true))}
 		</View>
 		{confirm && <Modal title={t("archiveRow")} open onOpenChange={open => { if (!open && !busy) setConfirm(false); }}>
 			<Modal.Content contentContainerStyle={{gap:14,padding:18}}>

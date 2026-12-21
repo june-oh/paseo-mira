@@ -45,7 +45,7 @@ test("the tray follows horizontal movement, caps at three actions and resets", (
   row.move(73, 84, 1);
   assert.equal(row.distance, 33);
   row.move(350, 84, 1);
-  assert.equal(row.distance, 144);
+  assert.equal(row.distance, 132);
   row.move(61, 80, 1);
   assert.equal(row.finish(), false);
   assert.equal(row.distance, 0);

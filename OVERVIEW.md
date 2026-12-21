@@ -6,6 +6,19 @@ Select a workspace to expand its chats. Mira opens a single chat directly or ope
 
 Select a workspace icon to choose a topic, category or service logo. Search 305 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
 
+## Swipe right for actions on iOS and Android
+
+Swipe across a row **from left to right (→)** or press and hold it. The menu depends on what you touch.
+
+- On a **workspace**, open it directly, change its icon or copy its title.
+- On a **chat**, open the conversation, copy its title or copy the agent ID.
+
+Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
+
+On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
+
+We checked scrolling on an iPhone. We tested the new menus with simulated touches. Plugin pinning requires the desktop app.
+
 ## Review completed chats in order
 
 Select **Completed** to review unread results one by one. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions.
@@ -23,10 +36,6 @@ On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins s
 ## Set up the sidebar
 
 Choose **Icon sidebar** in Paseo 0.21.5 or later. The interface follows the app language in English, Korean, Japanese and Simplified Chinese. The screenshots use English sample data. We tested the Windows desktop app. We have not verified macOS or Linux.
-
-On phones, swipe across a row from left to right (→) or press and hold it to open its menu. You can copy a title, change a workspace icon or copy an agent ID. Swipe from right to left (←) to close the drawer. We tested these menus with simulated touches.
-
-On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
 
 Drag items within a group to reorder them. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
 

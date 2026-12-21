@@ -12,6 +12,17 @@ Two workspaces share the Research tag. Look for **arXiv** to get back to your pa
 
 Click a workspace icon to pick a topic or service. Search 58 categories in English, Korean, Japanese or Simplified Chinese. Pair a subject with an activity to distinguish `[ASR Research]` from `[ASR Dev]`. The service picker has 305 logos in 16 groups.
 
+## Swipe right for actions on iOS and Android
+
+Swipe across a row **from left to right (→)** or press and hold it. The menu depends on what you touch.
+
+- **Workspace** · Open it directly, change its icon or copy its title.
+- **Chat** · Open the conversation, copy its title or copy the agent ID.
+
+Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
+
+![Mobile row menus and swipe directions for workspaces and chats](assets/mobile.png)
+
 ## Review completed chats one at a time
 
 Select **Completed** and open a chat. When you come back, the next unread result is in the same list. **Approval** collects tool requests. **Needs reply** collects questions.
@@ -36,7 +47,7 @@ On desktop, pin the plugins you use and collapse **Plugins**. In this example, t
 
 ## What's new in 1.2
 
-- **Mobile row menus.** Swipe across a row from left to right (→), or press and hold it. Open a workspace, change its icon or copy its title. On a chat, open it or copy its title or agent ID. Swipe from right to left (←) to close the drawer as usual.
+- **Mobile row menus.** [See the swipe guide](#swipe-right-for-actions-on-ios-and-android) for workspace and chat shortcuts.
 - **Activity selection.** Mira remembers your last filter when you leave the sidebar. It no longer switches back to Running after you open a chat.
 - **Workspace navigation.** Select a row with multiple chats to expand it in place.
 - **Shorter labels.** Mira drops repeated category words in the sidebar. It keeps familiar terms such as ASR, TTS, API and MCP across languages.
@@ -90,7 +101,7 @@ On phones, Mira temporarily switches to the default sidebar when a long plugin l
 
 We tested Mira on Windows. We haven't verified macOS or Linux. Mira follows Paseo's language setting for English, Korean, Japanese and Simplified Chinese. Plugin pinning, right-click menus and drag sorting depend on Paseo's desktop layout and may break after an update.
 
-The images use English sample data. The activity and chat examples render Mira components with a simulated host. We tested phone gestures in a component harness. We have not confirmed them on a physical device.
+The images use English sample data. The mobile menu, activity and chat examples render Mira components with a simulated host. We tested phone gestures in a component harness. We have not confirmed them on a physical device.
 
 ## Development
 

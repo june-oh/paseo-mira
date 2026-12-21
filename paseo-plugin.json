@@ -2,25 +2,25 @@
   "id": "mira",
   "media": [
     "assets/workspaces.png",
+    "assets/mobile.png",
     "assets/activity.png",
     "assets/chat.png",
-    "assets/plugins.png",
-    "assets/sessions.png"
+    "assets/plugins.png"
   ],
   "requirements": {
     "paseo": ">=0.21.5"
   },
   "name": "Mira for Paseo",
-  "description": "Find the right chat for a draft, spot agents waiting for approval or a reply, and tell workspaces apart with icons and service badges.",
+  "description": "Identify workspaces by icon, find chats and check pending approvals. On iOS and Android, swipe right for row actions.",
   "translations": {
     "ko": {
-      "description": "초안에 맞는 대화를 찾고, 승인이나 답변을 기다리는 에이전트를 확인하세요. 아이콘과 서비스 배지로 워크스페이스를 구분할 수 있습니다."
+      "description": "아이콘으로 워크스페이스를 구분하고 대화와 승인 요청을 찾으세요. iOS와 Android에서는 행을 오른쪽으로 밀어 메뉴를 열 수 있습니다."
     },
     "ja": {
-      "description": "下書きに合う会話や承認・回答待ちのエージェントを見つけ、アイコンとサービスバッジでワークスペースを見分けられます。"
+      "description": "アイコンでワークスペースを見分け、会話や承認待ちの項目を探せます。iOS と Android では行を右にスワイプするとメニューが開きます。"
     },
     "zh-CN": {
-      "description": "找到适合草稿的会话，查看哪些 Agent 正在等待批准或回复，并用图标和服务徽章区分工作区。"
+      "description": "通过图标区分工作区，查找会话和待审批请求。在 iOS 和 Android 上向右滑动即可打开行菜单。"
     }
   },
   "icon": "assets/icon.png"

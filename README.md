@@ -6,9 +6,9 @@
 
 **Find workspaces by their tools. Pick up where you left off.**
 
-[![Mira for Paseo tour. The same nine workspaces before and after setup, recent chats, approvals and mobile gestures.](docs/mira-tour.webp)](https://github.com/june-oh/paseo-mira/releases/download/v1.3.0/Mira-1.3.0.mp4)
+[![Mira for Paseo tour. Recent keeps the chat you wrote in first, approvals and results get their own tabs, service badges tell Research workspaces apart and pinned plugins stay visible.](docs/mira-tour.webp)](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4)
 
-[Watch with sound · 36 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.3.0/Mira-1.3.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
+[Watch with sound · 26 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
 
 ## Install
 

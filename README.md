@@ -1,5 +1,9 @@
 # Mira for Paseo
 
+[![Latest release](https://img.shields.io/github/v/release/june-oh/paseo-mira?style=flat-square&label=release&labelColor=25262A&color=C83E12)](https://github.com/june-oh/paseo-mira/releases/latest)
+[![Paseo 0.21.5 or later](https://img.shields.io/badge/Paseo-0.21.5%2B-455469?style=flat-square&labelColor=25262A)](#install)
+![Four languages](https://img.shields.io/badge/i18n-4_languages-455469?style=flat-square&labelColor=25262A)
+
 **Find workspaces by their tools. Pick up where you left off.**
 
 [![Mira for Paseo tour. The same nine workspaces before and after setup, recent chats, approvals and mobile gestures.](docs/mira-tour.webp)](https://github.com/june-oh/paseo-mira/releases/download/v1.3.0/Mira-1.3.0.mp4)

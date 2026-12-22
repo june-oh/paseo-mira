@@ -80,10 +80,10 @@ export async function workspaceMenu(view: Controller, key: string, x: number, y:
 // Forward to the real tab, so relative close actions use the tab strip's order.
 // The Mira mark as a line icon, drawn like the menu's own icons so it reads as native.
 const MIRA_MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-	+ '<path d="M4 4.5h11"/>'
-	+ '<path d="M6 8.5h12a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2v3l-3-3H6a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>'
-	+ '<path d="M8 11.5h5"/>'
-	+ '<path d="M4 19.5h9"/></svg>';
+	+ '<path d="M2 2h14.5"/>'
+	+ '<path d="M4.5 8h15a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-2.5 2.5v5.5l-5-5.5H4.5A2.5 2.5 0 0 1 2 13.5v-3A2.5 2.5 0 0 1 4.5 8z"/>'
+	+ '<path d="M6 12h7"/>'
+	+ '<path d="M2 22h9.5"/></svg>';
 
 // Paseo's tab menu has no plugin slot. Add one item that looks like its neighbours.
 async function addMenuItem(label: string, run: () => void) {

@@ -6,7 +6,8 @@ import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, routeChat } from "./shared/classify";
+import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, routeChat, btwOpen } from "./shared/classify";
+import { btwChat } from "./server/btw";
 import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
@@ -150,6 +151,7 @@ export default function contribute(server: PluginServerContext) {
 			await handle.setTitle(named);
 		return named;
 	}
+	server.handle(btwOpen, async ({ fresh }, { paseo }) => btwChat(paseo, await read(), fresh));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
 		if (!title) throw new Error("RADAR_noTitle");

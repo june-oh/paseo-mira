@@ -12,6 +12,9 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 
 ## 1.4.2 · 2026-12-23
 
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **By the way.** A box under the activity tabs takes a stray question. Mira suggests the chat it belongs to, or answers it in place in a dedicated BTW chat. Nothing is sent to your chats until you pick. After two days, Mira offers to summarize the BTW chat into a new one or compact it.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) On phones, a completed chat leaves **Completed** as soon as you open it. Desktop still keeps it while you read.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Pressing Enter in the box sends your text and up to five chat titles to the selected model to find a match.
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) **Automatic titles work again with Context Titles installed.** Context Titles keeps a title it finds on a new chat. Paseo puts the first line there, so neither plugin renamed the chat. Mira now steps aside only when Context Titles may replace existing titles.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) A first line that is only a link no longer blocks the title. Mira uses the next line, or asks the model to name the task.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) A plugin reload or a busy turn no longer cancels naming. Mira checks chats from the last day again on their next turn.

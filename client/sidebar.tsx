@@ -11,6 +11,7 @@ import { agentTabMenu, workspaceMenu } from "./workspaceMenu";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { usePluginHeader } from "./pluginHeader";
 import { questions } from "../shared/questions";
+import { Btw } from "./btw";
 import { activityOf, stableRows, keepViewed, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import {
@@ -937,7 +938,9 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 		return () => window.removeEventListener("contextmenu", menu, true);
 	}, [controller, toast, theme, navigation.openAgent, t, retitle]);
 	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
-	const data = useSidebarData(days, active.agent?.key ?? null);
+	// On a phone the drawer closes when a chat opens, so a completed row can leave at once.
+	const onPhone = layout?.compact || layout?.platform === "ios" || layout?.platform === "android";
+	const data = useSidebarData(days, onPhone ? null : active.agent?.key ?? null);
 	return <Questions.Provider value={data.asking}><SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} /></Questions.Provider>;
 }
 
@@ -1240,10 +1243,13 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 			</View>}
 		</View>
 	);
+	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
+	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
+			{!phone && btw}
 			{!phone && activity && <View testID="mira-activity-divider" style={{height:1,marginHorizontal:12,marginTop:10,marginBottom:6,backgroundColor:c.border}} />}
 			<ScrollView testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
@@ -1251,6 +1257,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}
 				contentContainerStyle={{ paddingBottom: phone ? 124 : 12 }}>
 				{phone && activity}
+				{phone && btw}
 				{phone && activity && <View style={{height:1,marginHorizontal:14,marginTop:8,marginBottom:2,backgroundColor:c.border}} />}
 				{pinned.length ? (
 					<>

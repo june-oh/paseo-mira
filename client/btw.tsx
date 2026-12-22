@@ -1,0 +1,154 @@
+import { useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
+import { matches, preferredModel } from "../shared/routing";
+import { suggestionError, useLabels } from "./i18n";
+
+const OLD = 2 * 24 * 60 * 60 * 1000;
+// The box shows plain text, so drop code fences and inline backticks.
+const plain = (text: string) => text.replace(/^```.*\n?/gm, "").replace(/`([^`\n]+)`/g, "$1").trim();
+type Target = { id: string; title: string; running: boolean; workspaceId: string };
+type State =
+	| { step: "idle" }
+	| { step: "finding" }
+	| { step: "choose"; targets: Target[] }
+	| { step: "answering"; agentId: string }
+	| { step: "answer"; agentId: string; text: string };
+
+// A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
+export function Btw({ theme, hostId, openAgent }: {
+	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
+}) {
+	const { t } = useLabels();
+	const toast = useToast();
+	const paseo = usePaseo();
+	const open = useRpc(btwOpen);
+	const choose = useRpc(routeChat);
+	const fetchModels = useRpc(listModels);
+	const settings = useSettings(classifySettings);
+	const [draft, setDraft] = useState("");
+	const [state, setState] = useState<State>({ step: "idle" });
+	const [age, setAge] = useState<{ agentId: string; days: number } | null>(null);
+	const lock = useRef(false);
+	const c = theme.colors;
+	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
+	const close = () => { setState({ step: "idle" }); setDraft(""); };
+	const run = async (work: () => Promise<void>) => {
+		if (lock.current) return;
+		lock.current = true;
+		try { await work(); }
+		catch (error) {
+			setState({ step: "idle" });
+			toast.error(suggestionError(t, error instanceof Error ? error.message : String(error)));
+		} finally { lock.current = false; }
+	};
+
+	const find = () => run(async () => {
+		const text = draft.trim();
+		if (!text) return;
+		setState({ step: "finding" });
+		const { entries } = await paseo.agents.list();
+		const chats: Target[] = entries.flatMap(({ agent: a }) =>
+			a.title && a.workspaceId && !a.archivedAt && !a.background && a.status !== "closed" && a.labels?.mira !== "btw"
+				? [{ id: a.id, title: a.title.slice(0, 140), running: a.status === "running", workspaceId: a.workspaceId }] : []);
+		const local = matches(text, chats, "") as Target[];
+		let targets = local.slice(0, 2);
+		const items = local.length ? local : chats.slice(0, 5);
+		if (items.length && text.length <= 2000 && settings.status === "ready") {
+			try {
+				const { ranked } = await fetchModels({});
+				const model = preferredModel(ranked, settings.values);
+				if (model) {
+					const n = await choose({ workspaceId: items[0].workspaceId, provider: model.provider, model: model.model,
+						text, current: "", titles: items.map(item => item.title) });
+					targets = items[n - 1] ? [items[n - 1]] : [];
+				}
+			} catch { /* Keep the local matches. */ }
+		}
+		setState({ step: "choose", targets });
+	});
+
+	const send = (target: Target) => run(async () => {
+		await paseo.agents.ref(target.id).send(draft.trim(), target.running ? { activeTurnBehavior: "steer" } : undefined);
+		close();
+		toast.show(t("btwSent"));
+		openAgent(ref(target.id));
+	});
+
+	const ask = (agentId: string, text: string) => async () => {
+		setState({ step: "answering", agentId });
+		const result = await paseo.agents.ref(agentId).run(text, { timeoutMs: 180_000 });
+		setState({ step: "answer", agentId, text: result.status === "idle" && result.lastMessage ? plain(result.lastMessage) : t("btwNeeds") });
+	};
+
+	const here = () => run(async () => {
+		const chat = await open({ fresh: false });
+		const days = Math.floor((Date.now() - Date.parse(chat.createdAt)) / 86_400_000);
+		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days } : null);
+		await ask(chat.agentId, draft.trim())();
+		setDraft("");
+	});
+
+	const handoff = (oldId: string) => run(async () => {
+		setState({ step: "answering", agentId: oldId });
+		const summary = await paseo.agents.ref(oldId).run(
+			"Summarize this conversation for a new chat: open questions, decisions and facts worth keeping. Under 200 words.", { timeoutMs: 180_000 });
+		if (!summary.lastMessage) throw new Error("RADAR_incomplete");
+		const chat = await open({ fresh: true });
+		await ask(chat.agentId, "Context carried over from the previous BTW chat. Reply with one short line.\n\n" + summary.lastMessage)();
+		await paseo.agents.ref(oldId).archive();
+		setAge(null);
+	});
+
+	const compact = (agentId: string) => run(async () => {
+		await paseo.agents.ref(agentId).send("/compact");
+		setAge(null);
+		toast.show(t("btwSent"));
+	});
+
+	const button = (label: string, press: () => void, icon: string) => (
+		<Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press}
+			style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32, paddingHorizontal: 8, borderRadius: 6, backgroundColor: pressed ? c.surface2 : "transparent" })}>
+			<Icon name={icon} size={14} color={c.foregroundMuted} />
+			<Text numberOfLines={1} style={{ flex: 1, color: c.foreground, fontSize: 13 }}>{label}</Text>
+		</Pressable>
+	);
+
+	return (
+		<View testID="mira-btw" style={{ marginHorizontal: 9, marginTop: 6, borderRadius: 9, backgroundColor: c.surface1 }}>
+			<View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10 }}>
+				<Icon name="CornerDownRight" size={14} color={c.foregroundMuted} />
+				<TextInput value={draft} onChangeText={(value: string) => { setDraft(value); if (state.step === "choose") setState({ step: "idle" }); }}
+					onSubmitEditing={() => void find()} returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
+					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
+					style={{ flex: 1, minWidth: 0, minHeight: 34, color: c.foreground, fontSize: 13 }} />
+			</View>
+			{state.step !== "idle" && <View style={{ paddingHorizontal: 4, paddingBottom: 6, gap: 2 }}>
+				{state.step === "finding" && <Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 8 }}>{t("btwFinding")}</Text>}
+				{state.step === "choose" && <>
+					{state.targets.map(target => button(t("btwSend", { title: target.title }), () => void send(target), "ArrowRight"))}
+					{button(t("btwHere"), () => void here(), "MessageSquare")}
+					{button(t("btwClose"), close, "X")}
+				</>}
+				{state.step === "answering" && <>
+					<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 8 }}>{t("btwAnswering")}</Text>
+					{button(t("btwOpen"), () => openAgent(ref(state.agentId)), "ExternalLink")}
+				</>}
+				{state.step === "answer" && <>
+					<ScrollView style={{ maxHeight: 220, paddingHorizontal: 8 }} nestedScrollEnabled>
+						<Text selectable style={{ color: c.foreground, fontSize: 13, lineHeight: 19 }}>{state.text}</Text>
+					</ScrollView>
+					{button(t("btwOpen"), () => openAgent(ref(state.agentId)), "ExternalLink")}
+					{age && <>
+						<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 8 }}>{t("btwOld", { days: age.days })}</Text>
+						{button(t("btwHandoff"), () => void handoff(age.agentId), "Forward")}
+						{button(t("btwCompact"), () => void compact(age.agentId), "Minimize2")}
+					</>}
+					{button(t("btwClose"), close, "X")}
+				</>}
+			</View>}
+		</View>
+	);
+}

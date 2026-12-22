@@ -65,3 +65,9 @@ export const retitleRaw = defineRpc({
 	input: z.object({}),
 	output: z.object({ done: z.number(), failed: z.number(), skipped: z.number() }),
 });
+
+export const btwOpen = defineRpc({
+	name: "btw.open",
+	input: z.object({ fresh: z.boolean().default(false) }),
+	output: z.object({ agentId: z.string(), createdAt: z.string(), previousId: z.string().nullable() }),
+});

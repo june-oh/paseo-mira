@@ -3,12 +3,22 @@
 [![Latest release](https://img.shields.io/github/v/release/june-oh/paseo-mira?style=flat-square&label=release&labelColor=25262A&color=C83E12)](https://github.com/june-oh/paseo-mira/releases/latest)
 [![Paseo 0.21.5 or later](https://img.shields.io/badge/Paseo-0.21.5%2B-455469?style=flat-square&labelColor=25262A)](#install)
 ![Four languages](https://img.shields.io/badge/i18n-4_languages-455469?style=flat-square&labelColor=25262A)
+![Desktop, iOS and Android](https://img.shields.io/badge/platforms-desktop_%C2%B7_iOS_%C2%B7_Android-455469?style=flat-square&labelColor=25262A)
+[![Changelog](https://img.shields.io/badge/changelog-newest_first-455469?style=flat-square&labelColor=25262A)](CHANGELOG.md)
 
 **Find workspaces by their tools. Pick up where you left off.**
 
 [![Mira for Paseo tour. Recent keeps the chat you wrote in first, approvals and results get their own tabs, service badges tell Research workspaces apart and pinned plugins stay visible.](docs/mira-tour.webp)](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4)
 
 [Watch with sound · 26 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
+
+## What's new in 1.4
+
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Completed keeps the chat you are reading.** It leaves the list when you switch to another chat, not when you open it.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Start a chat from a workspace.** Swipe right on a workspace, tap **+** and pick a model from any connected provider.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Recent includes closed chats.** Five at a time, with **Show more** and **Collapse**.
+
+[Full changelog](CHANGELOG.md)
 
 ## Install
 
@@ -37,7 +47,7 @@ You ask about GPU memory, then a staging check finishes in another chat. **Recen
 
 [<img src="assets/recent.gif" width="386" alt="The staging check finishes in fifth place. The GPU question stays first. Approval opens the microphone request.">](assets/activity.png)
 
-Open **Approval** for permission requests or **Needs reply** for questions. To read results one by one, choose **Completed**. Mira remembers your selection when you come back. The tab disappears when you have read the last notification.
+Open **Approval** for permission requests or **Needs reply** for questions. To read results one by one, choose **Completed**. Mira remembers your selection when you come back. A completed chat stays in the list while you read it and leaves when you switch to another chat. The tab disappears after the last one.
 
 ## Tell similar workspaces apart
 
@@ -100,7 +110,7 @@ Choose a match to copy your text into an empty draft. If the destination already
 | Needs reply | An agent has a question for you. |
 | Running | An agent is starting or working on a reply. |
 | Background | A command or monitor is still running after the reply. |
-| Completed | You have an unread completion notice. |
+| Completed | You have an unread completion notice, or you are reading one. |
 | Error | A session reported an error. |
 
 Each agent counts toward one status. Recent is a separate list, so a chat can appear there and under a status. Mira skips child agents and hidden helpers.

@@ -11,7 +11,7 @@ import { agentTabMenu, workspaceMenu } from "./workspaceMenu";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { usePluginHeader } from "./pluginHeader";
 import { questions } from "../shared/questions";
-import { activityOf, stableRows, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
+import { activityOf, stableRows, keepViewed, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import {
 	type AgentRef,
@@ -868,13 +868,14 @@ const activityLabels = {
 } as const;
 type Activity = keyof typeof activityLabels;
 
-function useActivity(kind: Activity, visible: Set<string>, asking: Requests) {
-	const next = useAgents({
+function useActivity(kind: Activity, visible: Set<string>, asking: Requests, keep: string | null = null) {
+	const live = useAgents({
 		groupBy: (agent) => agent.workspace.key,
 		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent, asking.get(agent.id)) === kind,
 		orderBy: agentRecent,
 	});
-	const previous = useRef<typeof next>([]);
+	const previous = useRef<typeof live>([]);
+	const next = keepViewed(previous.current, live, keep);
 	const old = new Map(previous.current.map(group => [group.key, group.items]));
 	const folders = stableRows(previous.current, next).map(group => ({
 		...group, items: stableRows(old.get(group.key) ?? [], group.items),
@@ -914,11 +915,11 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 		return () => window.removeEventListener("contextmenu", menu, true);
 	}, [controller, toast, theme, navigation.openAgent, t]);
 	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
-	const data = useSidebarData(days);
+	const data = useSidebarData(days, active.agent?.key ?? null);
 	return <Questions.Provider value={data.asking}><SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} /></Questions.Provider>;
 }
 
-function useSidebarData(days: number) {
+function useSidebarData(days: number, viewing: string | null) {
 	const [{pending, sent}, setActivity] = useState<{pending:Requests; sent:ReadonlyMap<string,string>}>({
 		pending:noRequests, sent:new Map(),
 	});
@@ -963,7 +964,7 @@ function useSidebarData(days: number) {
 		running: useActivity("running", visible, asking),
 		question: useActivity("question", visible, asking),
 		waiting: useActivity("waiting", visible, asking),
-		finished: useActivity("finished", visible, asking),
+		finished: useActivity("finished", visible, asking, viewing),
 		recent: useMemo(() => recentByMessage(sessionGroups, sent, recentLimit), [sessionGroups, sent, recentLimit]),
 	};
 	return { setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
@@ -1221,12 +1222,14 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
+			{!phone && activity && <View testID="mira-activity-divider" style={{height:1,marginHorizontal:12,marginTop:10,marginBottom:6,backgroundColor:c.border}} />}
 			<ScrollView testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
 				keyboardShouldPersistTaps="handled"
 				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}
 				contentContainerStyle={{ paddingBottom: phone ? 124 : 12 }}>
 				{phone && activity}
+				{phone && activity && <View style={{height:1,marginHorizontal:14,marginTop:8,marginBottom:2,backgroundColor:c.border}} />}
 				{pinned.length ? (
 					<>
 						<Section mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />

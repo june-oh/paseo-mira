@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { activityOf, recentChats, byUserMessage, recentByMessage, singleOpenChats } from "../client/activity.ts";
+import { activityOf, recentChats, byUserMessage, recentByMessage, singleOpenChats, keepViewed } from "../client/activity.ts";
 
 const agent = { status: "running", background: false, parentAgentId: null, requiresAttention: false, attentionReason: null };
 for (const [name, changes, expected] of [
@@ -117,4 +117,17 @@ test("Recent expands five at a time and collapses without changing send order", 
     assert.deepEqual(result.folders[0].items,chats.slice().reverse().slice(0,count));
   }
   assert.equal(recentByMessage(groups,new Map([...sent].slice(0,5))).hasMore,false);
+});
+
+test("keepViewed holds the opened completed chat in place until the user leaves it", () => {
+	const a = { key: "a" }, b = { key: "b" }, c = { key: "c" };
+	const previous = [{ key: "w1", items: [a, b, c] }];
+	const cleared = [{ key: "w1", items: [a, c] }];
+	assert.deepEqual(keepViewed(previous, cleared, "b"), [{ key: "w1", items: [a, b, c] }]);
+	assert.equal(keepViewed(previous, cleared, null), cleared);
+	assert.equal(keepViewed(previous, cleared, "x"), cleared);
+	// The last completed chat in a workspace keeps its folder while open.
+	assert.deepEqual(keepViewed([{ key: "w2", items: [b] }], [], "b"), [{ key: "w2", items: [b] }]);
+	// A chat that was never completed is not added.
+	assert.deepEqual(keepViewed([], cleared, "b"), cleared);
 });

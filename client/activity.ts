@@ -74,3 +74,22 @@ export function singleOpenChats<T extends {key: string}>(groups: readonly {key: 
 	}
 	return singles;
 }
+
+// Opening a completed chat clears its attention flag right away. Keep the chat
+// you are reading in its old slot until you leave it, then let it go.
+export function keepViewed<T extends {key: string}, G extends {key: string; items: readonly T[]}>(
+	previous: readonly G[], next: readonly G[], keep: string | null,
+): readonly G[] {
+	if (!keep || next.some(group => group.items.some(item => item.key === keep))) return next;
+	const from = previous.find(group => group.items.some(item => item.key === keep));
+	if (!from) return next;
+	const item = from.items.find(entry => entry.key === keep)!;
+	const order = from.items.map(entry => entry.key);
+	const at = (key: string) => order.indexOf(key);
+	const target = next.find(group => group.key === from.key);
+	if (!target) return [...next, {...from, items: [item]}];
+	const items = [...target.items];
+	const index = items.findIndex(entry => at(entry.key) > at(keep));
+	items.splice(index < 0 ? items.length : index, 0, item);
+	return next.map(group => group === target ? {...group, items} : group);
+}

@@ -78,7 +78,68 @@ export async function workspaceMenu(view: Controller, key: string, x: number, y:
 
 
 // Forward to the real tab, so relative close actions use the tab strip's order.
-export async function agentTabMenu(ref: AgentRef, x: number, y: number, open: (ref: AgentRef) => void, t: Translate) {
+// The Mira mark as a line icon, drawn like the menu's own icons so it reads as native.
+const MIRA_MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+	+ '<path d="M4 4.5h11"/>'
+	+ '<path d="M6 8.5h12a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2v3l-3-3H6a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2z"/>'
+	+ '<path d="M8 11.5h5"/>'
+	+ '<path d="M4 19.5h9"/></svg>';
+
+// Paseo's tab menu has no plugin slot. Add one item that looks like its neighbours.
+async function addMenuItem(label: string, run: () => void) {
+	const find = () => Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-mira-item])')).find(item => item.getClientRects().length);
+	let sample = find();
+	for (let i = 0; i < 20 && !sample; i++) { await delay(25); sample = find(); }
+	const menu = sample?.parentElement;
+	if (!sample || !menu || menu.querySelector("[data-mira-item]")) return;
+	const item = sample.cloneNode(true) as HTMLElement;
+	for (const node of [item, ...Array.from(item.querySelectorAll<HTMLElement>("*"))]) { node.removeAttribute("id"); node.removeAttribute("data-testid"); }
+	item.setAttribute("data-mira-item", "retitle");
+	item.removeAttribute("tabindex");
+	// Copy the resting look of a neighbour that is neither focused nor hovered.
+	const rest = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).at(-1) ?? sample;
+	const resting = getComputedStyle(rest).backgroundColor;
+	const hover = getComputedStyle(sample).backgroundColor;
+	item.style.backgroundColor = resting;
+	item.addEventListener("mouseenter", () => { item.style.backgroundColor = hover === resting ? "rgba(127,127,127,0.14)" : hover; });
+	item.addEventListener("mouseleave", () => { item.style.backgroundColor = resting; });
+	const icons = Array.from(item.querySelectorAll("svg"));
+	const slot = icons[0];
+	if (slot) {
+		const size = slot.getAttribute("width") ?? String(slot.getBoundingClientRect().width || 16);
+		const mark = document.createElement("span");
+		mark.innerHTML = MIRA_MARK;
+		const svg = mark.firstElementChild as SVGElement;
+		svg.setAttribute("width", size);
+		svg.setAttribute("height", size);
+		const width = slot.getAttribute("stroke-width");
+		if (width) svg.setAttribute("stroke-width", width);
+		const line = slot.querySelector("[stroke]")?.getAttribute("stroke") ?? slot.getAttribute("stroke");
+		svg.setAttribute("stroke", line && line !== "currentColor" ? line : getComputedStyle(slot).color);
+		slot.replaceWith(svg);
+	}
+	icons.slice(1).forEach(svg => svg.remove());
+	const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+	let text: Node | null = walker.nextNode(), placed = false;
+	for (; text; text = walker.nextNode()) {
+		if (!text.textContent?.trim()) continue;
+		text.textContent = placed ? "" : label;
+		placed = true;
+	}
+	if (!placed) item.textContent = label;
+	const fire = (event: Event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		const escape = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+		(document.activeElement ?? menu).dispatchEvent(escape);
+		run();
+	};
+	item.addEventListener("click", fire, true);
+	item.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") fire(event); }, true);
+	menu.insertBefore(item, sample);
+}
+
+export async function agentTabMenu(ref: AgentRef, x: number, y: number, open: (ref: AgentRef) => void, t: Translate, retitle?: () => void) {
 	const selector = '[data-testid="workspace-tab-agent_' + CSS.escape(ref.id) + '"]';
 	const find = () => Array.from(document.querySelectorAll<HTMLElement>(selector))
 		.find((element) => element.getClientRects().length && !element.closest('[aria-hidden="true"]'));
@@ -92,4 +153,5 @@ export async function agentTabMenu(ref: AgentRef, x: number, y: number, open: (r
 	}
 	if (!tab) throw new Error(t("noTab"));
 	tab.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y, view: window }));
+	if (retitle) await addMenuItem(t("retitle"), retitle);
 }

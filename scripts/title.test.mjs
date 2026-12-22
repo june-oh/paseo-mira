@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
-import {categoryTitle,canName, initialTitle, hasTitleOwner} from "../server/title.ts";
+import {categoryTitle,canName, initialTitle, hasTitleOwner, isTagged, contextTitlesRenames} from "../server/title.ts";
 
 test("short titles stay local and skip sensitive or empty inputs", () => {
   assert.equal(initialTitle("혹시 Mira 사이드바를 만들어줘!")?.title, "Mira 사이드바 제작");
@@ -15,6 +15,9 @@ test("short titles stay local and skip sensitive or empty inputs", () => {
   assert.equal(hasTitleOwner([{id:"paseo-context-titles",enabled:false}]), false);
   assert.equal(hasTitleOwner([{id:"paseo-context-titles",enabled:true}]), true);
   assert.equal(hasTitleOwner(null), true);
+  assert.equal(contextTitlesRenames({values:{replaceExisting:false,tab:{enabled:true}}}), false);
+  assert.equal(contextTitlesRenames({values:{replaceExisting:true,tab:{enabled:true}}}), true);
+  assert.equal(contextTitlesRenames({values:{replaceExisting:true,tab:{enabled:false}}}), false);
 });
 
 test("a category prefix locks a title even when it matches the initial prompt", () => {
@@ -29,29 +32,62 @@ test("a category prefix locks a title even when it matches the initial prompt", 
 
 const js = ts.transpileModule(readFileSync(new URL("../index.server.ts", import.meta.url),"utf8"),
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-for (const mode of ["new","custom","existing","tagged","disabled","external","new-empty"]) {
+function load(mode, extra = {}) {
+  const mod={}, hooks={}, handlers={}, writes=[];
+  const api={categoryTitle,canName,initialTitle,isTagged,contextTitlesEnabled:async()=>mode==="external",
+    renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({}),
+    retitleChat:{name:"title.retitle"},retitleRaw:{name:"title.fill"},...extra};
+  new Function("exports","require",js)(mod,()=>api);
+  const dispose=mod.default({registerSettings:()=>({read:async()=>({status:"ready",values:{autoTitle:mode!=="disabled",auto:false}})}),
+    handle(def,fn){if(def) handlers[def.name]=fn},addHook(name,cb){hooks[name]=cb;return ()=>{}}});
+  return {hooks,handlers,writes,dispose};
+}
+function context(agent, prompt, title) {
+  const now=new Date().toISOString();
+  return {paseo:{agents:{ref:()=>({refresh:async()=>({agent:{...agent}}),timeline:{refetch:async()=>({
+    entries:[{turnId:"t",item:{type:"user_message",text:prompt}}]})}}),list:async()=>({entries:[{agent}]})},
+    workspaces:{ref:()=>({refresh:async()=>({title,createdAt:now,metadata:{category:["개발","연구"]}}),setTitle:async name=>writes(name)})}}};
+  function writes(){}
+}
+for (const mode of ["new","custom","old","tagged","disabled","external","new-empty","busy","link"]) {
   test("automatic naming: " + mode, async () => {
-    const mod={}, hooks={}, writes=[];
-    const prompt=mode==="tagged"?"[개발] Mira 자동 제목을 추가해줘":"Mira 자동 제목을 추가해줘";
-    const title=mode==="custom"?"My title":mode==="new-empty"?null:prompt;
-    const api={categoryTitle,canName,initialTitle,contextTitlesEnabled:async()=>mode==="external",
-      renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({})};
-    new Function("exports","require",js)(mod,()=>api);
-    const dispose=mod.default({registerSettings:()=>({read:async()=>({status:"ready",values:{autoTitle:mode!=="disabled",auto:false}})}),
-      handle(){},addHook(name,cb){hooks[name]=cb;return ()=>{}}});
-    const agent={id:"a",workspaceId:"w",title};
-    const context={paseo:{agents:{ref:()=>({refresh:async()=>({agent}),timeline:{refetch:async()=>({
-      entries:[{turnId:"t",item:{type:"user_message",text:prompt}}]})}})},
-      workspaces:{ref:()=>({refresh:async()=>({title,metadata:{category:["개발","연구"]}}),setTitle:async name=>writes.push(name)})}}};
-    if(mode!=="existing"){
-      await hooks["workspace.create.after"]({workspace:{id:"w"}});
-      await hooks["agent.create.after"]({agent});
-    }
-    for(let i=0;i<2;i++) await hooks["agent.turn.after"]({agent,turnId:"t",outcome:{kind:"completed"}},context);
-    assert.deepEqual(writes,mode.startsWith("new")?["[개발] Mira 자동 제목 추가","[개발] Mira 자동 제목 추가"]:[]);
+    const {hooks,writes,dispose}=load(mode);
+    const prompt=mode==="tagged"?"[개발] Mira 자동 제목을 추가해줘":mode==="link"?"https://github.com/acme/tool\n\nMira 자동 제목을 추가해줘":"Mira 자동 제목을 추가해줘";
+    const first=prompt.split("\n")[0];
+    const title=mode==="custom"?"My title":mode==="new-empty"?null:first;
+    const created=mode==="old"?new Date(Date.now()-3*864e5).toISOString():new Date().toISOString();
+    const agent={id:"a",workspaceId:"w",title,createdAt:created,activeTurn:mode==="busy"};
+    const ctx=context(agent,prompt,title);
+    ctx.paseo.workspaces.ref=()=>({refresh:async()=>({title,createdAt:created,metadata:{category:["개발","연구"]}}),setTitle:async name=>writes.push(name)});
+    await hooks["agent.turn.after"]({agent,turnId:"t",outcome:{kind:"completed"}},ctx);
+    agent.activeTurn=false;
+    await hooks["agent.turn.after"]({agent,turnId:"t2",outcome:{kind:"completed"}},ctx);
+    const named=["[개발] Mira 자동 제목 추가","[개발] Mira 자동 제목 추가"];
+    assert.deepEqual(writes,["new","new-empty","busy","link"].includes(mode)?named:[]);
     dispose();
   });
 }
+
+test("the manual action renames a chat whose title someone else kept", async () => {
+  const {handlers,writes,dispose}=load("external");
+  const agent={id:"a",workspaceId:"w",title:"Context title",createdAt:new Date(Date.now()-5*864e5).toISOString()};
+  const ctx=context(agent,"Mira 자동 제목을 추가해줘","Other workspace");
+  ctx.paseo.workspaces.ref=()=>({refresh:async()=>({title:"Other workspace",metadata:{}}),setTitle:async name=>writes.push(name)});
+  assert.deepEqual(await handlers["title.retitle"]({agentId:"a"},ctx),{title:"[일반] Mira 자동 제목 추가"});
+  assert.deepEqual(writes,["[일반] Mira 자동 제목 추가"]);
+  dispose();
+});
+
+test("links fall through to the next line and secrets still stop", () => {
+  assert.equal(initialTitle("https://github.com/acme/tool\n\n이걸로 봇들을 묶어서 쓸 수 있냐")?.title, "이걸로 봇들을 묶어서 쓸 수 있냐");
+  const only = initialTitle("https://huggingface.co/acme/Model-1");
+  assert.equal(only.title, null);
+  assert.equal(only.provisional, "https://huggingface.co/acme/Model-1");
+  assert.equal(initialTitle("https://x.dev\ntoken=abc"), null);
+  assert.equal(canName("https://github.com/acme/tool", "https://github.com/acme/tool"), true);
+  assert.equal(canName("Mira 사이드바 상태 점 넣고 제목 자동…", "Mira 사이드바 상태 점 넣고 제목 자동 생성 고치기"), true);
+  assert.equal(canName("Mira", "Mira 사이드바 상태 점"), false);
+});
 
 test("automatic titles use a specific task once, even on a second pass", () => {
   const title = categoryTitle("GPU 논문 검토", ["연구","개발"]);

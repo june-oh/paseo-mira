@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Text } from "react-native";
 import { preferredModel } from "../shared/routing";
-import { classifyMissing, classifySettings, listModels } from "../shared/classify";
+import { classifyMissing, classifySettings, listModels, retitleRaw } from "../shared/classify";
+import { suggestionError } from "./i18n";
 
 export function ClassifySettingsScreen({ theme, host }: PluginSurfaceProps) {
 	const { t } = useLabels();
@@ -15,6 +16,9 @@ export function ClassifySettingsScreen({ theme, host }: PluginSurfaceProps) {
 	const models = useQuery({ queryKey: ["mira-route-models",host.id], queryFn: () => fetchModels({}), retry: false, staleTime: 0, refetchInterval: 60_000 });
 	const [result, setResult] = useState<Awaited<ReturnType<typeof runMissing>> | string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const runTitles = useRpc(retitleRaw);
+	const [titled, setTitled] = useState<Awaited<ReturnType<typeof runTitles>> | string | null>(null);
+	const [naming, setNaming] = useState(false);
 
 	if (state.status === "loading") return <Text style={{ color: theme.colors.foregroundMuted }}>{t("loading")}</Text>;
 	if (state.status !== "ready") {
@@ -51,6 +55,19 @@ export function ClassifySettingsScreen({ theme, host }: PluginSurfaceProps) {
 					value={values.aiTitle}
 					onValueChange={(aiTitle) => save({ aiTitle })}
 				/>}
+				<SettingsAction
+					label={t("titleFill")}
+					disabled={naming}
+					hint={titled === null ? t("titleFillHint") : typeof titled === "string" ? t("failed") + " · " + titled : t("titleResult", titled)}
+					actionLabel={naming ? t("titleBusy") : t("run")}
+					onPress={async () => {
+						if (naming) return;
+						setNaming(true);
+						try { setTitled(await runTitles({})); }
+						catch (error) { setTitled(suggestionError(t, error instanceof Error ? error.message : String(error))); }
+						finally { setNaming(false); }
+					}}
+				/>
 				<SettingsSwitch
 					label={t("autoClassify")}
 					hint={t("autoHint") + " " + t("privacy")}

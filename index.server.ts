@@ -1,10 +1,12 @@
 import { rankedModels } from "./shared/routing";
-import { canName, categoryTitle, initialTitle } from "./server/title";
+import { canName, categoryTitle, initialTitle, isTagged } from "./server/title";
+
+const DAY = 24 * 60 * 60 * 1000;
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, routeChat } from "./shared/classify";
+import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, routeChat } from "./shared/classify";
 import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
@@ -100,68 +102,100 @@ export default function contribute(server: PluginServerContext) {
 		send();
 		return () => { stop(); release(); };
 	});
-	// Only consider creations seen by this plugin, never backfill existing conversations.
-	const tabs = new Set<string>();
-	const workspaces = new Set<string>();
-	const cleanup = [
-		server.addHook("workspace.create.after", async ({ workspace }) => {
-			if (!workspace.untrusted) workspaces.add(workspace.id);
-		}),
-		server.addHook("workspace.archive.after", async ({ workspace }) => { workspaces.delete(workspace.id); }),
-		server.addHook("agent.create.after", async ({ agent }) => {
-			if (!agent.background && !agent.parentAgentId) tabs.add(agent.id);
-		}),
-		server.addHook("agent.close.after", async ({ agent }) => { tabs.delete(agent.id); }),
-	];
-	async function nameOnce(paseo: PaseoApi, id: string, workspaceId: string, turnId: string | null, tab: boolean, workspace: boolean) {
-		if ((!tab && !workspace) || !turnId || !(await read()).autoTitle || await contextTitlesEnabled()) return;
-		const ref = paseo.agents.ref(id);
-		const history = await ref.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true, projection: "canonical" });
-		const request = history.entries.find(entry => entry.turnId === turnId && entry.item.type === "user_message")?.item;
-		if (request?.type !== "user_message") return;
-		const result = initialTitle(request.text);
+	// Name a chat while its title is still the raw first line. No in-memory claim, so a reload
+	// or a busy turn only delays naming. Automatic naming looks only at chats from the last day.
+	const checked = new Set<string>();
+	async function firstRequest(paseo: PaseoApi, id: string) {
+		const page = await paseo.agents.ref(id).timeline.refetch({ direction: "tail", limit: 0, projection: "canonical" });
+		const item = page.entries.find(entry => entry.item.type === "user_message")?.item;
+		return item?.type === "user_message" ? item.text : null;
+	}
+	// Returns false when a running turn should get another try.
+	async function nameChat(paseo: PaseoApi, id: string, force: boolean): Promise<string | false | null> {
 		const settings = await read();
-		if (!result || !settings.autoTitle) return;
-		if (settings.aiTitle && canName((await ref.refresh())?.agent.title, result.provisional)) {
+		if (!force && (!settings.autoTitle || await contextTitlesEnabled())) return null;
+		const ref = paseo.agents.ref(id);
+		const before = (await ref.refresh())?.agent;
+		if (!before || before.archivedAt || before.background || (before as {parentAgentId?: string | null}).parentAgentId || !before.workspaceId) return null;
+		if (!force && isTagged(before.title ?? "")) return null;
+		if (!force && Date.now() - Date.parse(before.createdAt ?? "") > DAY) return null;
+		const text = await firstRequest(paseo, id);
+		const result = text ? initialTitle(text) : null;
+		if (!result) { if (force) throw new Error("RADAR_noTitle"); return null; }
+		if (!force && !canName(before.title, result.provisional)) return null;
+		let title = result.title;
+		if (force || settings.aiTitle || !title) {
 			try {
 				const choice = await resolveModel(paseo, settings);
-				result.title = await suggestTitle(paseo, workspaceId, choice, result.provisional) ?? result.title;
-			} catch { /* Keep the local title if the selected model is unavailable. */ }
+				title = await suggestTitle(paseo, before.workspaceId, choice, result.request) ?? title;
+			} catch (error) { if (!title) throw error; /* Keep the local title if the model is unavailable. */ }
 			const latest = await read();
-			if (!latest.autoTitle || !latest.aiTitle || latest.provider !== settings.provider || latest.model !== settings.model || await contextTitlesEnabled()) return;
+			if (!force && (!latest.autoTitle || await contextTitlesEnabled())) return null;
 		}
+		if (!title) return null;
+		const workspaceId = before.workspaceId;
 		const handle = paseo.workspaces.ref(workspaceId);
 		const ws = await handle.refresh();
-		if (!ws || ws.archivingAt || ws.background) return;
-		const title = categoryTitle(result.title, ws.metadata?.category, result.provisional);
+		if (!ws || ws.archivingAt || ws.background) return null;
+		const named = categoryTitle(title, ws.metadata?.category, result.request);
 		const current = (await ref.refresh())?.agent;
-		if (!current || current.archivedAt || current.activeTurn || current.workspaceId !== workspaceId) return;
-		if (tab && canName(current.title, result.provisional) && current.title !== title) {
-			await renameNewAgent(id, title);
-		}
-		if (workspace) {
-			const latest = await handle.refresh();
-			if (latest && !latest.archivingAt && !latest.background && canName(latest.title, result.provisional) && latest.title !== title)
-				await handle.setTitle(title);
-		}
+		if (!current || current.archivedAt || current.workspaceId !== workspaceId) return null;
+		if (!force && current.activeTurn) return false;
+		if (force ? current.title !== named : canName(current.title, result.provisional) && current.title !== named)
+			await renameNewAgent(id, named);
+		// Name the workspace only when this chat created it, and only over its raw first line.
+		const latest = await handle.refresh();
+		const together = Math.abs(Date.parse(latest?.createdAt ?? "") - Date.parse(current.createdAt ?? "")) < 120_000;
+		if (latest && together && !latest.archivingAt && !latest.background && canName(latest.title, result.provisional) && latest.title !== named)
+			await handle.setTitle(named);
+		return named;
 	}
-	const stop = server.addHook("agent.turn.after", async ({ agent, outcome, turnId }, { paseo }) => {
+	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
+		const title = await nameChat(paseo, agentId, true);
+		if (!title) throw new Error("RADAR_noTitle");
+		return { title };
+	});
+	// Scan chats active in the last two weeks, four at a time, and rename at most 30.
+	server.handle(retitleRaw, async (_input, { paseo }) => {
+		const list = await paseo.agents.list();
+		const since = Date.now() - 14 * DAY;
+		const queue = list.entries.map(entry => entry.agent).filter(agent => !agent.archivedAt && !agent.background
+			&& !(agent as {parentAgentId?: string | null}).parentAgentId && agent.workspaceId && !isTagged(agent.title ?? "")
+			&& Date.parse(agent.updatedAt ?? "") >= since);
+		let done = 0, failed = 0, skipped = list.entries.length - queue.length;
+		const next = async (): Promise<void> => {
+			const agent = queue.shift();
+			if (!agent) return;
+			if (done >= 30) { skipped++; return next(); }
+			try {
+				const text = await firstRequest(paseo, agent.id);
+				const result = text ? initialTitle(text) : null;
+				if (!result || !canName(agent.title, result.provisional)) skipped++;
+				else if (await nameChat(paseo, agent.id, true)) done++;
+				else skipped++;
+			} catch { failed++; }
+			return next();
+		};
+		await Promise.all([next(), next(), next(), next()]);
+		return { done, failed, skipped };
+	});
+	const stop = server.addHook("agent.turn.after", async ({ agent, outcome }, { paseo }) => {
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
-		// Claim the first turn before classification can yield to another turn.
-		const tab = tabs.delete(agent.id);
-		const workspace = workspaces.delete(agent.workspaceId);
 		try {
 			await classifyWorkspace(paseo, agent.workspaceId, "auto");
 		} catch (error) {
 			console.warn("[workspace-radar] Auto classification failed", error);
 		}
+		if (checked.has(agent.id) || isTagged(agent.title ?? "")) return;
+		checked.add(agent.id);
 		try {
-			await nameOnce(paseo, agent.id, agent.workspaceId, turnId, tab, workspace);
+			if (await nameChat(paseo, agent.id, false) === false) checked.delete(agent.id);
 		} catch {
+			checked.delete(agent.id);
 			console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
 		}
 	});
-	return () => { stop(); for (const remove of cleanup) remove(); };
+	return () => { stop(); };
 }
 
 type Metadata = Readonly<Record<string, unknown>> | null | undefined;

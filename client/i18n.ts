@@ -63,7 +63,7 @@ export function useLabels() {
 export type Translate = ReturnType<typeof useLabels>["t"];
 
 export function suggestionError(t: Translate, message: string) {
-	for (const key of ["unavailable", "noModel", "noCategory", "badAnswer", "missingWorkspace", "incomplete"] as const) {
+	for (const key of ["unavailable", "noModel", "noCategory", "badAnswer", "missingWorkspace", "incomplete", "noTitle"] as const) {
 		if (message.includes("RADAR_" + key)) return t(key);
 	}
 	return message;

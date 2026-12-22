@@ -30,7 +30,7 @@ import { createContext, useContext, memo, useCallback, useEffect, useLayoutEffec
 import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
 import { chatChoices } from "../shared/routing";
-import { classifyOne, listChatModels } from "../shared/classify";
+import { classifyOne, listChatModels, retitleChat } from "../shared/classify";
 import { CATEGORIES, CATEGORY_NAMES, type WorkspaceIconChoice, brandOf, pickIcon, readList } from "../shared/catalog";
 
 type Theme = PluginSidebarViewProps["theme"];
@@ -464,6 +464,7 @@ function RowActions({ title, theme, close, width, target }: {
 	const { t } = useLabels();
 	const toast = useToast();
 	const paseo = usePaseo();
+	const retitle = useRpc(retitleChat);
 	const [confirm, setConfirm] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const lock = useRef(false);
@@ -474,8 +475,9 @@ function RowActions({ title, theme, close, width, target }: {
 		try {
 			await fn();
 			close();
-		} catch {
-			toast.error(t("actionFailed"));
+		} catch (error) {
+			const message = error instanceof Error ? error.message : "";
+			toast.error(message.includes("RADAR_") ? suggestionError(t, message) : t("actionFailed"));
 		} finally {
 			lock.current = false;
 			setBusy(false);
@@ -492,7 +494,7 @@ function RowActions({ title, theme, close, width, target }: {
 		}
 	});
 	const workspaceRow = "workspace" in target;
-	const trayWidth = workspaceRow ? RowGesture.workspaceLimit : RowGesture.limit;
+	const trayWidth = RowGesture.workspaceLimit;
 	const action = (icon: string, label: string, color: string, press: () => void) => {
 		const { ink, tile } = markPalette(theme.colors, icon, color);
 		return (
@@ -523,6 +525,10 @@ function RowActions({ title, theme, close, width, target }: {
 					() => void run(async () => { await paseo.workspaces.ref(target.workspace).setPinned(!target.pinned); }))}
 				{action("Palette", t("edit"), "#319c89", () => { close(); target.edit(); })}
 			</> : <>
+				{action("Sparkles", t("retitle"), "#9564dc", () => void run(async () => {
+					const result = await retitle({ agentId: target.agent.id });
+					toast.show(t("retitled", result));
+				}))}
 				{action("Copy", t("copyTitle"), "#5588de", () => void run(() => copy(title)))}
 				{action("Hash", t("copyId"), "#319c89", () => void run(() => copy(target.agent.id)))}
 			</>}
@@ -554,15 +560,20 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	reference: AgentRef; simple: boolean; selected: boolean; last: boolean; theme: Theme; onOpen: (ref: AgentRef) => void;
 }) {
 	const { t, locale } = useLabels();
-	const menu = useRowMenu();
+	const menu = useRowMenu(RowGesture.workspaceLimit);
 	const names = useContext(ShortNames);
 	const asking = useContext(Questions).get(reference.id);
 	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt }));
 	const [hover, setHover] = useState(false);
+	const seen = useRef(false);
 	if (!agent) return null;
 	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string };
+	// Keep the completed dot while the chat is open. It clears once you leave the chat.
+	if (data.activity === "finished") seen.current = true;
+	else if (data.activity !== null || !selected) seen.current = false;
+	const activity = data.activity ?? (seen.current ? "finished" : null);
 	const { foreground, foregroundMuted, surface1, surface2 } = theme.colors;
-	const status = data.activity ? activityLabels[data.activity] : null;
+	const status = activity ? activityLabels[activity] : null;
 	const color = selected ? foreground : foregroundMuted;
 	return (
 		<View testID={`radar-session-${encodeURIComponent(JSON.stringify([reference.hostId, reference.id]))}`} style={{ flexDirection: "row", paddingLeft: folder ? 0 : (card ? 9 : 14) + ICON / 2, paddingRight: folder ? 0 : 7, overflow:"hidden" }}>
@@ -584,15 +595,22 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 					</Text>
 					{folder && <Text numberOfLines={1} style={{fontSize:fs(theme).meta,color:foregroundMuted}}>{folder.title}</Text>}
 				</View>
-				{status && (data.activity === "permission" || data.activity === "question"
-					? <Text numberOfLines={1} style={{ fontWeight: "700", fontSize: fs(theme).meta, color: status[1] }}>{t(status[0])}</Text>
-					: <Icon name={status[2]} color={status[1]} size={13} />)}
+				{status && (activity === "permission" || activity === "question") &&
+					<Text numberOfLines={1} style={{ fontWeight: "700", fontSize: fs(theme).meta, color: status[1] }}>{t(status[0])}</Text>}
+				{status && activity === "running" && <Icon name={status[2]} color={status[1]} size={13} />}
+				<StatusDot activity={activity} />
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
 			</Pressable>
 			</RowTrack>
 		</View>
 	);
 });
+
+// One small dot per chat. Green done, orange waiting on you, red error. Running keeps its spinner by the time.
+function StatusDot({ activity }: { activity: Activity | null }) {
+	if (!activity || activity === "recent" || activity === "running") return null;
+	return <View pointerEvents="none" testID={"mira-dot-" + activity} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: activityLabels[activity][1] }} />;
+}
 
 function SessionList({ sessions, activeKey, theme, onOpen, group, simple, card }: SessionListProps) {
 	const render = (ref: AgentRef, index: number) => <SessionRow card={card} simple={simple} key={ref.key} reference={ref} last={index === sessions.length - 1}
@@ -861,7 +879,7 @@ const activityLabels = {
 	permission: ["permission", "#e59a31", "ShieldAlert"],
 	error: ["error", "#d77970", "CircleAlert"],
 	running: ["running", BLUE, "LoaderCircle"],
-	question: ["question", "#f27c48", "MessageCircleQuestion"],
+	question: ["question", "#e59a31", "MessageCircleQuestion"],
 	waiting: ["waiting", BACKGROUND, "CircleDashed"],
 	finished: ["finished", GREEN, "CircleCheck"],
 	recent: ["recentChats", "#8195bc", "History"],
@@ -890,6 +908,7 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 	const days = useRecentDays();
 	const mode = { simple, toggle: () => setSimple((v) => !v) };
 	const toast = useToast();
+	const retitle = useRpc(retitleChat);
 	useEffect(() => {
 		if (typeof document === "undefined" || typeof window === "undefined" || typeof window.addEventListener !== "function" || typeof window.removeEventListener !== "function") return;
 		const menu = (event: MouseEvent) => {
@@ -901,7 +920,10 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 				event.stopImmediatePropagation();
 				const [hostId, id] = JSON.parse(decodeURIComponent(session.slice("radar-session-".length))) as [string, string];
 				const ref: AgentRef = { kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) };
-				void agentTabMenu(ref, event.clientX, event.clientY, navigation.openAgent, t).catch((error) => toast.error(String(error)));
+				const rename = () => void retitle({ agentId: id })
+					.then(result => toast.show(t("retitled", result)))
+					.catch(error => toast.error(suggestionError(t, error instanceof Error ? error.message : String(error))));
+				void agentTabMenu(ref, event.clientX, event.clientY, navigation.openAgent, t, rename).catch((error) => toast.error(String(error)));
 				return;
 			}
 			const row = target.closest?.('[data-testid^="radar-row-"]');
@@ -913,7 +935,7 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 		};
 		window.addEventListener("contextmenu", menu, true);
 		return () => window.removeEventListener("contextmenu", menu, true);
-	}, [controller, toast, theme, navigation.openAgent, t]);
+	}, [controller, toast, theme, navigation.openAgent, t, retitle]);
 	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
 	const data = useSidebarData(days, active.agent?.key ?? null);
 	return <Questions.Provider value={data.asking}><SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} /></Questions.Provider>;

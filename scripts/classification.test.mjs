@@ -21,7 +21,7 @@ function fixture(auto = true) {
     classifyOne:"one", classifyMissing:"batch", listModels:"models",
     resolveModel:async()=>({model:"mock",label:"mock"}),
     classify:async()=>{f.calls++; started.resolve(); await wait.promise; return {category:["auto"],brand:[]}},
-    mergeBrands:x=>x
+    mergeBrands:x=>x, isTagged:()=>true
   };
   new Function("exports","require",js)(mod,()=>api);
   mod.default({

@@ -53,3 +53,15 @@ export const routeChat = defineRpc({
 	}),
 	output: z.number().int().min(0).max(5),
 });
+
+export const retitleChat = defineRpc({
+	name: "title.retitle",
+	input: z.object({ agentId: z.string() }),
+	output: z.object({ title: z.string() }),
+});
+
+export const retitleRaw = defineRpc({
+	name: "title.fill",
+	input: z.object({}),
+	output: z.object({ done: z.number(), failed: z.number(), skipped: z.number() }),
+});

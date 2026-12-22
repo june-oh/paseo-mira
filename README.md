@@ -2,7 +2,7 @@
 
 **Find workspaces by their tools. Pick up where you left off.**
 
-![The same nine workspaces in the default Paseo sidebar and in Mira](assets/workspaces.png)
+![Nine workspaces in Paseo before setup and after choosing icons and badges in Mira](assets/workspaces.png)
 
 [Watch the 36-second tour (MP4)](https://github.com/june-oh/paseo-mira/releases/download/v1.3.0/Mira-1.3.0.mp4) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
 
@@ -15,6 +15,17 @@ paseo plugin add git:june-oh/paseo-mira
 ```
 
 Open **Settings → Sidebar → View** and choose **Icon sidebar**.
+
+The comparison shows the same nine sample workspaces in Paseo 0.21.5. We captured the left side before installing Mira. On the right, we chose icons and service badges for each workspace.
+
+<details>
+<summary>What if I switch back to the default sidebar?</summary>
+
+Paseo can still display the tags saved on each workspace. Switching views keeps that metadata.
+
+<img src="assets/default-with-tags.png" width="320" alt="The default Paseo sidebar with saved category and service tags">
+
+</details>
 
 ## Get back to the chat you wrote in
 

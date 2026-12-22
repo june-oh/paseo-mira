@@ -1,4 +1,4 @@
-import { availableProviders, rankedModels, preferredModel, parsePick } from "../shared/routing";
+import { chatProviders, availableProviders, rankedModels, preferredModel, parsePick } from "../shared/routing";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { execCommand, type PluginHandlerContext } from "@getpaseo/plugin/server";
@@ -28,14 +28,15 @@ async function checkAccess<T>(choice: Choice, run: () => Promise<T>) {
 	catch (error) { accessFailure(choice,error); throw error; }
 }
 
-export async function listProviders(paseo: PaseoApi) {
+export async function listProviders(paseo: PaseoApi, purpose: "chat" | "classify" = "classify") {
 	const snapshot = await paseo.providers.waitForReady({timeoutMs:15000});
 	const availability = await paseo.providers.listAvailable();
 	if (availability.error) throw new Error("RADAR_unavailable");
 	const available = new Set(availability.providers.filter(p=>p.available && !p.error).map(p=>p.provider));
 	const now = Date.now();
 	for (const [key,until] of deniedUntil) if (until <= now) deniedUntil.delete(key);
-	return availableProviders(snapshot.entries,available,(provider,model)=>
+	const select = purpose === "chat" ? chatProviders : availableProviders;
+	return select(snapshot.entries,available,(provider,model)=>
 		deniedUntil.has(JSON.stringify([provider,"*"])) || deniedUntil.has(JSON.stringify([provider,model])));
 }
 

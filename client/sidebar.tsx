@@ -11,7 +11,7 @@ import { agentTabMenu, workspaceMenu } from "./workspaceMenu";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { usePluginHeader } from "./pluginHeader";
 import { questions } from "../shared/questions";
-import { activityOf, stableRows, recentChats, byUserMessage } from "./activity";
+import { activityOf, stableRows, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import {
 	type AgentRef,
@@ -25,11 +25,12 @@ import {
 	useWorkspaceLayout,
 	useWorkspaces,
 } from "@getpaseo/plugin/client";
-import { copyText, Icon, Modal, ProjectIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, Icon, Modal, ProjectIcon, ProviderIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
-import { classifyOne } from "../shared/classify";
+import { chatChoices } from "../shared/routing";
+import { classifyOne, listChatModels } from "../shared/classify";
 import { CATEGORIES, CATEGORY_NAMES, type WorkspaceIconChoice, brandOf, pickIcon, readList } from "../shared/catalog";
 
 type Theme = PluginSidebarViewProps["theme"];
@@ -388,13 +389,11 @@ type Requests = ReadonlyMap<string, "permission" | "question">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
 const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
-const trayWidth = RowGesture.limit;
-
-function useRowMenu() {
+function useRowMenu(trayWidth = RowGesture.limit) {
 	const owner = useContext(PhoneActions);
 	const { t } = useLabels();
 	const [width, setWidth] = useState(0);
-	const gesture = useRef(new RowGesture()).current;
+	const gesture = useRef(new RowGesture(trayWidth)).current;
 	const close = useCallback(() => setWidth(0), []);
 	useEffect(() => () => {
 		if (owner?.current === close) owner.current = null;
@@ -431,7 +430,7 @@ function useRowMenu() {
 		if (width) close();
 		else action();
 	}
-	return {width, props, press, close};
+	return {width, props, press, close, trayWidth};
 }
 
 // Paseo's horizontal ScrollView blocks the parent drawer pan on native.
@@ -439,6 +438,7 @@ function useRowMenu() {
 function RowTrack({ menu, children }: { menu: ReturnType<typeof useRowMenu>; children: React.ReactNode }) {
 	const [viewport, setViewport] = useState(0);
 	const scroll = useRef<React.ElementRef<typeof ScrollView>>(null);
+	const { trayWidth } = menu;
 	if (menu.width !== trayWidth) return <>{children}</>;
 	return <ScrollView ref={scroll} horizontal nestedScrollEnabled directionalLockEnabled
 		style={{flex:1, minWidth:0}} showsHorizontalScrollIndicator={false}
@@ -456,7 +456,7 @@ function RowTrack({ menu, children }: { menu: ReturnType<typeof useRowMenu>; chi
 	</ScrollView>;
 }
 
-type RowTarget = {workspace: WorkspaceRef; pinned: boolean; edit: () => void} | {agent: AgentRef};
+type RowTarget = {workspace: WorkspaceRef; pinned: boolean; newChat: () => void; edit: () => void} | {agent: AgentRef};
 
 function RowActions({ title, theme, close, width, target }: {
 	title: string; theme: Theme; close: () => void; width: number; target: RowTarget;
@@ -492,6 +492,7 @@ function RowActions({ title, theme, close, width, target }: {
 		}
 	});
 	const workspaceRow = "workspace" in target;
+	const trayWidth = workspaceRow ? RowGesture.workspaceLimit : RowGesture.limit;
 	const action = (icon: string, label: string, color: string, press: () => void) => {
 		const { ink, tile } = markPalette(theme.colors, icon, color);
 		return (
@@ -503,7 +504,7 @@ function RowActions({ title, theme, close, width, target }: {
 				{workspaceRow ? (
 					<View pointerEvents="none" style={{
 						position: "absolute", top: 0, bottom: 0,
-						left: icon === "Pin" || icon === "PinOff" ? -10 : -0.5, right: icon === "Archive" ? 0 : -0.5,
+						left: icon === "Plus" ? -10 : -0.5, right: icon === "Archive" ? 0 : -0.5,
 						backgroundColor: tile, transform: [{ skewX: "-10deg" }],
 					}} />
 				) : (
@@ -517,6 +518,7 @@ function RowActions({ title, theme, close, width, target }: {
 	return <View style={{ width, overflow: workspaceRow ? "visible" : "hidden", alignSelf: "stretch" }}>
 		<View style={{ width: trayWidth, flex: 1, flexDirection: "row", minHeight: 44, marginLeft: width - trayWidth }}>
 			{"workspace" in target ? <>
+				{action("Plus", t("newChat"), "#9564dc", () => { close(); target.newChat(); })}
 				{action(target.pinned ? "PinOff" : "Pin", t(target.pinned ? "unpin" : "pin"), "#5588de",
 					() => void run(async () => { await paseo.workspaces.ref(target.workspace).setPinned(!target.pinned); }))}
 				{action("Palette", t("edit"), "#319c89", () => { close(); target.edit(); })}
@@ -573,7 +575,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 			<Pressable accessibilityRole="button" accessibilityState={{ selected }}
 				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${folder ? ", " + folder.title : ""}${status ? ", " + t(status[0]) : ""}`}
 				{...menu.props} onPress={() => menu.press(() => onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
-				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: folder ? 8 : 7, marginRight: menu.width === trayWidth ? 0 : -menu.width, minHeight: folder ? (simple ? 36 : 44) : simple ? 22 : 28, paddingLeft: folder ? 8 : 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
+				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: folder ? 8 : 7, marginRight: menu.width === menu.trayWidth ? 0 : -menu.width, minHeight: folder ? (simple ? 36 : 44) : simple ? 22 : 28, paddingLeft: folder ? 8 : 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				{folder ? <IconTile choice={folder.choice} size={18} theme={theme} /> : <Icon name="MessageSquareText" size={13} color={color} />}
 				<View style={{flex:1,minWidth:0,gap:2}}>
 					<Text numberOfLines={1} style={{fontSize:fs(theme).meta + 1,
@@ -661,18 +663,7 @@ function ExpandedSessions({ reference, sessions, activeSessions, simple, activeA
 	);
 }
 
-const WorkspaceRow = memo(function WorkspaceRow({
-	reference, sessions, activeSessions, childCount,
-	recent, days, now,
-	simple,
-	selected,
-	activeAgentKey,
-	expanded,
-	theme,
-	onOpen,
-	onToggleHold,
-	onOpenAgent,
-}: {
+type WorkspaceRowProps = {
 	reference: WorkspaceRef;
 	sessions: readonly AgentRef[]; activeSessions: ReadonlySet<string>; childCount: number;
 	recent: boolean; days: number; now: number;
@@ -684,7 +675,34 @@ const WorkspaceRow = memo(function WorkspaceRow({
 	onOpen: (ref: WorkspaceRef) => void;
 	onToggleHold: (key: string) => void;
 	onOpenAgent: (ref: AgentRef) => void;
-}) {
+	single?: AgentRef;
+	newChat: (ref: WorkspaceRef, title: string) => void;
+};
+
+const WorkspaceRow = memo(function WorkspaceRow(props: WorkspaceRowProps) {
+	return props.single
+		? <SingleWorkspace {...props} single={props.single} />
+		: <WorkspaceBody {...props} />;
+});
+
+function SingleWorkspace(props: WorkspaceRowProps & {single: AgentRef}) {
+	const { t } = useLabels();
+	const chat = useAgent(props.single, a => ({title:a.title?.trim(), at:a.lastActivityAt}));
+	return <WorkspaceBody {...props} chatTitle={chat?.title || t("newChat")} chatAt={chat?.at} />;
+}
+
+function WorkspaceBody({
+	reference, single, chatTitle, chatAt, sessions, activeSessions, childCount,
+	recent, days, now,
+	simple,
+	selected,
+	activeAgentKey,
+	expanded,
+	theme,
+	onOpen,
+	onToggleHold, newChat,
+	onOpenAgent,
+}: WorkspaceRowProps & {chatTitle?: string; chatAt?: string | null}) {
 	const { t, locale } = useLabels();
 	const ws = useWorkspace(reference, (item) =>
 		JSON.stringify({
@@ -702,7 +720,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 		}),
 	);
 	const [hover, setHover] = useState(false);
-	const menu = useRowMenu();
+	const menu = useRowMenu(RowGesture.workspaceLimit);
 	const [picking, setPicking] = useState(false);
 	if (!ws) return null;
 	const data = JSON.parse(ws) as {
@@ -713,11 +731,14 @@ const WorkspaceRow = memo(function WorkspaceRow({
 	const brands = readList(data.brand);
 	const choice = pickIcon({ title: data.title, icon: data.icon, category: cats, brand: brands });
 	const titleLine = Math.round(fs(theme).title * 1.35);
+	const workspaceTitle = sidebarTitle(data.title, locale, data.names);
+	const primary = single && chatTitle ? sidebarTitle(chatTitle, locale, data.names, single.id) : workspaceTitle;
+	const subtitle = single && primary !== workspaceTitle ? workspaceTitle : null;
 	const total = sessions.length;
 	const foldable = total > 1;
 	const open = expanded && foldable;
 	const parentSelected = selected && !(open && sessions.some((ref) => ref.key === activeAgentKey));
-	const muted = !recent && data.indicator === "done" && !childCount && !isRecent(data.at, days, now);
+	const muted = !recent && data.indicator === "done" && !childCount && !isRecent(chatAt ?? data.at, days, now);
 	const rowBg = parentSelected ? theme.colors.surface2 : hover ? theme.colors.surface1 : "transparent";
 	const ring = parentSelected ? theme.colors.surface2 : theme.colors.surface0;
 	return (
@@ -725,15 +746,15 @@ const WorkspaceRow = memo(function WorkspaceRow({
 			<View style={{flexDirection:"row", alignItems:"stretch", overflow:"hidden", backgroundColor: menu.width ? rowBg : "transparent"}}>
 			<RowTrack menu={menu}>
 			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close}
-				target={{workspace:reference,pinned:data.pinned,edit:()=>setPicking(true)}} />}
+				target={{workspace:reference,pinned:data.pinned,edit:()=>setPicking(true),newChat:()=>newChat(reference, workspaceTitle)}} />}
 			<Pressable
 				accessibilityRole="button"
-				accessibilityState={foldable ? { expanded: open } : undefined}
-				accessibilityLabel={data.indicatorLabel ? `${displayTitle(data.title, locale)}, ${data.indicatorLabel}` : displayTitle(data.title, locale)}
-				{...menu.props} onPress={() => menu.press(() => onOpen(reference))}
+				accessibilityState={foldable && !single ? { expanded: open } : undefined}
+				accessibilityLabel={[primary, subtitle, data.indicatorLabel].filter(Boolean).join(", ")}
+				{...menu.props} onPress={() => menu.press(() => single ? onOpenAgent(single) : onOpen(reference))}
 				onHoverIn={() => setHover(true)}
 				onHoverOut={() => setHover(false)}
-				style={({ pressed }) => ({ flex:1, minWidth:0, flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginLeft: 7, marginRight: menu.width === trayWidth ? 7 : 7 - menu.width, borderRadius: 7, backgroundColor: menu.width ? "transparent" : pressed ? theme.colors.surface2 : rowBg })}
+				style={({ pressed }) => ({ flex:1, minWidth:0, flexDirection: "row", alignItems: "center", paddingVertical: simple ? 5 : 7, paddingLeft: 7, paddingRight: 9, marginLeft: 7, marginRight: menu.width === menu.trayWidth ? 7 : 7 - menu.width, borderRadius: 7, backgroundColor: menu.width ? "transparent" : pressed ? theme.colors.surface2 : rowBg })}
 			>
 				<Pressable
 					accessibilityRole="button"
@@ -751,7 +772,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 				</Pressable>
 				<View style={{ flex: 1, minWidth: 0 }}>
 					<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-						<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(theme).title, lineHeight: titleLine, color: theme.colors.foreground }}>{sidebarTitle(data.title, locale, data.names)}</Text>
+						<Text numberOfLines={1} style={{ flex: 1, fontSize: fs(theme).title, lineHeight: titleLine, color: theme.colors.foreground }}>{primary}</Text>
 						{childCount ? (
 							<View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
 								<Icon name="GitFork" size={12} color={BLUE} />
@@ -759,7 +780,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 							</View>
 						) : null}
 						<View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-							<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{ago(data.at, t, locale)}</Text>
+							<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{ago(chatAt ?? data.at, t, locale)}</Text>
 							{foldable ? (
 								<Pressable accessibilityRole="button"
 									accessibilityLabel={`${displayTitle(data.title, locale)} · ${t("session")} ${total} ${open ? t("collapse") : t("expand")}`}
@@ -772,7 +793,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 							) : <View style={{ width: FOLD }} />}
 						</View>
 					</View>
-					{!simple && <View style={{ filter: muted ? "grayscale(100%)" : "none" }}><BadgeLine cats={cats} brands={brands} iconChoice={choice} theme={theme} /></View>}
+					{!simple && (subtitle ? <Text numberOfLines={1} style={{fontSize:fs(theme).meta,color:theme.colors.foregroundMuted}}>{subtitle}</Text> : <View style={{ filter: muted ? "grayscale(100%)" : "none" }}><BadgeLine cats={cats} brands={brands} iconChoice={choice} theme={theme} /></View>)}
 				</View>
 				{picking ? (
 					<IconPicker
@@ -790,7 +811,7 @@ const WorkspaceRow = memo(function WorkspaceRow({
 				simple={simple} activeAgentKey={activeAgentKey} theme={theme} onOpenAgent={onOpenAgent} /></ShortNames.Provider>}
 		</View>
 	);
-});
+}
 
 function Section({ title, count, collapsed, onToggle, theme, mode }: { mode?: { simple: boolean; toggle: () => void }; title: string; count: number; collapsed: boolean; onToggle: () => void; theme: Theme }) {
 	const { t } = useLabels();
@@ -934,6 +955,8 @@ function useSidebarData(days: number) {
 	const openChats = useAgents({
 		where: agent => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId && agent.status !== "closed",
 	});
+	const [recentLimit, setRecentLimit] = useState(RECENT_PAGE);
+	const singles = useMemo(() => singleOpenChats(sessionGroups, openChats), [sessionGroups, openChats]);
 	const groups = {
 		permission: useActivity("permission", visible, asking),
 		error: useActivity("error", visible, asking),
@@ -941,9 +964,9 @@ function useSidebarData(days: number) {
 		question: useActivity("question", visible, asking),
 		waiting: useActivity("waiting", visible, asking),
 		finished: useActivity("finished", visible, asking),
-		recent: useMemo(() => recentChats(byUserMessage(openChats, sent), sessionGroups), [openChats, sent, sessionGroups]),
+		recent: useMemo(() => recentByMessage(sessionGroups, sent, recentLimit), [sessionGroups, sent, recentLimit]),
 	};
-	return { asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
+	return { setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
 }
 
 const noSessions: readonly AgentRef[] = [];
@@ -959,6 +982,91 @@ function useRowAction<T,>(action: (value: T) => void) {
 // Native drawers can unmount between visits and have no localStorage.
 let selectedActivity: Activity | null = null;
 
+function NewChatPicker({workspace, title, theme, close, onOpen}: {
+	workspace: WorkspaceRef; title: string; theme: Theme; close: () => void; onOpen: (agent: AgentRef) => void;
+}) {
+	const { t } = useLabels();
+	const paseo = usePaseo();
+	const load = useRpc(listChatModels);
+	const [models, setModels] = useState<{provider:string; model:string; label:string}[] | null>(null);
+	const [filter, setFilter] = useState("");
+	const [attempt, setAttempt] = useState(0);
+	const [loadFailed, setLoadFailed] = useState(false);
+	const [query, setQuery] = useState("");
+	const [error, setError] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const lock = useRef(false);
+	const c = theme.colors;
+	useEffect(() => {
+		let live = true;
+		setLoadFailed(false);
+		void load({}).then(result => { if (live) setModels(result); },
+			() => { if (live) setLoadFailed(true); });
+		return () => { live = false; };
+	}, [load, attempt]);
+	const create = async (provider: string, model: string) => {
+		if (lock.current) return;
+		lock.current = true;
+		setBusy(true);
+		setError(false);
+		try {
+			const { id } = await paseo.workspaces.ref(workspace).agents.create({config:{provider:provider + "/" + model}});
+			const { hostId } = workspace;
+			close();
+			onOpen({kind:"agent", hostId, id, key:JSON.stringify([hostId,id])});
+		} catch {
+			setError(true);
+			setBusy(false);
+			lock.current = false;
+		}
+	};
+	const providers = useMemo(() => new Map(models?.map(m => [m.provider, m.label.split(" · ")[0]] as const)), [models]);
+	const choices = useMemo(() => chatChoices(models ?? [], filter, query), [models, filter, query]);
+	return <Modal open title={t("newChat")} onOpenChange={open => { if (!open && !lock.current) close(); }}>
+		<Modal.Content scrollable={false} contentContainerStyle={{paddingHorizontal:16,paddingVertical:10,gap:8}}>
+			<Text numberOfLines={1} style={{color:c.foregroundMuted,fontSize:13}}>{title}</Text>
+			{busy ? <Text style={{color:c.foregroundMuted}}>{t("creatingChat")}</Text> : loadFailed ?
+				<Pressable accessibilityRole="button" onPress={()=>setAttempt(n=>n+1)} style={{minHeight:44,justifyContent:"center"}}>
+					<Text style={{color:c.foreground}}>{t("modelsError")} · {t("retry")}</Text>
+				</Pressable> : !models?.length ?
+				<Text style={{color:c.foregroundMuted}}>{t(models ? "noModel" : "models")}</Text> : <>
+				<View style={{flexDirection:"row",alignItems:"center",borderRadius:10,backgroundColor:c.surface2,paddingLeft:12}}>
+					<Icon name="Search" size={16} color={c.foregroundMuted} />
+					<TextInput value={query} onChangeText={setQuery} placeholder={t("searchModels")} accessibilityLabel={t("searchModels")}
+						autoCorrect={false} autoCapitalize="none" placeholderTextColor={c.foregroundMuted}
+						style={{flex:1,minWidth:0,minHeight:42,paddingHorizontal:9,color:c.foreground,fontSize:15}} />
+					{!!query && <Pressable accessibilityRole="button" accessibilityLabel={t("clear")} onPress={()=>setQuery("")}
+						style={{width:44,height:44,alignItems:"center",justifyContent:"center"}}>
+						<Icon name="X" size={16} color={c.foregroundMuted} />
+					</Pressable>}
+				</View>
+				<View style={{flexDirection:"row",flexWrap:"wrap",gap:4}}>
+					{[["",t("all")], ...providers.entries()].map(([id,label]) => {
+						const on = filter === id;
+						const ink = on ? c.accentForeground : c.foregroundMuted;
+						return <Pressable key={id} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{selected:on}}
+							onPress={()=>{setFilter(id);setQuery("");setError(false);}}
+							style={{flexGrow:1,minWidth:44,minHeight:44,alignItems:"center",justifyContent:"center",borderRadius:10,backgroundColor:on ? c.accent : c.surface1}}>
+							{id ? <ProviderIcon provider={id} hostId={workspace.hostId} size={20} color={ink} /> :
+								<Text style={{fontSize:12,fontWeight:"600",color:ink}}>{label}</Text>}
+						</Pressable>;
+					})}
+				</View>
+				{error && <Text style={{color:c.statusDanger ?? c.foreground}}>{t("actionFailed")}</Text>}
+				{choices.length ? <ScrollView key={filter} style={{maxHeight:280,flexShrink:1,flexGrow:0}} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+					{choices.map(m => <Pressable key={m.provider + "/" + m.model} accessibilityRole="button" accessibilityLabel={m.label}
+						onPress={() => void create(m.provider,m.model)}
+						style={({pressed})=>({minHeight:46,flexDirection:"row",alignItems:"center",gap:10,paddingHorizontal:8,borderRadius:8,backgroundColor:pressed ? c.surface2 : "transparent"})}>
+						<ProviderIcon provider={m.provider} hostId={workspace.hostId} size={18} color={c.foregroundMuted} />
+						<Text numberOfLines={2} style={{flex:1,fontSize:15,color:c.foreground}}>{m.label.replace(/^.*? · /, "")}</Text>
+						<Text numberOfLines={1} style={{maxWidth:"40%",fontSize:12,color:c.foregroundMuted}}>{providers.get(m.provider)}</Text>
+					</Pressable>)}
+				</ScrollView> : <Text style={{color:c.foregroundMuted}}>{t("noMatchingModels")}</Text>}
+			</>}
+		</Modal.Content>
+	</Modal>;
+}
+
 function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	Pick<PluginSidebarViewProps, "layout" | "theme" | "active" | "navigation"> & {
 		data: ReturnType<typeof useSidebarData>; mode: { simple: boolean; toggle: () => void }; days: number;
@@ -972,6 +1080,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const focus = selection && groups[selection]?.count ? selection : null;
 	function toggleActivity(kind: Activity) {
 		const next = selection === kind ? null : kind;
+		if (selection === "recent") data.setRecentLimit(RECENT_PAGE);
 		selectedActivity = next;
 		setSelection(() => next);
 	}
@@ -984,6 +1093,8 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	useEffect(() => {
 		if (activeKey) setAuto(activeKey);
 	}, [activeKey]);
+	const [draft, setDraft] = useState<{ref:WorkspaceRef; title:string} | null>(null);
+	const newChat = useCallback((ref:WorkspaceRef, title:string) => setDraft({ref,title}), []);
 	const open = useRowAction((ref: WorkspaceRef) => {
 		const sessions = sessionsByKey.get(ref.key) ?? noSessions;
 		if (sessions.length > 1) {
@@ -1012,6 +1123,8 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 			<WorkspaceRow
 				key={reference.key}
 				reference={reference}
+				single={data.singles.get(reference.key)}
+				newChat={newChat}
 				sessions={sessionsByKey.get(reference.key) ?? noSessions}
 				activeSessions={expandedKeys.has(reference.key) ? activeSessions : noActivity}
 				childCount={childCounts.get(reference.key) ?? 0}
@@ -1082,6 +1195,23 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 									activeKey={activeAgentKey} theme={theme} onOpen={openAgent} />
 							</View>;
 						})}
+						{focus === "recent" && (groups.recent.hasMore || groups.recent.count > RECENT_PAGE) && <>
+							<ActivityDivider theme={theme} />
+							<View style={{flexDirection:"row"}}>
+								{(["collapse", "showMore"] as const).map(action => {
+									const more = action === "showMore";
+									if (more ? !groups.recent.hasMore : groups.recent.count <= RECENT_PAGE) return null;
+									const color = more ? c.foreground : c.foregroundMuted;
+									return <Pressable key={action} accessibilityRole="button" accessibilityLabel={t(action)}
+										onPress={() => data.setRecentLimit(limit => more ? limit + RECENT_PAGE : RECENT_PAGE)}
+										style={({pressed}) => ({flex:1, minHeight:phone ? 44 : 32, flexDirection:"row", gap:5,
+											alignItems:"center", justifyContent:"center", borderRadius:9, backgroundColor:pressed ? c.surface2 : "transparent"})}>
+										<Text style={{color,fontSize:fs(theme).meta+1,fontWeight:"500"}}>{t(action)}</Text>
+										<Icon name={more ? "ChevronDown" : "ChevronUp"} size={15} color={more ? c.accent : color} />
+									</Pressable>;
+								})}
+							</View>
+						</>}
 					</View>
 				</ActivityBody>
 			</View>}
@@ -1089,6 +1219,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	);
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
+			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
 			<ScrollView testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { availableProviders, preferredModel, matches, rankedModels, parsePick } from "../shared/routing.ts";
+import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick } from "../shared/routing.ts";
 
 test("explicit sizes and light tiers outrank unknowns, ignoring 1M context", () => {
   const models = ["opus[1m]", "test-70B", "haiku", "unknown", "test-1.5B", "nano", "test-7B", "test-0.5B"].map(id=>({id,label:id}));
@@ -56,10 +56,28 @@ test("only usable models are offered and providers follow the recommended order"
   entries[3].models.push({id:"hidden",isSelectable:false}, {id:"premium",metadata:{requiresUpgrade:true}});
   const available=new Set(entries.map(e=>e.provider));
   available.delete("no-access");
+  const chat = chatProviders(entries,available,(id,model)=>id==="locked"||model==="default");
+  assert.deepEqual(chat.map(p=>p.id),["cursor","gemini","codex","claude"]);
+  assert.deepEqual(chat.map(p=>p.models.map(m=>m.id)),[
+    ["composer-2.5"],["gemini-4-neon-high","gemini-helium-low"],
+    ["gpt-6-astra","gpt-6-luna"],["claude-opus-5","claude-haiku-5-5"]
+  ]);
   const result=availableProviders(entries,available,(id,model)=>id==="locked"||model==="default");
   assert.deepEqual(result.map(p=>p.id),["claude","codex","gemini","cursor"]);
   assert.deepEqual(result.map(p=>p.models[0].id),["claude-haiku-5-5","gpt-6-luna","gemini-helium-low","composer-2.5"]);
   assert.equal(result[0].models.length,2);
   assert.equal(result[3].models.length,1);
   assert.deepEqual(availableProviders(entries,new Set(),()=>false),[]);
+});
+
+test("new chat shows one model per provider up front and preserves every option", () => {
+  const rows = ["Claude/Opus","Claude/Haiku","Codex/Astra","Codex/Luna","Cursor/Auto"].map(label=>{
+    const [provider,model] = label.split("/");
+    return {provider,model,label:provider+" · "+model};
+  });
+  assert.deepEqual(chatChoices(rows,"",""),[rows[0],rows[2],rows[4],rows[1],rows[3]]);
+  assert.deepEqual(chatChoices(rows,"Codex",""),rows.slice(2,4));
+  assert.deepEqual(chatChoices(rows,""," astrA codex "),[rows[2]]);
+  assert.deepEqual(chatChoices(rows,"Claude","astra"),[]);
+  assert.deepEqual(chatChoices([],"",""),[]);
 });

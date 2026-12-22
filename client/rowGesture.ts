@@ -1,6 +1,9 @@
 // Observe touches without claiming the drawer or scroll view's responder.
 export class RowGesture {
 	static readonly limit = 3 * 44;
+	static readonly workspaceLimit = 4 * 44;
+	readonly limit: number;
+	constructor(limit = RowGesture.limit) { this.limit = limit; }
 	private origin: { x: number; y: number } | null = null;
 	distance = 0;
 	canPress = true;
@@ -22,7 +25,7 @@ export class RowGesture {
 		}
 		this.canPress = false;
 		if (dx <= 0 || dy * 2 > dx) return this.cancel();
-		this.distance = Math.min(dx, RowGesture.limit);
+		this.distance = Math.min(dx, this.limit);
 	}
 
 	cancel() {

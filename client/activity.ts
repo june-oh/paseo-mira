@@ -25,16 +25,19 @@ export function stableRows<T extends { key: string }>(old: readonly T[], next: r
 	return rows.concat([...remaining.values()]);
 }
 
+export const RECENT_PAGE = 5;
+
 // Group only adjacent chats so A, B, A stays in last-activity order.
-export function recentChats<T extends {key: string}>(ordered: readonly T[], groups: readonly {key: string; items: readonly T[]}[]) {
-	const current = new Set(ordered.slice(0, 5).map(item => item.key));
+export function recentChats<T extends {key: string}>(ordered: readonly T[], groups: readonly {key: string; items: readonly T[]}[], limit = RECENT_PAGE) {
+	const page = ordered.slice(0, limit);
+	const current = new Set(page.map(item => item.key));
 	const workspace = new Map<string, string>();
 	for (const group of groups) {
 		for (const item of group.items) if (current.has(item.key)) workspace.set(item.key, group.key);
 	}
 	const folders: {key: string; items: T[]}[] = [];
 	let count = 0;
-	for (const item of ordered.slice(0, 5)) {
+	for (const item of page) {
 		const key = workspace.get(item.key);
 		if (!key) continue;
 		const last = folders.at(-1);
@@ -51,4 +54,23 @@ export function byUserMessage<T extends {id:string; key:string}>(refs: readonly 
 		const at = Date.parse(sent.get(ref.id) ?? "");
 		return Number.isFinite(at) ? [{ref, at}] : [];
 	}).sort((a,b) => b.at - a.at || a.ref.key.localeCompare(b.ref.key)).map(item => item.ref);
+}
+
+// Closing a chat does not undo its last send. Only navigation uses the open subset.
+export function recentByMessage<T extends {id: string; key: string}>(
+	groups: readonly {key: string; items: readonly T[]}[], sent: ReadonlyMap<string, string>, limit = RECENT_PAGE,
+) {
+	const ordered = byUserMessage(groups.flatMap(group => group.items), sent);
+	return {...recentChats(ordered, groups, limit), hasMore: ordered.length > limit};
+}
+
+// A closed chat stays in history without changing the primary destination.
+export function singleOpenChats<T extends {key: string}>(groups: readonly {key: string; items: readonly T[]}[], open: readonly T[]) {
+	const keys = new Set(open.map(item => item.key));
+	const singles = new Map<string, T>();
+	for (const group of groups) {
+		const current = group.items.filter(item => keys.has(item.key));
+		if (current.length === 1) singles.set(group.key, current[0]);
+	}
+	return singles;
 }

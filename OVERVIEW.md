@@ -2,15 +2,15 @@ Mira adds icons and service badges to the Paseo sidebar. Two workspaces can both
 
 ## Find a workspace by its tools
 
-Select a workspace to expand its chats. Mira opens a single chat directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
+Select a workspace to expand its chats. Mira shows the only open chat by title and opens it directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
 
 Select a workspace icon to choose a topic, category or service logo. Search 305 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
 
 ## Swipe right for actions on iOS and Android
 
-Swipe **from left to right (→)** or hold a row to reveal three actions on its left edge.
+Swipe **from left to right (→)** or hold a row to reveal actions on its left edge.
 
-- **Workspace** · Pin or unpin the workspace, change its icon or archive it.
+- **Workspace** · Tap **+** and choose a model to start an empty chat. You can also pin or unpin the workspace, change its icon or archive it.
 - **Chat** · Copy the title, copy the agent ID or archive the chat.
 
 Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
@@ -23,7 +23,7 @@ We checked scrolling on an iPhone. We tested the new menus with simulated touche
 
 ## Review completed chats in order
 
-**Recent** lists up to five open chats by your last message in each. Finishing a task leaves the order alone. A chat can also appear under its current status.
+**Recent** shows the five chats you wrote in most recently, including closed chats. Select **Show more** for another five or **Collapse** to return to five. Finishing a task leaves the order alone. A chat can also appear under its current status.
 
 Select **Completed** to review unread results one by one. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions.
 

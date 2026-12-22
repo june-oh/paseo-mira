@@ -70,11 +70,11 @@ type CatalogEntry = {
 	models?: readonly { id: string; label: string; isSelectable?: boolean; metadata?: unknown }[] | null;
 };
 
-export function availableProviders(entries: readonly CatalogEntry[], available: Set<string>, blocked: (provider:string, model:string) => boolean) {
+export function chatProviders(entries: readonly CatalogEntry[], available: Set<string>, blocked: (provider:string, model:string) => boolean) {
 	const providers: Provider[] = [];
 	for (const entry of entries) {
 		const id = entry.provider;
-		if (!entry.enabled || entry.status !== "ready" || !available.has(id) || id === "better-paseo-antigravity") continue;
+		if (!entry.enabled || entry.status !== "ready" || !available.has(id)) continue;
 		const models = new Map<string, string>();
 		for (const model of entry.models ?? []) {
 			const meta = model.metadata as Record<string, unknown> | undefined;
@@ -85,9 +85,31 @@ export function availableProviders(entries: readonly CatalogEntry[], available: 
 		}
 		if (models.size) providers.push({id, label:entry.label || id, models:[...models].map(([id,label])=>({id,label}))});
 	}
+	return providers;
+}
+
+// Only background tasks use the lightweight model ranking.
+export function availableProviders(...args: Parameters<typeof chatProviders>) {
+	const providers = chatProviders(...args).filter(p => p.id !== "better-paseo-antigravity");
 	const ordered = rankedModels(providers);
 	const positions = new Map(ordered.map((m,i)=>[JSON.stringify([m.provider,m.model]),i]));
 	function rank(id:string,model:string) { return positions.get(JSON.stringify([id,model])) ?? Infinity; }
 	for (const p of providers) p.models.sort((a,b)=>rank(p.id,a.id)-rank(p.id,b.id));
 	return providers.sort((a,b)=>rank(a.id,a.models[0].id)-rank(b.id,b.models[0].id));
+}
+
+// Keep catalog order within each provider. Give each provider one visible
+// result before showing the remaining models, even during a search.
+export function chatChoices<T extends {provider:string; model:string; label:string}>(models: T[], provider:string, query:string) {
+	const seen = new Set<string>();
+	const first: T[] = [], rest: T[] = [];
+	const terms = query.trim().toLowerCase().split(/\s+/);
+	for (const item of models) {
+		if (provider && item.provider !== provider) continue;
+		const text = (item.label + " " + item.provider + " " + item.model).toLowerCase();
+		if (!terms.every(term => text.includes(term))) continue;
+		(seen.has(item.provider) ? rest : first).push(item);
+		seen.add(item.provider);
+	}
+	return first.concat(rest);
 }

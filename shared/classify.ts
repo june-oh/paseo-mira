@@ -16,6 +16,12 @@ export const classifySettings = defineSettings({
 });
 
 const choice = z.object({ id: z.string(), label: z.string() });
+export const listChatModels = defineRpc({
+	name: "chat.models",
+	input: z.object({}),
+	output: z.array(z.object({ provider: z.string(), model: z.string(), label: z.string() })),
+});
+
 export const listModels = defineRpc({
 	name: "classify.models",
 	input: z.object({}),

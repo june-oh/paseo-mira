@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { activityOf, recentChats, byUserMessage } from "../client/activity.ts";
+import { activityOf, recentChats, byUserMessage, recentByMessage, singleOpenChats } from "../client/activity.ts";
 
 const agent = { status: "running", background: false, parentAgentId: null, requiresAttention: false, attentionReason: null };
 for (const [name, changes, expected] of [
@@ -80,4 +80,41 @@ test("recent order follows sends, ignores completions and skips chats without us
   assert.deepEqual(order(refs),["a","b","c"]);
   times.update("b",null);
   assert.deepEqual(order(refs),["a","c"]);
+});
+
+test("the only open chat stays primary alongside closed history", () => {
+  const [a, b, c, d] = ["a","b","c","d"].map(key => ({key}));
+  const groups = [{key:"docs", items:[b,a]}, {key:"tools", items:[c,d]}];
+  const rows = singleOpenChats(groups, [a,c,d]);
+  assert.deepEqual([...rows], [["docs",a]]);
+  assert.equal(singleOpenChats(groups, [b]).get("docs"), b);
+  assert.equal(singleOpenChats(groups, []).size, 0);
+  assert.equal(singleOpenChats(groups, [a,b]).size, 0);
+});
+
+test("Recent keeps five chats across closure and backfills after archive", () => {
+  const chats = Array.from("abcdefg", (id,i) => ({id,key:id,status:i<2?"running":"closed"}));
+  const times = new Map(chats.map(({id},i) => [id,new Date(10000-i*1000).toISOString()]));
+  const groups = [{key:"a",items:chats.filter((_,i)=>i%2===0)}, {key:"b",items:chats.filter((_,i)=>i%2===1)}];
+  const ids = () => recentByMessage(groups,times).folders.flatMap(group=>group.items.map(item=>item.id)).join("");
+  assert.equal(ids(),"abcde");
+  chats[0].status = chats[1].status = "closed";
+  assert.equal(ids(),"abcde");
+  times.delete("c");
+  assert.equal(ids(),"abdef");
+  times.set("g",new Date(12000).toISOString());
+  assert.equal(ids(),"gabde");
+});
+
+test("Recent expands five at a time and collapses without changing send order", () => {
+  const chats = Array.from({length:12}, (_,i)=>({id:String(i),key:String(i)}));
+  const sent = new Map(chats.map(({id},i)=>[id,new Date(30000+i*1000).toISOString()]));
+  const groups = [{key:"work",items:chats}];
+  for (const [limit,count,more] of [[5,5,true],[10,10,true],[15,12,false],[5,5,true]]) {
+    const result = recentByMessage(groups,sent,limit);
+    assert.equal(result.hasMore,more);
+    assert.equal(result.count,count);
+    assert.deepEqual(result.folders[0].items,chats.slice().reverse().slice(0,count));
+  }
+  assert.equal(recentByMessage(groups,new Map([...sent].slice(0,5))).hasMore,false);
 });

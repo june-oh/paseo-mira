@@ -33,7 +33,7 @@ Paseo can still display the tags saved on each workspace. Switching views keeps 
 
 ## Get back to the chat you wrote in
 
-You ask about GPU memory, then a staging check finishes in another chat. **Recent** keeps your GPU question first. It lists up to five open chats by the time you last sent a message in each one. Reading a reply or switching tabs leaves the order alone.
+You ask about GPU memory, then a staging check finishes in another chat. **Recent** keeps your GPU question first. It shows the five chats you wrote in most recently, including closed chats. Select **Show more** for five more or **Collapse** to return to the first five. Reading a reply or switching tabs leaves the order alone.
 
 [<img src="assets/recent.gif" width="386" alt="The staging check finishes in fifth place. The GPU question stays first. Approval opens the microphone request.">](assets/activity.png)
 
@@ -47,7 +47,7 @@ Two workspaces share the Research tag. Look for **arXiv** to get back to your pa
 
 Click a workspace icon to pick a topic or service. Search 58 categories in English, Korean, Japanese or Simplified Chinese. Pair a subject with an activity to distinguish `[ASR Research]` from `[ASR Dev]`. The service picker has 305 logos in 16 groups.
 
-Select a workspace to see its conversations before you switch. If it has one chat, Mira opens it directly. If it has none, Mira opens the workspace. Find closed tabs under **Previous chats**.
+Select a workspace to see its conversations before you switch. With one open chat, Mira shows its title first and opens it directly. If it has none, Mira opens the workspace. Find closed tabs under **Previous chats**.
 
 ## Keep favorite plugins visible
 
@@ -63,9 +63,9 @@ Switch to **Compact** to hide tags and fit more rows on screen. Drag a row withi
 
 ## Swipe right for actions on iOS and Android
 
-Swipe **from left to right (→)** or hold a row to reveal three actions on its left edge.
+Swipe **from left to right (→)** or hold a row to reveal actions on its left edge.
 
-- **Workspace** · Pin or unpin the workspace, change its icon or archive it.
+- **Workspace** · Tap **+** and choose a model to start an empty chat. You can also pin or unpin the workspace, change its icon or archive it.
 - **Chat** · Copy the title, copy the agent ID or archive the chat.
 
 Swiping never archives anything. Tap the orange archive icon, check the name and confirm.

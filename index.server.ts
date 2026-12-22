@@ -4,7 +4,7 @@ import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listModels, routeChat } from "./shared/classify";
+import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, routeChat } from "./shared/classify";
 import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
@@ -42,6 +42,12 @@ export default function contribute(server: PluginServerContext) {
 		}
 	}
 
+	server.handle(listChatModels, async (_input, { paseo }) => {
+		const providers = await listProviders(paseo, "chat");
+		return providers.flatMap(p => p.models.map(m => ({
+			provider: p.id, model: m.id, label: p.label + " · " + m.label,
+		})));
+	});
 	server.handle(listModels, async (_input, { paseo }) => {
 		const providers = await listProviders(paseo);
 		const ranked = rankedModels(providers);
@@ -77,7 +83,7 @@ export default function contribute(server: PluginServerContext) {
 		const sent = messageTimes();
 		const track = (agent: (typeof list.entries)[number]["agent"]) => {
 			const requestsChanged = pending.update(agent.id, agent.pendingPermissions);
-			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt || agent.status === "closed" ? null : agent.lastUserMessageAt);
+			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt ? null : agent.lastUserMessageAt);
 			return requestsChanged || timeChanged;
 		};
 		for (const { agent } of list.entries) track(agent);

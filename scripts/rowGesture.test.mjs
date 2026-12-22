@@ -50,3 +50,14 @@ test("the tray follows horizontal movement, caps at three actions and resets", (
   assert.equal(row.finish(), false);
   assert.equal(row.distance, 0);
 });
+
+test("workspace tray has a fourth button without widening chat trays", () => {
+  for (const row of [new RowGesture(), new RowGesture(RowGesture.workspaceLimit)]) {
+    row.start(0, 20, 1);
+    row.move(300, 21, 1);
+    assert.equal(row.distance, row.limit);
+    assert.equal(row.finish(), true);
+  }
+  assert.equal(RowGesture.workspaceLimit, 176);
+  assert.equal(RowGesture.limit, 132);
+});

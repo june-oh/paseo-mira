@@ -21,6 +21,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) The title model names the request instead of answering it.
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Name chats by hand.** Right-click a chat row and choose **Rename from chat**. On a phone, swipe the row and tap the sparkle. In settings, **Name chats that still show the first line** renames up to 30 recent chats at once.
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Recent shows each chat's state by the time.** Green means done, orange means waiting on you, red means error. Running keeps its spinner. The green dot stays while you read the chat and clears when you leave it.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The side question box and the phone changes still need testing on a phone.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) AI titles now send up to 800 characters of the first request. Type checking and 81 tests passed on Windows.
 
 ## 1.4.1 · 2026-12-23

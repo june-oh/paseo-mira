@@ -37,6 +37,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping }: {
 	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	const lock = useRef(false);
 	const top = useRef(0);
+	const typing = useRef(false);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
 	const close = () => { setState({ step: "idle" }); setDraft(""); };
@@ -124,10 +125,18 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping }: {
 	);
 
 	return (
-		<View testID="mira-btw" onLayout={event => { top.current = event.nativeEvent.layout.y; }} style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
+		<View testID="mira-btw" onLayout={event => {
+			const y = event.nativeEvent.layout.y;
+			const moved = y !== top.current;
+			top.current = y;
+			if (moved && typing.current) onTyping?.(y);
+		}} style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
 			<View style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => { setDraft(value); if (state.step === "choose") setState({ step: "idle" }); }}
-					onSubmitEditing={() => void find()} onFocus={() => { setFocused(true); onTyping?.(top.current); }} onBlur={() => { setFocused(false); onTyping?.(null); }}
+					onSubmitEditing={() => void find()} onFocus={() => { typing.current = true; setFocused(true); onTyping?.(top.current); }}
+					onBlur={() => { typing.current = false; setFocused(false); onTyping?.(null); }}
+					// A tap on a focused field sends no focus event, so scroll on the tap too.
+					onPressIn={() => onTyping?.(top.current)}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />

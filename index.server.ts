@@ -57,7 +57,7 @@ export default function contribute(server: PluginServerContext) {
 		return { providers, ranked, lightest: ranked[0] ?? null };
 	});
 	server.handle(routeChat, async (input, {paseo}) => {
-		const selected = await resolveModel(paseo, await read());
+		const selected = await resolveModel(paseo, input.light ? { provider: "", model: "" } : await read());
 		if (selected.provider !== input.provider || selected.model !== input.model) throw new Error("RADAR_noModel");
 		return chooseChat(paseo, selected, input);
 	});
@@ -151,7 +151,7 @@ export default function contribute(server: PluginServerContext) {
 			await handle.setTitle(named);
 		return named;
 	}
-	server.handle(btwOpen, async ({ fresh }, { paseo }) => btwChat(paseo, await read(), fresh));
+	server.handle(btwOpen, async ({ fresh }, { paseo }) => btwChat(paseo, fresh));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
 		if (!title) throw new Error("RADAR_noTitle");

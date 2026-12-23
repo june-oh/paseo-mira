@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
-import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
-import { matches, preferredModel } from "../shared/routing";
+import { btwOpen, listModels, routeChat } from "../shared/classify";
+import { matches } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
 
 const OLD = 2 * 24 * 60 * 60 * 1000;
@@ -27,10 +27,9 @@ export function Btw({ theme, hostId, openAgent }: {
 	const open = useRpc(btwOpen);
 	const choose = useRpc(routeChat);
 	const fetchModels = useRpc(listModels);
-	const settings = useSettings(classifySettings);
 	const [draft, setDraft] = useState("");
 	const [state, setState] = useState<State>({ step: "idle" });
-	const [age, setAge] = useState<{ agentId: string; days: number } | null>(null);
+	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	const lock = useRef(false);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
@@ -50,19 +49,19 @@ export function Btw({ theme, hostId, openAgent }: {
 		if (!text) return;
 		setState({ step: "finding" });
 		const { entries } = await paseo.agents.list();
-		const chats: Target[] = entries.flatMap(({ agent: a }) =>
+		const recent = [...entries].sort((a, b) => Date.parse(b.agent.lastUserMessageAt ?? "") - Date.parse(a.agent.lastUserMessageAt ?? "") || 0);
+		const chats: Target[] = recent.flatMap(({ agent: a }) =>
 			a.title && a.workspaceId && !a.archivedAt && !a.background && a.status !== "closed" && a.labels?.mira !== "btw"
 				? [{ id: a.id, title: a.title.slice(0, 140), running: a.status === "running", workspaceId: a.workspaceId }] : []);
 		const local = matches(text, chats, "") as Target[];
 		let targets = local.slice(0, 2);
 		const items = local.length ? local : chats.slice(0, 5);
-		if (items.length && text.length <= 2000 && settings.status === "ready") {
+		if (items.length && text.length <= 2000) {
 			try {
-				const { ranked } = await fetchModels({});
-				const model = preferredModel(ranked, settings.values);
+				const { lightest: model } = await fetchModels({});
 				if (model) {
 					const n = await choose({ workspaceId: items[0].workspaceId, provider: model.provider, model: model.model,
-						text, current: "", titles: items.map(item => item.title) });
+						text, current: "", light: true, titles: items.map(item => item.title) });
 					targets = items[n - 1] ? [items[n - 1]] : [];
 				}
 			} catch { /* Keep the local matches. */ }
@@ -86,7 +85,7 @@ export function Btw({ theme, hostId, openAgent }: {
 	const here = () => run(async () => {
 		const chat = await open({ fresh: false });
 		const days = Math.floor((Date.now() - Date.parse(chat.createdAt)) / 86_400_000);
-		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days } : null);
+		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days, compacts: /^(claude|codex)/.test(chat.provider) } : null);
 		await ask(chat.agentId, draft.trim())();
 		setDraft("");
 	});
@@ -144,7 +143,7 @@ export function Btw({ theme, hostId, openAgent }: {
 					{age && <>
 						<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 8 }}>{t("btwOld", { days: age.days })}</Text>
 						{button(t("btwHandoff"), () => void handoff(age.agentId), "Forward")}
-						{button(t("btwCompact"), () => void compact(age.agentId), "Minimize2")}
+						{age.compacts && button(t("btwCompact"), () => void compact(age.agentId), "Minimize2")}
 					</>}
 					{button(t("btwClose"), close, "X")}
 				</>}

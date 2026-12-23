@@ -48,7 +48,7 @@ export const routeChat = defineRpc({
 	name: "route.chat",
 	input: z.object({
 		workspaceId: z.string(), provider: z.string(), model: z.string(),
-		text: z.string().min(1).max(2000), current: z.string().max(140),
+		text: z.string().min(1).max(2000), current: z.string().max(140), light: z.boolean().optional(),
 		titles: z.array(z.string().max(140)).min(1).max(5),
 	}),
 	output: z.number().int().min(0).max(5),
@@ -69,5 +69,5 @@ export const retitleRaw = defineRpc({
 export const btwOpen = defineRpc({
 	name: "btw.open",
 	input: z.object({ fresh: z.boolean().default(false) }),
-	output: z.object({ agentId: z.string(), createdAt: z.string(), previousId: z.string().nullable() }),
+	output: z.object({ agentId: z.string(), createdAt: z.string(), provider: z.string(), previousId: z.string().nullable() }),
 });

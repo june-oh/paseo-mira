@@ -27,7 +27,7 @@ function preview(background: string) {
 }
 
 // Paseo exposes its workspace actions only inside the default sidebar.
-export async function workspaceMenu(view: Controller, key: string, x: number, y: number, color: string, font: number, background: string, accent: string, t: Translate) {
+export async function workspaceMenu(view: Controller, key: string, x: number, y: number, color: string, font: number, background: string, accent: string, t: Translate, retitle?: () => void) {
 	if (busy || !view.isActive("brand-sidebar")) return;
 	busy = true;
 	let switched = false;
@@ -54,6 +54,7 @@ export async function workspaceMenu(view: Controller, key: string, x: number, y:
 		const menu = '[data-testid^="sidebar-workspace-menu-"]';
 		for (let i = 0; i < 20 && !visible(menu); i++) await delay(30);
 		if (!visible(menu)) throw new Error(t("noMenu"));
+		if (retitle) await addMenuItem(t("retitle"), retitle);
 		if (switched) {
 			while (view.isActive("default") && visible(menu)) await delay(80);
 			removePreview?.();

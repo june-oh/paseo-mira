@@ -555,6 +555,7 @@ function RowActions({ title, theme, close, width, target }: {
 }
 
 const ShortNames = createContext<unknown>(null);
+const OnPhone = createContext(false);
 const SessionRow = memo(function SessionRow({ reference, selected, last, theme, onOpen, simple, card, folder }: {
 	folder?: {title: string; choice: WorkspaceIconChoice; sent?: ReadonlyMap<string,string>};
 	card?: boolean;
@@ -567,10 +568,11 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt }));
 	const [hover, setHover] = useState(false);
 	const seen = useRef(false);
+	const onPhone = useContext(OnPhone);
 	if (!agent) return null;
 	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string };
 	// Keep the completed dot while the chat is open. It clears once you leave the chat.
-	if (data.activity === "finished") seen.current = true;
+	if (data.activity === "finished") seen.current = !onPhone;
 	else if (data.activity !== null || !selected) seen.current = false;
 	const activity = data.activity ?? (seen.current ? "finished" : null);
 	const { foreground, foregroundMuted, surface1, surface2 } = theme.colors;
@@ -609,7 +611,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 
 // One small dot per chat. Green done, orange waiting on you, red error. Running keeps its spinner by the time.
 function StatusDot({ activity }: { activity: Activity | null }) {
-	if (!activity || activity === "recent" || activity === "running") return null;
+	if (!activity || activity === "recent" || activity === "running" || activity === "permission" || activity === "question") return null;
 	return <View pointerEvents="none" testID={"mira-dot-" + activity} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: activityLabels[activity][1] }} />;
 }
 
@@ -910,8 +912,12 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 	const mode = { simple, toggle: () => setSimple((v) => !v) };
 	const toast = useToast();
 	const retitle = useRpc(retitleChat);
+	const singleChats = useRef<ReadonlyMap<string, AgentRef>>(new Map());
 	useEffect(() => {
 		if (typeof document === "undefined" || typeof window === "undefined" || typeof window.addEventListener !== "function" || typeof window.removeEventListener !== "function") return;
+		const rename = (agentId: string) => void retitle({ agentId })
+			.then(result => toast.show(t("retitled", result)))
+			.catch(error => toast.error(suggestionError(t, error instanceof Error ? error.message : String(error))));
 		const menu = (event: MouseEvent) => {
 			const target = event.target as Element;
 			if (target.closest?.('input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
@@ -921,10 +927,7 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 				event.stopImmediatePropagation();
 				const [hostId, id] = JSON.parse(decodeURIComponent(session.slice("radar-session-".length))) as [string, string];
 				const ref: AgentRef = { kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) };
-				const rename = () => void retitle({ agentId: id })
-					.then(result => toast.show(t("retitled", result)))
-					.catch(error => toast.error(suggestionError(t, error instanceof Error ? error.message : String(error))));
-				void agentTabMenu(ref, event.clientX, event.clientY, navigation.openAgent, t, rename).catch((error) => toast.error(String(error)));
+				void agentTabMenu(ref, event.clientX, event.clientY, navigation.openAgent, t, () => rename(id)).catch((error) => toast.error(String(error)));
 				return;
 			}
 			const row = target.closest?.('[data-testid^="radar-row-"]');
@@ -932,7 +935,8 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 			if (!key) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
-			void workspaceMenu(controller, key, event.clientX, event.clientY, theme.colors.foreground, fs(theme).meta + 1, theme.colors.surface0, theme.colors.accent, t).catch((error) => toast.error(String(error)));
+			const single = singleChats.current.get(key);
+			void workspaceMenu(controller, key, event.clientX, event.clientY, theme.colors.foreground, fs(theme).meta + 1, theme.colors.surface0, theme.colors.accent, t, single && (() => rename(single.id))).catch((error) => toast.error(String(error)));
 		};
 		window.addEventListener("contextmenu", menu, true);
 		return () => window.removeEventListener("contextmenu", menu, true);
@@ -941,7 +945,8 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 	// On a phone the drawer closes when a chat opens, so a completed row can leave at once.
 	const onPhone = layout?.compact || layout?.platform === "ios" || layout?.platform === "android";
 	const data = useSidebarData(days, onPhone ? null : active.agent?.key ?? null);
-	return <Questions.Provider value={data.asking}><SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} /></Questions.Provider>;
+	singleChats.current = data.singles;
+	return <OnPhone.Provider value={Boolean(onPhone)}><Questions.Provider value={data.asking}><SidebarContent {...{ layout, theme, active, navigation, data, mode, days }} /></Questions.Provider></OnPhone.Provider>;
 }
 
 function useSidebarData(days: number, viewing: string | null) {

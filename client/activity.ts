@@ -1,6 +1,7 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 
-type AgentState = Pick<PluginAgentSnapshot, "backgroundWork" | "status" | "background" | "parentAgentId" | "requiresAttention" | "attentionReason">;
+type AgentState = Pick<PluginAgentSnapshot, "backgroundWork" | "status" | "background" | "parentAgentId" | "requiresAttention" | "attentionReason">
+	& { labels?: PluginAgentSnapshot["labels"] };
 
 export function activityOf(agent: AgentState, pending?: "question" | "permission") {
 	if (agent.background || agent.parentAgentId || agent.status === "closed") return null;
@@ -10,7 +11,7 @@ export function activityOf(agent: AgentState, pending?: "question" | "permission
 	if (reason === "permission") return "permission";
 	if (agent.status === "running" || agent.status === "initializing") return "running";
 	if (agent.backgroundWork?.count > 0) return "waiting";
-	return reason === "finished" ? "finished" : null;
+	return reason === "finished" && agent.labels?.mira !== "btw" ? "finished" : null;
 }
 
 // Preserve survivors in their previous positions and append new arrivals.

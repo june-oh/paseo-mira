@@ -55,7 +55,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	useEffect(() => { fetchModels({}).then(({ ranked }) => setModels(ranked), () => {}); }, []);
 	const lock = useRef(false);
 	const sent = useRef("");
-	const { field, typing, reveal } = useReveal(onCovered);
+	const { field, typing, reveal, onLayout } = useReveal(onCovered);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
 	const close = () => { turn.current++; setHint(null); setState({ step: "idle" }); setAsked(""); };
@@ -220,7 +220,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
-			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, margin: state.step === "idle" ? 0 : 4, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+			<View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, margin: state.step === "idle" ? 0 : 4, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => {
 					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
 					const entered = !!onCovered && value.includes("\n");
@@ -234,7 +234,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					// A tap on a focused field sends no focus event, so check on the tap too.
 					onPressIn={reveal}
 					// On phones the field grows with a long question. Return still sends.
-					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onContentSizeChange={reveal}
+					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t(fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ ...inputStyle(phone, !!onCovered), color: c.foreground }} />

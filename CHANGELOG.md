@@ -17,6 +17,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The second line of these rows shows the command, the question or the last answer.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The side question box has a quieter look. Its border is blue only while you type in it, and the rabbit uses a light tint when it is on.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Text in the side question box is set to sit in the middle of the field on iPhone.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On phones, a field that grows to a new line stays above the keyboard. It also follows when the keyboard changes height. This fix is not tested on a phone.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) **Seen** clears the row in Mira only. Paseo still marks the chat as unread.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Mira reads the request and the last answer from your host when you open the list. It does not store them.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Approvals, answers, follow-ups and **Seen** passed on the Windows desktop app at phone width. Answering a question also passed on an iPhone. Plan approvals and typed answers are not tested in the app.

@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+
+const heard = {};
+globalThis.miraKeyboard = { add: (name, run) => { heard[name] = run; return { remove() {} }; } };
+const stubs = {
+  react: "export const useRef = current => ({ current }); export const useEffect = run => { run(); };",
+  "react-native": "export const Dimensions = { get: () => ({ height: 800 }) }; export const Keyboard = { addListener: globalThis.miraKeyboard.add };",
+};
+registerHooks({ resolve: (name, context, next) => stubs[name]
+  ? { url: `data:text/javascript,${encodeURIComponent(stubs[name])}`, shortCircuit: true } : next(name, context) });
+const { useReveal } = await import("../client/keyboard.ts");
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+test("a growing field stays above the keyboard on every new line", async () => {
+  const box = { y: 440, height: 42 };
+  const moves = [];
+  const hook = useReveal(by => { moves.push(by); box.y -= by; });
+  hook.field.current = { measureInWindow: done => done(0, box.y, 300, box.height) };
+  hook.onLayout();
+  await wait(60);
+  assert.deepEqual(moves, [], "nothing moves before the user types");
+
+  hook.typing.current = true;
+  heard.keyboardDidShow({ endCoordinates: { screenY: 500 } });
+  await wait(340);
+  assert.equal(box.y + box.height, 472);
+  for (const height of [60, 78, 96, 114]) {
+    box.height = height;
+    hook.onLayout();
+    await wait(60);
+    assert.equal(box.y + box.height, 472);
+  }
+
+  // The suggestion bar opens, then the keyboard closes.
+  heard.keyboardDidChangeFrame({ endCoordinates: { screenY: 456 } });
+  await wait(340);
+  assert.equal(box.y + box.height, 428);
+  heard.keyboardDidChangeFrame({ endCoordinates: { screenY: 800 } });
+  hook.onLayout();
+  await wait(60);
+  assert.equal(box.y + box.height, 428);
+});

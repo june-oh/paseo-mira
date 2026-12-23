@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import { Dimensions, Keyboard, type View } from "react-native";
 
+// Room kept above the keyboard. One more line fits before the list has to move again.
+const SPARE = 28;
+
 // The phone drawer does not move for the keyboard. Report how far the keyboard hides a field.
 export function useReveal(onCovered?: (by: number) => void) {
 	const field = useRef<View>(null);
@@ -8,7 +11,7 @@ export function useReveal(onCovered?: (by: number) => void) {
 	const top = useRef<number | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	// Measure after the keyboard and layout settle. Move only when the field is under the keyboard.
-	const reveal = () => {
+	const check = (wait: number) => {
 		if (!onCovered) return;
 		clearTimeout(timer.current);
 		timer.current = setTimeout(() => {
@@ -16,19 +19,30 @@ export function useReveal(onCovered?: (by: number) => void) {
 			field.current?.measureInWindow?.((_x, y, _width, height) => {
 				// Without a keyboard event, assume an iPhone keyboard covers a bit over a third.
 				const limit = top.current ?? (Dimensions?.get("window").height ?? 0) * 0.62;
-				const hidden = y + height + 8 - limit;
+				const hidden = y + height + SPARE - limit;
 				if (limit > 0 && hidden > 0) onCovered(hidden);
 			});
-		}, 300);
+		}, wait);
 	};
+	const reveal = () => check(300);
+	// A new line makes the field taller while the keyboard stays open. Its layout is final here,
+	// so follow at once instead of leaving the line under the keyboard.
+	const onLayout = () => { if (typing.current) check(30); };
 	const latest = useRef(reveal);
 	latest.current = reveal;
 	useEffect(() => {
 		if (!onCovered) return;
-		const shown = Keyboard?.addListener?.("keyboardDidShow", event => { top.current = event.endCoordinates.screenY; latest.current(); });
-		return () => { shown?.remove(); clearTimeout(timer.current); };
+		// The suggestion bar and other keyboards change the height without closing the keyboard.
+		const listen = (["keyboardDidShow", "keyboardDidChangeFrame"] as const).map(name => Keyboard?.addListener?.(name, event => {
+			const y = event.endCoordinates.screenY;
+			// A closing keyboard reports the bottom of the screen.
+			if (y >= (Dimensions?.get("window").height ?? Infinity)) return;
+			top.current = y;
+			latest.current();
+		}));
+		return () => { listen.forEach(item => item?.remove()); clearTimeout(timer.current); };
 	}, [!onCovered]);
-	return { field, typing, reveal };
+	return { field, typing, reveal, onLayout };
 }
 
 // iOS pins multiline text to the top and ignores textAlignVertical. Equal padding around one

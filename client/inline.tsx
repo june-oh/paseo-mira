@@ -170,7 +170,7 @@ function Field({ theme, placeholder, busy, send, value, change }: {
 }) {
 	const { t } = useLabels();
 	const { onTyping, onCovered } = useContext(Inline)!;
-	const { field, typing, reveal } = useReveal(onCovered);
+	const { field, typing, reveal, onLayout } = useReveal(onCovered);
 	const [draft, setDraft] = useState("");
 	const [focused, setFocused] = useState(false);
 	const c = theme.colors;
@@ -178,7 +178,7 @@ function Field({ theme, placeholder, busy, send, value, change }: {
 	const ready = !busy && !!current.trim();
 	const go = (text = current) => { if (send && !busy && text.trim()) send(text.trim()); };
 	useEffect(() => () => { if (typing.current) onTyping?.(false); }, []);
-	return <View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, paddingLeft: 12, paddingRight: 5, borderRadius: 11, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+	return <View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, paddingLeft: 12, paddingRight: 5, borderRadius: 11, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 		<TextInput value={current} editable={!busy} placeholder={placeholder} accessibilityLabel={placeholder} placeholderTextColor={c.foregroundMuted}
 			onChangeText={(next: string) => {
 				// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
@@ -188,7 +188,7 @@ function Field({ theme, placeholder, busy, send, value, change }: {
 				if (entered) go(clean);
 			}}
 			onSubmitEditing={() => go()} returnKeyType={send ? "send" : "done"}
-			multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onContentSizeChange={reveal} onPressIn={reveal}
+			multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onPressIn={reveal}
 			onFocus={() => { typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
 			onBlur={() => { typing.current = false; setFocused(false); onTyping?.(false); }}
 			style={{ ...inputStyle(true, !!onCovered), color: c.foreground }} />

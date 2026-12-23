@@ -1,0 +1,80 @@
+name: iOS simulator
+
+# Builds Paseo for the iOS Simulator once per version, then opens Mira in it.
+# It uses no Apple account, no secrets and no real host.
+on:
+  push:
+    branches: [ios-test]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+env:
+  PASEO_VERSION: 0.22.4
+
+jobs:
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: app
+          key: paseo-sim-${{ env.PASEO_VERSION }}-1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Get Paseo
+        run: |
+          git clone --depth 1 --branch "v$PASEO_VERSION" https://github.com/getpaseo/paseo.git paseo
+          cd paseo && npm ci --no-audit --no-fund
+          npm run build:app-deps
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Build
+        working-directory: paseo/packages/app
+        env:
+          CI: "1"
+          APP_VARIANT: production
+          EXPO_PUBLIC_LOCAL_DAEMON: 127.0.0.1:6767
+          SENTRY_DISABLE_AUTO_UPLOAD: "true"
+        run: |
+          set -o pipefail
+          npx expo prebuild --platform ios
+          cd ios
+          workspace=$(ls -d *.xcworkspace | head -1)
+          xcodebuild -workspace "$workspace" -scheme "${workspace%.xcworkspace}" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { grep -nE "error:|\*\* BUILD" "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/app"
+          ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/*.app "$GITHUB_WORKSPACE/app/paseo.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: app/paseo.zip
+          retention-days: 7
+          compression-level: 0
+
+  mira:
+    needs: app
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+          path: app
+      - run: npm ci --no-audit --no-fund
+      - run: npm install -g --no-audit --no-fund @getpaseo/cli@$PASEO_VERSION agent-device@0.22.10
+      - name: Open Mira
+        run: bash scripts/ios/run.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ios-out
+          retention-days: 7

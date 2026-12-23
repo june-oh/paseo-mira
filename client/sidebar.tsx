@@ -12,6 +12,7 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { usePluginHeader } from "./pluginHeader";
 import { questions } from "../shared/questions";
 import { Btw } from "./btw";
+import { Inline, InlineBody, isInline, usePeek, type Handled } from "./inline";
 import { activityOf, stableRows, keepViewed, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
 import type { PluginAgentSnapshot, PluginWorkspaceSnapshot } from "@getpaseo/plugin";
 import {
@@ -406,7 +407,7 @@ type SessionListProps = {
 	onOpen: (ref: AgentRef) => void;
 };
 
-type Requests = ReadonlyMap<string, "permission" | "question">;
+type Requests = ReadonlyMap<string, "permission" | "question" | "seen">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
 const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
@@ -587,6 +588,9 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const asking = useContext(Questions).get(reference.id);
 	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt }));
 	const [hover, setHover] = useState(false);
+	const inline = useContext(Inline);
+	const stamp = useAgent(reference, a => a.lastActivityAt) ?? "";
+	const peek = usePeek(reference, inline && inline.handled?.key !== reference.key ? inline.kind : null, stamp);
 	const seen = useRef(false);
 	const onPhone = useContext(OnPhone);
 	if (!agent) return null;
@@ -598,7 +602,10 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const { foreground, foregroundMuted, surface1, surface2 } = theme.colors;
 	const status = activity ? activityLabels[activity] : null;
 	const color = selected ? foreground : foregroundMuted;
-	return (
+	const handled = inline?.handled?.key === reference.key ? inline.handled : null;
+	const expanded = !!inline && !handled && inline.open === reference.key;
+	const second = handled?.note ?? (inline && !expanded && peek.line ? peek.line : folder?.title);
+	const row = (
 		<View testID={`radar-session-${encodeURIComponent(JSON.stringify([reference.hostId, reference.id]))}`} style={{ flexDirection: "row", paddingLeft: folder ? 0 : (card ? 9 : 14) + ICON / 2, paddingRight: folder ? 0 : 7, overflow:"hidden" }}>
 			{!folder && <View style={{ width: 16, opacity: 0.55 }}>
 				<View style={{ flex: 1, borderLeftWidth: 1, borderBottomWidth: 1, borderColor: foregroundMuted, marginRight: 3, borderBottomLeftRadius: last ? 4 : 0 }} />
@@ -606,9 +613,9 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 			</View>}
 			<RowTrack menu={menu}>
 			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close} target={{agent:reference}} />}
-			<Pressable accessibilityRole="button" accessibilityState={{ selected }}
+			<Pressable accessibilityRole="button" accessibilityState={inline ? { selected, expanded } : { selected }}
 				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${folder ? ", " + folder.title : ""}${status ? ", " + t(status[0]) : ""}`}
-				{...menu.props} onPress={() => menu.press(() => onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
+				{...menu.props} onPress={() => menu.press(() => inline ? inline.toggle(expanded ? null : reference.key) : onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
 				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: folder ? 8 : 7, marginRight: menu.width === menu.trayWidth ? 0 : -menu.width, minHeight: folder ? (simple ? 36 : 44) : simple ? 22 : 28, paddingLeft: folder ? 8 : 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				{folder ? <IconTile choice={folder.choice} size={18} theme={theme} /> : <Icon name="MessageSquareText" size={13} color={color} />}
 				<View style={{flex:1,minWidth:0,gap:2}}>
@@ -616,22 +623,27 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 						color:folder ? foreground : color, fontWeight:selected ? "600" : "400"}}>
 						{sidebarTitle(data.title, locale, names, reference.id)}
 					</Text>
-					{folder && <Text numberOfLines={1} style={{fontSize:fs(theme).meta,color:foregroundMuted}}>{folder.title}</Text>}
+					{folder && <Text numberOfLines={1} style={{fontSize:fs(theme).meta,color:handled && !handled.quiet ? GREEN : foregroundMuted}}>{second}</Text>}
 				</View>
-				{status && (activity === "permission" || activity === "question") &&
+				{status && !inline && (activity === "permission" || activity === "question") &&
 					<Text numberOfLines={1} style={{ fontWeight: "700", fontSize: fs(theme).meta, color: status[1] }}>{t(status[0])}</Text>}
 				{status && activity === "running" && <Icon name={status[2]} color={status[1]} size={13} />}
-				<StatusDot activity={activity} />
+				<StatusDot activity={activity} waiting={!!inline} />
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
 			</Pressable>
 			</RowTrack>
 		</View>
 	);
+	if (!expanded) return row;
+	return <View style={{ borderRadius: 9, backgroundColor: surface2 }}>
+		{row}
+		<InlineBody reference={reference} theme={theme} peek={peek} onOpen={onOpen} />
+	</View>;
 });
 
 // One small dot per chat. Green done, orange waiting on you, red error. Running keeps its spinner by the time.
-function StatusDot({ activity }: { activity: Activity | null }) {
-	if (!activity || activity === "recent" || activity === "running" || activity === "permission" || activity === "question") return null;
+function StatusDot({ activity, waiting }: { activity: Activity | null; waiting?: boolean }) {
+	if (!activity || activity === "recent" || activity === "running" || !waiting && (activity === "permission" || activity === "question")) return null;
 	return <View pointerEvents="none" testID={"mira-dot-" + activity} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: activityLabels[activity][1] }} />;
 }
 
@@ -976,7 +988,8 @@ function useSidebarData(days: number, viewing: string | null) {
 		pending:noRequests, sent:new Map(),
 	});
 	const subscription = useSubscription(questions, {}, items => setActivity({
-		pending:new Map(items.pending.map(item => [item.id, item.kind])),
+		// A chat that waits for the user again is no longer just seen, so pending comes last.
+		pending:new Map([...(items.seen ?? []).map(id => [id, "seen"] as const), ...items.pending.map(item => [item.id, item.kind] as const)]),
 		sent:new Map(items.sent.map(item => [item.id, item.at])),
 	}));
 	const asking = subscription.status === "live" ? pending : noRequests;
@@ -1009,17 +1022,26 @@ function useSidebarData(days: number, viewing: string | null) {
 		where: agent => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId && agent.status !== "closed",
 	});
 	const [recentLimit, setRecentLimit] = useState(RECENT_PAGE);
+	// A row answered in the list stays for a moment, so the user sees that it worked.
+	const [handled, setHandled] = useState<Handled | null>(null);
+	useEffect(() => {
+		if (!handled) return;
+		const id = setTimeout(() => setHandled(null), 2500);
+		return () => clearTimeout(id);
+	}, [handled]);
+	const [held, setHeld] = useState<Pick<Handled, "key" | "kind"> | null>(null);
+	const lingering = (kind: Handled["kind"]) => [held, handled].find(row => row?.kind === kind)?.key ?? null;
 	const singles = useMemo(() => singleOpenChats(sessionGroups, openChats), [sessionGroups, openChats]);
 	const groups = {
-		permission: useActivity("permission", visible, asking),
+		permission: useActivity("permission", visible, asking, lingering("permission")),
 		error: useActivity("error", visible, asking),
 		running: useActivity("running", visible, asking),
-		question: useActivity("question", visible, asking),
+		question: useActivity("question", visible, asking, lingering("question")),
 		waiting: useActivity("waiting", visible, asking),
-		finished: useActivity("finished", visible, asking, viewing),
+		finished: useActivity("finished", visible, asking, lingering("finished") ?? viewing),
 		recent: useMemo(() => recentByMessage(sessionGroups, sent, recentLimit), [sessionGroups, sent, recentLimit]),
 	};
-	return { setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
+	return { handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
 }
 
 const noSessions: readonly AgentRef[] = [];
@@ -1131,10 +1153,12 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	// Keep the user's choice through navigation and temporary gaps in the feed.
 	const [selection, setSelection] = useStored<Activity | null>("icon-sidebar.activity", selectedActivity);
 	const focus = selection && groups[selection]?.count ? selection : null;
+	const [openRow, setOpenRow] = useState<string | null>(null);
 	function toggleActivity(kind: Activity) {
 		const next = selection === kind ? null : kind;
 		if (selection === "recent") data.setRecentLimit(RECENT_PAGE);
 		selectedActivity = next;
+		setOpenRow(null);
 		setSelection(() => next);
 	}
 	const [closed, setClosed] = useStored<Record<string, boolean>>("icon-sidebar.closed", {});
@@ -1198,6 +1222,17 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const nativePhone = layout?.platform === "ios" || layout?.platform === "android";
 	const phone = layout?.compact || nativePhone;
 	const ActivityBody = phone ? View : ScrollView;
+	// The drawer does not move for the keyboard. While typing, leave room to scroll the field up.
+	const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+	const scrolled = useRef(0);
+	const [typing, setTyping] = useState(false);
+	const onCovered = useCallback((by: number) => scroller.current?.scrollTo({ y: scrolled.current + by, animated: true }), []);
+	const inline = useMemo(() => isInline(focus) ? {
+		kind: focus, open: openRow, toggle: setOpenRow, handled: data.handled,
+		// A long form leaves the list scrolled down. Go back up to the next row.
+		finish: (done: Handled) => { setOpenRow(null); data.setHandled(done); if (phone) scroller.current?.scrollTo({ y: 0, animated: true }); }, hold: data.hold,
+		onTyping: nativePhone ? setTyping : undefined, onCovered: nativePhone ? onCovered : undefined,
+	} : null, [focus, openRow, data.handled, data.setHandled, data.hold, phone, nativePhone, onCovered]);
 	const c = theme.colors;
 	// Keep the short A-style strip, then balance rows without an orphan chip.
 	const rows: Activity[][] = [];
@@ -1240,14 +1275,14 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				<ActivityBody key={focus} style={{ flexGrow: 0 }}>
 					<View style={{ paddingVertical: 3, paddingHorizontal: 3 }}>
 						{focus === "waiting" && <Text style={{ paddingHorizontal: 9, paddingVertical: 4, color: theme.colors.foregroundMuted, fontSize: fs(theme).meta }}>{t("backgroundHint")}</Text>}
-						{groups[focus].folders.map(({ key, items }, index) => {
+						<Inline.Provider value={inline}>{groups[focus].folders.map(({ key, items }, index) => {
 							const workspace = workspaceByKey.get(key);
 							return workspace && <View key={items[0]?.key ?? key}>
 								{index > 0 && <ActivityDivider theme={theme} />}
 								<ActivityFolder simple={simple} sent={focus === "recent" ? data.sent : undefined} workspace={workspace} sessions={items}
 									activeKey={activeAgentKey} theme={theme} onOpen={openAgent} />
 							</View>;
-						})}
+						})}</Inline.Provider>
 						{focus === "recent" && (groups.recent.hasMore || groups.recent.count > RECENT_PAGE) && <>
 							<ActivityDivider theme={theme} />
 							<View style={{flexDirection:"row"}}>
@@ -1270,11 +1305,6 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 			</View>}
 		</View>
 	);
-	// The drawer does not move for the keyboard. While typing, leave room to scroll the field up.
-	const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
-	const scrolled = useRef(0);
-	const [typing, setTyping] = useState(false);
-	const onCovered = (by: number) => scroller.current?.scrollTo({ y: scrolled.current + by, animated: true });
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
 	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={nativePhone ? setTyping : undefined} onCovered={nativePhone ? onCovered : undefined} /> : null;
 	return (

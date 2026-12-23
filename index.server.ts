@@ -4,7 +4,7 @@ import { canName, categoryTitle, chatTopics, givenTitle, initialTitle, isTagged,
 const DAY = 24 * 60 * 60 * 1000;
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
-import { messageTimes, questionTracker } from "./server/questions";
+import { messageTimes, questionTracker, seenChats } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
@@ -84,18 +84,21 @@ export default function contribute(server: PluginServerContext) {
 		const release = () => { void list.subscription.release().catch(() => {}); };
 		if (signal.aborted) { release(); return; }
 		const sent = messageTimes();
+		const seen = seenChats();
 		const track = (agent: (typeof list.entries)[number]["agent"]) => {
 			const requestsChanged = pending.update(agent.id, agent.pendingPermissions);
 			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt ? null : agent.lastUserMessageAt);
-			return requestsChanged || timeChanged;
+			const seenChanged = seen.update(agent.id, agent.metadata?.miraSeen, agent.archivedAt ? null : agent.attentionTimestamp);
+			return requestsChanged || timeChanged || seenChanged;
 		};
 		for (const { agent } of list.entries) track(agent);
-		const send = () => { void push({pending: pending.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
+		const send = () => { void push({pending: pending.snapshot(), sent: sent.snapshot(), seen: seen.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
 			if (update.kind === "upsert") {
 				if (track(update.agent)) send();
 			} else {
+				seen.update(update.agentId, null, null);
 				const removed = sent.update(update.agentId, null);
 				if (pending.update(update.agentId, []) || removed) send();
 			}

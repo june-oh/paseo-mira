@@ -10,12 +10,20 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
-## 1.4.3 · 2026-12-23
+## 1.5.0 · 2026-12-23
 
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply** and it opens in place. You see the command or the question, and you accept, deny or answer there. The chat stays closed. **Open chat** still takes you to it.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Read a result and follow up in the list.** A row in **Completed** opens to show the last answer. Send the next request from there, or tap **Seen** to clear the row. The row comes back when the chat completes again.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The second line of these rows shows the command, the question or the last answer.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The side question box has a quieter look. Its border is blue only while you type in it, and the rabbit uses a light tint when it is on.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Text in the side question box is set to sit in the middle of the field on iPhone.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) **Seen** clears the row in Mira only. Paseo still marks the chat as unread.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Mira reads the request and the last answer from your host when you open the list. It does not store them.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Approvals, answers, follow-ups and **Seen** passed on the Windows desktop app at phone width. Answering a question also passed on an iPhone. Plan approvals and typed answers are not tested in the app.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Workspace names that fit every chat.** Right-click a workspace and choose **Rename from chat**, or tap **Rename** in the icon and category dialog. Mira reads the titles of the open chats and picks one name for all of them. With **Refine titles with AI** on, a name that Mira gave widens when another chat joins. Mira does not automatically replace a name you typed.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Naming a workspace sends up to 20 chat titles to the selected model.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Cursor in the chat input on return.** When you come back from another app, Mira puts the cursor in the input of the chat on screen. It is off by default. Turn it on for each device under **Sidebar display**.
-- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Rabbit button for faster side answers.** Tap it to mark the box for fast answers. The box shows an accent border and the rabbit fills in. The model changes only when you send a question, inside the same side chat, and the answer names the model. Turn it off and the next question goes back to your earlier model. The rabbit never archives or restarts the chat.
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Rabbit button for faster side answers.** Tap it to mark the box for fast answers. The rabbit lights up. The model changes only when you send a question, inside the same side chat, and the answer names the model. Turn it off and the next question goes back to your earlier model. The rabbit never archives or restarts the chat.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Chat name on phones.** The phone header shows only the workspace title. When you open a chat, Mira shows its name under the header for five seconds if the two differ.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The side question box empties as soon as you press Enter. It shows your question and a spinner while it works.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Side answers render Markdown.

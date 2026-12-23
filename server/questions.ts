@@ -13,6 +13,20 @@ export function questionTracker() {
 	};
 }
 
+// "Seen" holds for one completion. The next one has a new time and shows up again.
+export function seenChats() {
+	const seen = new Set<string>();
+	return {
+		update(id: string, mark: unknown, finishedAt: string | null | undefined) {
+			const on = !!finishedAt && mark === finishedAt;
+			if (seen.has(id) === on) return false;
+			if (on) seen.add(id); else seen.delete(id);
+			return true;
+		},
+		snapshot: () => [...seen],
+	};
+}
+
 export function messageTimes() {
 	const sent = new Map<string, string>();
 	return {

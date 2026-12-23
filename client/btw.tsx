@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Dimensions, Keyboard, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useAgents, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
 import { matches, planModel, quickModel } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
+import { inputStyle, useReveal } from "./keyboard";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
 const CLEAR = 4;
@@ -54,31 +55,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	useEffect(() => { fetchModels({}).then(({ ranked }) => setModels(ranked), () => {}); }, []);
 	const lock = useRef(false);
 	const sent = useRef("");
-	const field = useRef<View>(null);
-	const typing = useRef(false);
-	const keyboardTop = useRef<number | null>(null);
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	// Measure after the keyboard and layout settle. Move only when the field is under the keyboard.
-	const reveal = () => {
-		if (!onCovered) return;
-		clearTimeout(timer.current);
-		timer.current = setTimeout(() => {
-			if (!typing.current) return;
-			field.current?.measureInWindow?.((_x, y, _width, height) => {
-				// Without a keyboard event, assume an iPhone keyboard covers a bit over a third.
-				const limit = keyboardTop.current ?? (Dimensions?.get("window").height ?? 0) * 0.62;
-				const hidden = y + height + 8 - limit;
-				if (limit > 0 && hidden > 0) onCovered(hidden);
-			});
-		}, 300);
-	};
-	const latest = useRef(reveal);
-	latest.current = reveal;
-	useEffect(() => {
-		if (!onCovered) return;
-		const shown = Keyboard?.addListener?.("keyboardDidShow", event => { keyboardTop.current = event.endCoordinates.screenY; latest.current(); });
-		return () => { shown?.remove(); clearTimeout(timer.current); };
-	}, [!onCovered]);
+	const { field, typing, reveal } = useReveal(onCovered);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
 	const close = () => { turn.current++; setHint(null); setState({ step: "idle" }); setAsked(""); };
@@ -225,6 +202,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		toast.show(t("btwSent"));
 	});
 
+	const tool = { width: phone ? 32 : 28, height: phone ? 32 : 28, marginBottom: phone ? 5 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
 	const button = (label: string, press: () => void, icon: string) => (
 		<Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press}
 			style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32, paddingHorizontal: 8, borderRadius: 6, backgroundColor: pressed ? c.surface2 : "transparent" })}>
@@ -242,7 +220,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
-			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused || fast ? c.accent : c.border, backgroundColor: c.surface0 }}>
+			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, margin: state.step === "idle" ? 0 : 4, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => {
 					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
 					const entered = !!onCovered && value.includes("\n");
@@ -259,17 +237,18 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onContentSizeChange={reveal}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t(fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
-					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, maxHeight: 110, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />
+					style={{ ...inputStyle(phone, !!onCovered), color: c.foreground }} />
 				{models.length > 0 && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast, disabled: busy }}
 					accessibilityLabel={t("btwFast")} disabled={busy} hitSlop={6} onPress={() => void toggleFast()}
-					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: fast ? c.accent : "transparent", opacity: busy ? 0.6 : 1 }}>
+					style={{ ...tool, opacity: busy ? 0.6 : 1 }}>
+					{fast && <View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: tool.borderRadius, backgroundColor: c.accent, opacity: 0.2 }} />}
 					<Animated.View style={{ transform: [{ translateY: hop }] }}>
-						<Icon name="Rabbit" size={16} color={fast ? c.accentForeground : c.foregroundMuted} />
+						<Icon name="Rabbit" size={phone ? 19 : 16} color={fast ? c.accent : c.foregroundMuted} />
 					</Animated.View>
 				</Pressable>}
 				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={busy || !draft.trim()} onPress={() => void find()}
-					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: !busy && draft.trim() ? c.accent : c.surface2 }}>
-					<Icon name="ArrowUp" size={15} color={!busy && draft.trim() ? c.accentForeground : c.foregroundMuted} />
+					style={{ ...tool, backgroundColor: !busy && draft.trim() ? c.accent : "transparent" }}>
+					<Icon name="ArrowUp" size={phone ? 18 : 15} color={!busy && draft.trim() ? c.accentForeground : c.foregroundMuted} />
 				</Pressable>
 			</View>
 			{state.step !== "idle" && <View style={{ paddingHorizontal: 4, paddingBottom: 6, gap: 2 }}>

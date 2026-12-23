@@ -25,7 +25,7 @@ We checked scrolling on an iPhone. We tested the new menus with simulated touche
 
 **Recent** shows the five chats you wrote in most recently, including closed chats. Select **Show more** for another five or **Collapse** to return to five. Finishing a task leaves the order alone. A chat can also appear under its current status.
 
-Select **Completed** to review unread results one by one. A chat stays in the list while you read it and leaves when you switch away. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions.
+Select **Completed** to review unread results one by one. A chat stays in the list while you read it and leaves when you switch away. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions. Tap a row to respond without opening the chat.
 
 **Running** shows agents working on a reply. **Background** shows sessions with a command or monitor still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session counts toward one status. Child agents and hidden helpers stay out of the list.
 

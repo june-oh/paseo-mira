@@ -29,6 +29,7 @@ export default {
 	"aiTitleHint": "Sends up to 800 characters of the first request to the selected model. Charges may apply.",
 	"autoTitle": "Name new chats and workspaces",
 	"autoTitleHint": "New titles start with a category such as [Dev]. Mira keeps custom and tagged titles. If Context Titles may replace existing titles, Mira leaves naming to it.",
+	"chatName": "Chat name",
 	"focusOnReturn": "Focus the chat input on return",
 	"focusOnReturnHint": "When you come back from another app, the cursor goes to the input of the chat on screen. On a phone, the keyboard can open. Saved on this device. The default shortcut is Cmd+L (Ctrl+L on Windows, Linux, and Android).",
 	"days": "Days to keep icon colors",

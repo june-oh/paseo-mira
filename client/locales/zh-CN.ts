@@ -29,6 +29,7 @@ export default {
 	"aiTitleHint": "将首次请求（最多800个字符）发送给所选模型，可能产生费用。",
 	"autoTitle": "自动命名新会话和工作区",
 	"autoTitleHint": "新标题以 [开发] 等分类开头。保留自定义标题和带分类的标题。若 Context Titles 设置为可替换现有标题，则由它负责命名。",
+	"chatName": "聊天名称",
 	"focusOnReturn": "返回应用时聚焦输入框",
 	"focusOnReturnHint": "从其他应用返回时，光标会回到当前聊天的输入框。在手机上键盘可能弹出。仅保存在此设备。默认快捷键为 Cmd+L（Windows、Linux、Android 为 Ctrl+L）。",
 	"days": "图标保留颜色的天数",

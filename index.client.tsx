@@ -1,4 +1,5 @@
 import { DraftToolbar } from "./client/clearDraft";
+import { ChatName } from "./client/chatName";
 import { ChatFinder } from "./client/chatFinder";
 import { FocusOnReturn } from "./client/focusOnReturn";
 import { useLayoutEffect } from "react";
@@ -19,6 +20,8 @@ export default function contribute(client: PluginClientContext) {
 	}
 	if (client.addComposerPillItem) {
 		removers.push(client.addComposerPillItem({
+			id: "chat-name", title: messages.message("chatName"), Component: ChatName,
+		}), client.addComposerPillItem({
 			id: "chat-finder", title: messages.message("findChat"), Component: ChatFinder,
 		}));
 	}

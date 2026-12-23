@@ -29,6 +29,7 @@ export default {
 	"aiTitleHint": "새 대화의 첫 요청을 최대 800자까지 선택한 모델에 보냅니다. 비용이 발생할 수 있습니다.",
 	"autoTitle": "새 대화와 워크스페이스 자동 제목",
 	"autoTitleHint": "새 제목에 [개발]처럼 분류를 붙입니다. 직접 지은 제목과 분류가 붙은 제목은 유지합니다. Context Titles가 기존 제목을 바꾸도록 설정돼 있으면 그 플러그인에 맡깁니다.",
+	"chatName": "대화 이름",
 	"focusOnReturn": "앱으로 돌아오면 입력창에 커서",
 	"focusOnReturnHint": "다른 앱에 갔다 오면 보고 있던 채팅의 입력창에 커서를 둡니다. 폰에서는 키보드가 올라올 수 있습니다. 이 기기에만 저장합니다. 기본 단축키는 Cmd+L(Windows·Linux·Android는 Ctrl+L)입니다.",
 	"days": "아이콘 색상 유지 기간(일)",

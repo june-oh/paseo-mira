@@ -219,8 +219,8 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	);
 
 	return (
-		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
-			<View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, margin: state.step === "idle" ? 0 : 4, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: phone ? 13 : 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
+			<View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => {
 					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
 					const entered = !!onCovered && value.includes("\n");
@@ -251,7 +251,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					<Icon name="ArrowUp" size={phone ? 18 : 15} color={!busy && draft.trim() ? c.accentForeground : c.foregroundMuted} />
 				</Pressable>
 			</View>
-			{state.step !== "idle" && <View style={{ paddingHorizontal: 4, paddingBottom: 6, gap: 2 }}>
+			{state.step !== "idle" && <View style={{ paddingHorizontal: 4, paddingTop: 6, paddingBottom: 6, gap: 2 }}>
 				{!!asked && <Text testID="mira-btw-asked" numberOfLines={3} style={{ alignSelf: "flex-end", maxWidth: "90%", marginHorizontal: 4, marginBottom: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 9, overflow: "hidden", backgroundColor: c.surface2, color: c.foreground, fontSize: 13 }}>{asked}</Text>}
 				{state.step === "finding" && progress(t("btwFinding"))}
 				{state.step === "choose" && <>

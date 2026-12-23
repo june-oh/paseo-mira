@@ -10,11 +10,11 @@ const stubs = {
 };
 registerHooks({ resolve: (name, context, next) => stubs[name]
   ? { url: `data:text/javascript,${encodeURIComponent(stubs[name])}`, shortCircuit: true } : next(name, context) });
-const { useReveal } = await import("../client/keyboard.ts");
+const { inputStyle, useReveal } = await import("../client/keyboard.ts");
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
 test("a growing field stays above the keyboard on every new line", async () => {
-  const box = { y: 440, height: 42 };
+  const box = { y: 470, height: 42 };
   const moves = [];
   const hook = useReveal(by => { moves.push(by); box.y -= by; });
   hook.field.current = { measureInWindow: done => done(0, box.y, 300, box.height) };
@@ -26,11 +26,19 @@ test("a growing field stays above the keyboard on every new line", async () => {
   heard.keyboardDidShow({ endCoordinates: { screenY: 500 } });
   await wait(340);
   assert.equal(box.y + box.height, 472);
+  // Typed text can be slightly taller than the placeholder. That must not move the list.
+  const before = moves.length;
+  for (const height of [43, 44, 42]) {
+    box.height = height;
+    hook.onLayout();
+    await wait(60);
+  }
+  assert.equal(moves.length, before);
   for (const height of [60, 78, 96, 114]) {
     box.height = height;
     hook.onLayout();
     await wait(60);
-    assert.equal(box.y + box.height, 472);
+    assert.ok(box.y + box.height <= 492, `${height} stays above the keyboard`);
   }
 
   // The suggestion bar opens, then the keyboard closes.
@@ -41,4 +49,9 @@ test("a growing field stays above the keyboard on every new line", async () => {
   hook.onLayout();
   await wait(60);
   assert.equal(box.y + box.height, 428);
+});
+
+test("a slightly taller first line fits the resting height of the field", () => {
+  const style = inputStyle(true, true);
+  for (const line of [17, 18, 20, 22]) assert.ok(style.paddingTop + line + style.paddingBottom <= style.minHeight);
 });

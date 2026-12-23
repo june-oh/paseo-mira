@@ -4,7 +4,7 @@ import { useToast } from "@getpaseo/plugin/client/ui";
 import { sidebarTitle } from "../shared/tasks";
 import { useLabels } from "./i18n";
 
-const SHOWN_FOR = 3000;
+const SHOWN_FOR = 5000;
 
 // The phone header shows only the workspace title. Opening a chat briefly names it under that header.
 // This draws no pill. A pill item is the only slot that mounts with each chat on screen.

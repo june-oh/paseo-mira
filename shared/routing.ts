@@ -39,6 +39,16 @@ export function rankedModels(providers: Provider[]) {
 		.map(({provider,model,label}) => ({provider,model,label}));
 }
 
+// Quickest replies in an open chat, measured December 2026. The lightest model is not the quickest.
+const QUICK = [["claude", "claude-sonnet-5-6", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "off"]];
+export function quickModel(ranked: ReturnType<typeof rankedModels>) {
+	for (const [provider, model, thinking] of QUICK) {
+		const found = ranked.find(m => m.provider === provider && m.model === model);
+		if (found) return { ...found, thinking };
+	}
+	return ranked[0] ? { ...ranked[0], thinking: null } : null;
+}
+
 export function preferredModel(ranked: ReturnType<typeof rankedModels>, settings: {provider:string; model:string}) {
 	if (!settings.provider) return ranked[0] ?? null;
 	return ranked.find(m => m.provider === settings.provider && (!settings.model || settings.model === m.model)) ?? null;

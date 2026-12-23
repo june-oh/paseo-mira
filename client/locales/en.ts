@@ -87,6 +87,8 @@ export default {
 	"btwPlaceholder": "Quick side question",
 	"btwSend": "Send to “{{title}}”",
 	"btwChoose": "Where should this go? Tap one",
+	"btwFast": "Faster",
+	"btwNow": "Now answering: {{model}}",
 	"btwHere": "Answer here",
 	"btwFinding": "Looking for a matching chat…",
 	"btwAnswering": "Answering…",

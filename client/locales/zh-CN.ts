@@ -87,6 +87,8 @@ export default {
 	"btwPlaceholder": "顺便问一句",
 	"btwSend": "发送到“{{title}}”",
 	"btwChoose": "发到哪里？请点选一项",
+	"btwFast": "更快",
+	"btwNow": "回答模型：{{model}}",
 	"btwHere": "在这里回答",
 	"btwFinding": "正在查找匹配的对话…",
 	"btwAnswering": "正在回答…",

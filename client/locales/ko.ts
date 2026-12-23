@@ -87,6 +87,8 @@ export default {
 	"btwPlaceholder": "잠깐, 딴 질문",
 	"btwSend": "“{{title}}” 대화로 보내기",
 	"btwChoose": "어디로 보낼까요? 눌러서 고르세요",
+	"btwFast": "빠르게",
+	"btwNow": "답하는 모델: {{model}}",
 	"btwHere": "여기서 답하기",
 	"btwFinding": "맞는 대화를 찾는 중…",
 	"btwAnswering": "답하는 중…",

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick } from "../shared/routing.ts";
+import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick, quickModel } from "../shared/routing.ts";
 
 test("explicit sizes and light tiers outrank unknowns, ignoring 1M context", () => {
   const models = ["opus[1m]", "test-70B", "haiku", "unknown", "test-1.5B", "nano", "test-7B", "test-0.5B"].map(id=>({id,label:id}));
@@ -83,4 +83,13 @@ test("new chat shows one model per provider up front and preserves every option"
   assert.deepEqual(chatChoices(rows,""," astrA codex "),[rows[2]]);
   assert.deepEqual(chatChoices(rows,"Claude","astra"),[]);
   assert.deepEqual(chatChoices([],"",""),[]);
+});
+
+test("the faster switch picks a measured quick model, then the lightest", () => {
+  const model=(provider,id)=>({provider,model:id,label:id});
+  const luna=model("codex","gpt-6-luna"), sonnet=model("claude","claude-sonnet-5-6"), other=model("x","y");
+  assert.deepEqual(quickModel([luna,sonnet]),{...sonnet,thinking:"low"});
+  assert.deepEqual(quickModel([other,luna]),{...luna,thinking:"low"});
+  assert.deepEqual(quickModel([other]),{...other,thinking:null});
+  assert.equal(quickModel([]),null);
 });

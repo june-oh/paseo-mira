@@ -13,6 +13,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 ## 1.4.3 · 2026-12-23
 
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Cursor in the chat input on return.** When you come back from another app, Mira puts the cursor in the input of the chat on screen. It is off by default. Turn it on for each device under **Sidebar display**.
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Rabbit button for faster side answers.** Tap it to switch the side chat to the quickest model that Mira knows on this host. Tap again to go back. The chat stays open when both models come from the same provider.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The side question box empties as soon as you press Enter. It shows your question and a spinner while it works.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Side answers render Markdown.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The cursor on return passed on the Windows desktop app. It is not tested on a phone.

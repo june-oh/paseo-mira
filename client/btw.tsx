@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Dimensions, Keyboard, Pressable, Text, View } from "react-native";
-import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { type AgentRef, type PluginSidebarViewProps, useAgents, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
-import { matches } from "../shared/routing";
+import { matches, quickModel } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
@@ -41,6 +41,12 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	// A chat the model found while the answer was on its way.
 	const [hint, setHint] = useState<Target | null>(null);
 	const turn = useRef(0);
+	const chatId = useAgents({ where: agent => agent.labels?.mira === "btw" })[0]?.id ?? "";
+	const [composer] = useComposers({ agentId: chatId });
+	const [models, setModels] = useState<Parameters<typeof quickModel>[0]>([]);
+	const quick = quickModel(models);
+	const [switching, setSwitching] = useState(false);
+	useEffect(() => { fetchModels({}).then(({ ranked }) => setModels(ranked), () => {}); }, []);
 	const lock = useRef(false);
 	const sent = useRef("");
 	const field = useRef<View>(null);
@@ -82,6 +88,40 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 			setDraft(current => current || sent.current);
 			toast.error(suggestionError(t, error instanceof Error ? error.message : String(error)));
 		} finally { lock.current = false; }
+	};
+
+	// The open chat tells the truth, because its model can also change in the chat itself.
+	const current = composer?.agent;
+	const saved = settings.status === "ready" ? settings.values : null;
+	const fast = !!quick && (current?.model ? current.provider === quick.provider && current.model === quick.model : !!saved?.btwFast);
+	const toggleFast = async () => {
+		if (!quick || settings.status !== "ready" || switching) return;
+		setSwitching(true);
+		try {
+			const back = settings.values.btwBack;
+			const next = !fast;
+			let now: string | null = next ? quick.model : null;
+			if (composer && current?.provider === quick.provider) {
+				if (next) {
+					await composer.setModel(quick.model);
+					if (quick.thinking) await composer.setThinking(quick.thinking);
+				} else {
+					const picked = settings.values.btwModel;
+					const target = back?.model ?? (picked.startsWith(quick.provider + "/") ? picked.slice(quick.provider.length + 1) : "");
+					if (target && target !== quick.model) {
+						await composer.setModel(target);
+						if (back?.thinking) await composer.setThinking(back.thinking);
+						now = target;
+					}
+				}
+			}
+			const same = current?.provider === quick.provider && current.model;
+			await settings.save({ ...settings.values, btwFast: next,
+				btwBack: next && same ? { model: current.model!, thinking: current.thinking } : next ? back : null }, settings.revision);
+			if (now) toast.show(t("btwNow", { model: models.find(m => m.provider === quick.provider && m.model === now)?.label ?? now }));
+		} catch (error) {
+			toast.error(suggestionError(t, error instanceof Error ? error.message : String(error)));
+		} finally { setSwitching(false); }
 	};
 
 	const find = (value = draft) => run(async () => {
@@ -200,6 +240,11 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, maxHeight: 110, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />
+				{quick && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast, disabled: busy || switching }}
+					accessibilityLabel={t("btwFast")} disabled={busy || switching} hitSlop={6} onPress={() => void toggleFast()}
+					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: fast ? c.surface2 : "transparent", opacity: busy || switching ? 0.5 : 1 }}>
+					<Icon name="Rabbit" size={16} color={fast ? c.foreground : c.foregroundMuted} />
+				</Pressable>}
 				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={busy || !draft.trim()} onPress={() => void find()}
 					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: !busy && draft.trim() ? c.accent : c.surface2 }}>
 					<Icon name="ArrowUp" size={15} color={!busy && draft.trim() ? c.accentForeground : c.foregroundMuted} />

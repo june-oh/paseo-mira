@@ -14,7 +14,7 @@ export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
 	const read = async () => {
 		const state = await settings.read();
-		return state.status === "ready" ? state.values : { auto: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "" };
+		return state.status === "ready" ? state.values : { auto: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFast: false };
 	};
 	const running = new Set<string>();
 
@@ -151,7 +151,7 @@ export default function contribute(server: PluginServerContext) {
 			await handle.setTitle(named);
 		return named;
 	}
-	server.handle(btwOpen, async ({ fresh, title }, { paseo }) => btwChat(paseo, (await read()).btwModel, title, fresh));
+	server.handle(btwOpen, async ({ fresh, title }, { paseo }) => btwChat(paseo, await read(), title, fresh));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
 		if (!title) throw new Error("RADAR_noTitle");

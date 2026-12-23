@@ -87,6 +87,8 @@ export default {
 	"btwPlaceholder": "ちょっと別の質問",
 	"btwSend": "“{{title}}” の会話に送る",
 	"btwChoose": "どこに送りますか？1つ選んでください",
+	"btwFast": "高速",
+	"btwNow": "回答モデル: {{model}}",
 	"btwHere": "ここで答える",
 	"btwFinding": "合う会話を探しています…",
 	"btwAnswering": "回答中…",

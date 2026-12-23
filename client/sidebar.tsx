@@ -814,13 +814,16 @@ function WorkspaceBody({
 					accessibilityLabel={`${displayTitle(data.title, locale)} · ${t("edit")}`}
 					onPress={() => menu.press(() => setPicking(true))}
 					hitSlop={6}
-					style={{ width: ICON, height: ICON, marginRight: 7, filter: muted ? "grayscale(100%)" : "none" }}
+					style={{ width: ICON, height: ICON, marginRight: 7 }}
 				>
-					{choice.kind === "none" && data.project ? (
-						<ProjectIcon project={data.project} size={ICON} displayName={data.projectName} />
-					) : (
-						<IconTile choice={choice} size={ICON} theme={theme} />
-					)}
+					{/* Android cuts off anything outside a filtered view, so the status dot stays out of it. */}
+					<View style={muted ? { filter: "grayscale(100%)" } : null}>
+						{choice.kind === "none" && data.project ? (
+							<ProjectIcon project={data.project} size={ICON} displayName={data.projectName} />
+						) : (
+							<IconTile choice={choice} size={ICON} theme={theme} />
+						)}
+					</View>
 					<StatusMark indicator={data.indicator} ring={ring} />
 				</Pressable>
 				<View style={{ flex: 1, minWidth: 0 }}>
@@ -1153,7 +1156,12 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const { t } = useLabels();
 	const { simple } = mode;
 	const { pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now } = data;
-	const kinds = (Object.keys(groups) as Activity[]).filter((kind) => groups[kind].count);
+	// A tab that comes or goes can add a row and push the field away. Keep the same tabs while you type.
+	const [typing, setTyping] = useState(false);
+	const live = (Object.keys(groups) as Activity[]).filter((kind) => groups[kind].count);
+	const shown = useRef(live);
+	const kinds = typing ? shown.current : live;
+	useLayoutEffect(() => { shown.current = kinds; });
 	// Keep the user's choice through navigation and temporary gaps in the feed.
 	const [selection, setSelection] = useStored<Activity | null>("icon-sidebar.activity", selectedActivity);
 	const focus = selection && groups[selection]?.count ? selection : null;
@@ -1229,7 +1237,6 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	// The drawer does not move for the keyboard. While typing, leave room to scroll the field up.
 	const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
 	const scrolled = useRef(0);
-	const [typing, setTyping] = useState(false);
 	const onCovered = useCallback((by: number) => scroller.current?.scrollTo({ y: scrolled.current + by, animated: true }), []);
 	const inline = useMemo(() => isInline(focus) ? {
 		kind: focus, open: openRow, toggle: setOpenRow, handled: data.handled,
@@ -1310,7 +1317,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		</View>
 	);
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
-	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={nativePhone ? setTyping : undefined} onCovered={nativePhone ? onCovered : undefined} /> : null;
+	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={setTyping} onCovered={nativePhone ? onCovered : undefined} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
@@ -1322,7 +1329,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
 				keyboardShouldPersistTaps="handled"
 				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}
-				contentContainerStyle={{ paddingBottom: typing ? 480 : phone ? 124 : 12 }}>
+				contentContainerStyle={{ paddingBottom: typing && nativePhone ? 480 : phone ? 124 : 12 }}>
 				{phone && activity}
 				{phone && btw}
 				{phone && activity && <View style={{height:1,marginHorizontal:14,marginTop:8,marginBottom:2,backgroundColor:c.border}} />}

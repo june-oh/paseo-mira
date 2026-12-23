@@ -6,7 +6,7 @@ const heard = {};
 globalThis.miraKeyboard = { add: (name, run) => { heard[name] = run; return { remove() {} }; } };
 const stubs = {
   react: "export const useRef = current => ({ current }); export const useEffect = run => { run(); };",
-  "react-native": "export const Dimensions = { get: () => ({ height: 800 }) }; export const Keyboard = { addListener: globalThis.miraKeyboard.add };",
+  "react-native": "export const Dimensions = { get: () => ({ height: 800 }) }; export const Platform = { OS: 'ios' }; export const Keyboard = { addListener: globalThis.miraKeyboard.add };",
 };
 registerHooks({ resolve: (name, context, next) => stubs[name]
   ? { url: `data:text/javascript,${encodeURIComponent(stubs[name])}`, shortCircuit: true } : next(name, context) });

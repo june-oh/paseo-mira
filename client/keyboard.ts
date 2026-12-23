@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Dimensions, Keyboard, type View } from "react-native";
+import { Dimensions, Keyboard, Platform, type View } from "react-native";
 
 // The list moves only when less than NEAR is left above the keyboard, and then makes SPARE.
 // The gap between them lets the height change a little without moving the list.
@@ -42,6 +42,8 @@ export function useReveal(onCovered?: (by: number) => void) {
 			top.current = y;
 			latest.current();
 		}));
+		// The Android back button hides the keyboard but leaves the field focused. Typing is over then.
+		if (Platform?.OS === "android") listen.push(Keyboard?.addListener?.("keyboardDidHide", () => { if (typing.current) Keyboard.dismiss(); }));
 		return () => { listen.forEach(item => item?.remove()); clearTimeout(timer.current); };
 	}, [!onCovered]);
 	return { field, typing, reveal, onLayout };
@@ -50,7 +52,9 @@ export function useReveal(onCovered?: (by: number) => void) {
 // iOS pins multiline text to the top and ignores textAlignVertical, so padding places the line:
 // 12 + 18 + 12 fills the 42 of a button row. Typed text can be a few pixels taller than the
 // placeholder. The smaller bottom padding under a minHeight absorbs that, so typing moves nothing.
+// Android sizes the field from a smaller line than it draws, which cut off the last line. A fixed line
+// height makes both agree. Five lines fit before the field scrolls.
 export function inputStyle(phone: boolean, multiline: boolean) {
 	return { flex: 1, minWidth: 0, fontSize: phone ? 15 : 13, outlineWidth: 0, textAlignVertical: multiline ? "top" : "center", includeFontPadding: false,
-		...(multiline ? { paddingTop: 12, paddingBottom: 8, minHeight: 42, maxHeight: 116 } : { minHeight: phone ? 42 : 34, paddingVertical: 0 }) } as const;
+		...(multiline ? { paddingTop: 12, paddingBottom: 8, minHeight: 42, maxHeight: 116, ...(Platform?.OS === "android" ? { lineHeight: 22, paddingTop: 10, maxHeight: 128 } : null) } : { minHeight: phone ? 42 : 34, paddingVertical: 0 }) } as const;
 }

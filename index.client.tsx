@@ -1,5 +1,6 @@
 import { DraftToolbar } from "./client/clearDraft";
 import { ChatFinder } from "./client/chatFinder";
+import { FocusOnReturn } from "./client/focusOnReturn";
 import { useLayoutEffect } from "react";
 import { View } from "react-native";
 import { phoneScroll } from "./client/phoneScroll";
@@ -20,6 +21,9 @@ export default function contribute(client: PluginClientContext) {
 		removers.push(client.addComposerPillItem({
 			id: "chat-finder", title: messages.message("findChat"), Component: ChatFinder,
 		}));
+	}
+	if (client.addChatFooterItem) {
+		removers.push(client.addChatFooterItem({ id: "focus-on-return", Component: FocusOnReturn }));
 	}
 	if (client.addSidebarHeaderItem) {
 		removers.push(client.addSidebarHeaderItem({

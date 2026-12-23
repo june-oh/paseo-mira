@@ -17,12 +17,20 @@ const appearance = defineSettings({
 	id: "appearance",
 	scope: "device",
 	version: 1,
-	schema: z.object({ days: z.number().int().min(1).max(3650).default(legacyDays) }),
+	schema: z.object({
+		days: z.number().int().min(1).max(3650).default(legacyDays),
+		focusOnReturn: z.boolean().default(false),
+	}),
 });
 
 export function useRecentDays() {
 	const state = useSettings(appearance);
 	return state.status === "ready" ? state.values.days : defaultDays;
+}
+
+export function useFocusOnReturn() {
+	const state = useSettings(appearance);
+	return state.status === "ready" && state.values.focusOnReturn;
 }
 
 const viewId = "brand-sidebar";
@@ -71,6 +79,9 @@ export function SidebarSettings({ controller }: PluginSurfaceProps & { controlle
 						} catch { setFailed(true); }
 						finally { setSwitching(false); }
 					}} />
+				{state.status === "ready" && <SettingsSwitch label={t("focusOnReturn")} hint={t("focusOnReturnHint")}
+					value={state.values.focusOnReturn} disabled={state.saving} error={state.saveError ? t("deviceError") : null}
+					onValueChange={async (focusOnReturn) => { await state.save({ ...state.values, focusOnReturn }, state.revision); }} />}
 			</SettingsCard>
 			{state.status === "ready" ? <SettingsCard>
 				<SettingsInput key={state.revision} label={t("days")} initialValue={String(days)}
@@ -79,7 +90,7 @@ export function SidebarSettings({ controller }: PluginSurfaceProps & { controlle
 					error={value === null ? t("invalid") : state.saveError ? t("deviceError") : null} />
 				<SettingsAction label={t("current", { days })} hint={t("defaults")}
 					disabled={state.saving || value === null || value === days} actionLabel={t("save")} onPress={async () => {
-						if (value !== null && await state.save({ days: value }, state.revision)) setDraft(null);
+						if (value !== null && await state.save({ ...state.values, days: value }, state.revision)) setDraft(null);
 					}} />
 			</SettingsCard> : state.status !== "loading" ? <SettingsCard>
 				<SettingsAction label={t("loadError")} error={state.error} actionLabel={t("retry")} onPress={() => void state.reload()} />

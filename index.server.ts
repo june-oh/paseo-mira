@@ -9,6 +9,8 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
+import { contextReader } from "./server/context";
+import { contextDetail } from "./shared/context";
 import { dictation } from "./server/dictate";
 import { dictateEnd, dictatePush } from "./shared/dictate";
 import { type PaseoApi, chooseChat, classify, suggestIcon, suggestTitle, suggestWorkspaceTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
@@ -264,6 +266,8 @@ export default function contribute(server: PluginServerContext) {
 		if (!title) throw new Error("RADAR_noWorkspaceTitle");
 		return { title };
 	});
+	const readChat = contextReader();
+	server.handle(contextDetail, ({ agentId }, { paseo }) => readChat(paseo, agentId));
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));

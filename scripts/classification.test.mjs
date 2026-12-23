@@ -21,7 +21,7 @@ function fixture(auto = true) {
       refresh:async()=>({agent:f.chat}), setMetadata:async patch=>{Object.assign(f.chat.metadata,patch)},
       timeline:{refetch:async()=>({entries:[]})}})}}};
   const api = {
-    questionTracker, helperTracker, questions:"questions", dictation:()=>({close(){}}),
+    questionTracker, helperTracker, questions:"questions", contextReader: () => async () => null, dictation:()=>({close(){}}),
     classifyOne:"one", classifyMissing:"batch", listModels:"models",
     resolveModel:async()=>({model:"mock",label:"mock"}),
     classify:async()=>{f.calls++; started.resolve(); await wait.promise; return {category:["auto"],brand:[]}},

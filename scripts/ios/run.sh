@@ -16,10 +16,15 @@ step boot; xcrun simctl boot "$udid"
 export PASEO_HOME="$RUNNER_TEMP/paseo-home"
 mkdir -p "$PASEO_HOME" "$RUNNER_TEMP/demo"
 echo '{"version":1,"pluginsEnabled":true}' > "$PASEO_HOME/config.json"
+# Development mode adds Paseo's built-in mock provider, so demo chats need no account.
+export PASEO_NODE_ENV=development
+save() { cp "$PASEO_HOME/daemon.log" "$out/host.log" 2>/dev/null || true; paseo plugin logs mira > "$out/plugin.log" 2>&1 || true
+  xcrun simctl spawn "$udid" log show --last 15m --style compact --predicate 'process == "Paseo"' 2>/dev/null | grep -iE "javascript|plugin|error" | tail -400 > "$out/app.log" || true; }
+trap save EXIT
 step host; paseo daemon start --home "$PASEO_HOME" > "$out/daemon.log" 2>&1 < /dev/null
 paseo plugin install "$PWD" > "$out/plugin.txt" 2>&1 || true
-paseo workspace create --isolation local --path "$RUNNER_TEMP/demo" --title "[Web] Demo" --no-background >> "$out/plugin.txt" 2>&1 || true
-sleep 3; paseo plugin ls | tee -a "$out/plugin.txt"
+bash scripts/ios/seed.sh > "$out/seed.txt" 2>&1 || true
+paseo plugin ls | tee -a "$out/plugin.txt"
 
 ditto -x -k app/paseo.zip "$RUNNER_TEMP/app"
 wait "$boot"; step booted

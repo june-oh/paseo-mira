@@ -35,10 +35,21 @@ let nodes = await look("menu");
 if (!nodes.some(node => node.identifier === "mira-btw-input")) {
   // A new install keeps Paseo's own list until the user picks Mira.
   ad("press", 'id="sidebar-more"');
-  await look("more");
-  ad("press", 'label="Switch to Mira"');
+  const more = await look("more");
+  if (more.some(node => node.label === "Switch to Mira")) ad("press", 'label="Switch to Mira"');
+  else {
+    ad("open", "sh.paseo", "--relaunch");
+    await sleep(6000);
+    ad("press", 'label="Open menu"');
+    await look("relaunch");
+    ad("press", 'id="sidebar-settings"');
+    const settings = await look("settings");
+    const plugins = settings.find(node => /^Plugins/.test(node.label ?? ""));
+    if (plugins) { ad("press", `label="${plugins.label}"`); await look("plugins"); }
+  }
   nodes = await look("mira");
 }
+if (!nodes.some(node => node.identifier === "mira-btw-input")) { console.error("The box was not found."); process.exit(1); }
 writeFileSync(`${OUT}/ids.txt`, nodes.map(n => [n.type, n.identifier, n.label, JSON.stringify(n.rect)].join(" | ")).join("\n"));
 ad("press", 'id="mira-btw-input"');
 await look("focus");
@@ -46,5 +57,4 @@ for (const [name, text] of [["first-letter", "가"], ["one-line", "나다 라마
   ad("type", text);
   await look(name);
 }
-if (!rows.at(-1).height) { console.error("The box was not found."); process.exitCode = 1; }
 writeFileSync(`${OUT}/result.json`, JSON.stringify(rows, null, 1));

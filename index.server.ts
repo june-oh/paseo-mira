@@ -182,7 +182,8 @@ export default function contribute(server: PluginServerContext) {
 			const name = topics.length === 1 && Array.from(topics[0]).length <= 32 ? topics[0]
 				: await suggestWorkspaceTitle(paseo, id, await resolveModel(paseo, settings), topics);
 			if (!name) return null;
-			const title = tag ? "[" + tag + "] " + name : name;
+			// Mixed chats take the category of the shared name. The saved one describes only the first chat.
+			const title = tag ? "[" + tag + "] " + name : categoryTitle(name, null);
 			const latest = await handle.refresh();
 			if (!latest || latest.archivingAt || latest.title !== before.title) return null;
 			await giveTitle(handle, title, ids);

@@ -166,9 +166,9 @@ function workspace(title, given, titles, model = async () => "직접 만드는 �
 
 test("renaming a workspace covers its open chats and nothing else", async () => {
   const w = workspace("내가 지은 이름", undefined, ["[개발] Mira", "컨플러스", "숨김"]);
-  assert.deepEqual(await w.handlers["title.workspace"]({workspaceId: "w"}, {paseo: w.paseo}), {title: "직접 만드는 도구"});
+  assert.deepEqual(await w.handlers["title.workspace"]({workspaceId: "w"}, {paseo: w.paseo}), {title: "[일반] 직접 만드는 도구"});
   assert.deepEqual(w.sent, [["Mira", "컨플러스"]]);
-  assert.deepEqual(w.ws.metadata.miraTitle, {title: "직접 만드는 도구", chats: ["c0", "c1"]});
+  assert.deepEqual(w.ws.metadata.miraTitle, {title: "[일반] 직접 만드는 도구", chats: ["c0", "c1"]});
   const typed = workspace("전", undefined, ["가나다", "라마바"], async ws => { ws.title = "방금 입력"; return "새 이름"; });
   await assert.rejects(typed.handlers["title.workspace"]({workspaceId: "w"}, {paseo: typed.paseo}));
   assert.equal(typed.ws.title, "방금 입력");

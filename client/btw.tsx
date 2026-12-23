@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
-import { btwOpen, listModels, routeChat } from "../shared/classify";
+import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
 import { matches } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
 
@@ -18,7 +18,8 @@ type State =
 	| { step: "answer"; agentId: string; text: string };
 
 // A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
-export function Btw({ theme, hostId, openAgent }: {
+export function Btw({ theme, hostId, openAgent, phone }: {
+	phone: boolean;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 }) {
 	const { t } = useLabels();
@@ -27,7 +28,9 @@ export function Btw({ theme, hostId, openAgent }: {
 	const open = useRpc(btwOpen);
 	const choose = useRpc(routeChat);
 	const fetchModels = useRpc(listModels);
+	const settings = useSettings(classifySettings);
 	const [draft, setDraft] = useState("");
+	const [focused, setFocused] = useState(false);
 	const [state, setState] = useState<State>({ step: "idle" });
 	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	const lock = useRef(false);
@@ -58,7 +61,9 @@ export function Btw({ theme, hostId, openAgent }: {
 		const items = local.length ? local : chats.slice(0, 5);
 		if (items.length && text.length <= 2000) {
 			try {
-				const { lightest: model } = await fetchModels({});
+				const { ranked } = await fetchModels({});
+				const picked = settings.status === "ready" ? settings.values.btwModel : "";
+				const model = ranked.find(m => m.provider + "/" + m.model === picked) ?? ranked[0];
 				if (model) {
 					const n = await choose({ workspaceId: items[0].workspaceId, provider: model.provider, model: model.model,
 						text, current: "", light: true, titles: items.map(item => item.title) });
@@ -83,7 +88,7 @@ export function Btw({ theme, hostId, openAgent }: {
 	};
 
 	const here = () => run(async () => {
-		const chat = await open({ fresh: false });
+		const chat = await open({ fresh: false, title: t("btwTitle") });
 		const days = Math.floor((Date.now() - Date.parse(chat.createdAt)) / 86_400_000);
 		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days, compacts: /^(claude|codex)/.test(chat.provider) } : null);
 		await ask(chat.agentId, draft.trim())();
@@ -95,7 +100,7 @@ export function Btw({ theme, hostId, openAgent }: {
 		const summary = await paseo.agents.ref(oldId).run(
 			"Summarize this conversation for a new chat: open questions, decisions and facts worth keeping. Under 200 words.", { timeoutMs: 180_000 });
 		if (!summary.lastMessage) throw new Error("RADAR_incomplete");
-		const chat = await open({ fresh: true });
+		const chat = await open({ fresh: true, title: t("btwTitle") });
 		await ask(chat.agentId, "Context carried over from the previous BTW chat. Reply with one short line.\n\n" + summary.lastMessage)();
 		await paseo.agents.ref(oldId).archive();
 		setAge(null);
@@ -116,13 +121,17 @@ export function Btw({ theme, hostId, openAgent }: {
 	);
 
 	return (
-		<View testID="mira-btw" style={{ marginHorizontal: 9, marginTop: 6, borderRadius: 9, backgroundColor: c.surface1 }}>
-			<View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 10 }}>
-				<Icon name="CornerDownRight" size={14} color={c.foregroundMuted} />
+		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
+			<View style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => { setDraft(value); if (state.step === "choose") setState({ step: "idle" }); }}
-					onSubmitEditing={() => void find()} returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
+					onSubmitEditing={() => void find()} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
-					style={{ flex: 1, minWidth: 0, minHeight: 34, color: c.foreground, fontSize: 13 }} />
+					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />
+				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={!draft.trim()} onPress={() => void find()}
+					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: draft.trim() ? c.accent : c.surface2 }}>
+					<Icon name="ArrowUp" size={15} color={draft.trim() ? c.accentForeground : c.foregroundMuted} />
+				</Pressable>
 			</View>
 			{state.step !== "idle" && <View style={{ paddingHorizontal: 4, paddingBottom: 6, gap: 2 }}>
 				{state.step === "finding" && <Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 8 }}>{t("btwFinding")}</Text>}

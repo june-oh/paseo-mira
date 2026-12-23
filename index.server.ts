@@ -7,14 +7,14 @@ import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, routeChat, btwOpen } from "./shared/classify";
-import { btwChat } from "./server/btw";
+import { btwChat, btwChoice } from "./server/btw";
 import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
 	const read = async () => {
 		const state = await settings.read();
-		return state.status === "ready" ? state.values : { auto: false, aiTitle: false, autoTitle: false, provider: "", model: "" };
+		return state.status === "ready" ? state.values : { auto: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "" };
 	};
 	const running = new Set<string>();
 
@@ -57,7 +57,7 @@ export default function contribute(server: PluginServerContext) {
 		return { providers, ranked, lightest: ranked[0] ?? null };
 	});
 	server.handle(routeChat, async (input, {paseo}) => {
-		const selected = await resolveModel(paseo, input.light ? { provider: "", model: "" } : await read());
+		const selected = input.light ? await btwChoice(paseo, (await read()).btwModel) : await resolveModel(paseo, await read());
 		if (selected.provider !== input.provider || selected.model !== input.model) throw new Error("RADAR_noModel");
 		return chooseChat(paseo, selected, input);
 	});
@@ -151,7 +151,7 @@ export default function contribute(server: PluginServerContext) {
 			await handle.setTitle(named);
 		return named;
 	}
-	server.handle(btwOpen, async ({ fresh }, { paseo }) => btwChat(paseo, fresh));
+	server.handle(btwOpen, async ({ fresh, title }, { paseo }) => btwChat(paseo, (await read()).btwModel, title, fresh));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
 		if (!title) throw new Error("RADAR_noTitle");

@@ -12,6 +12,8 @@ export const classifySettings = defineSettings({
 		auto: z.boolean().default(false),
 		provider: z.string().trim().max(100).default(""),
 		model: z.string().trim().max(200).default(""),
+		// "provider/model" for side questions. Empty picks the lightest model.
+		btwModel: z.string().trim().max(300).default(""),
 	}),
 });
 
@@ -68,6 +70,6 @@ export const retitleRaw = defineRpc({
 
 export const btwOpen = defineRpc({
 	name: "btw.open",
-	input: z.object({ fresh: z.boolean().default(false) }),
+	input: z.object({ fresh: z.boolean().default(false), title: z.string().trim().min(1).max(60) }),
 	output: z.object({ agentId: z.string(), createdAt: z.string(), provider: z.string(), previousId: z.string().nullable() }),
 });

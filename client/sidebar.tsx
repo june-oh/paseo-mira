@@ -1249,7 +1249,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		</View>
 	);
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
-	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} /> : null;
+	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}

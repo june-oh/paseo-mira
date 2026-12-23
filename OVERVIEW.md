@@ -51,7 +51,7 @@ Under **Shared AI model and automation**, choose one provider and model for clas
 
 ## Data and model use
 
-Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default. When it is on, and when you rename a chat by hand, Mira sends up to 800 characters of the first request. Provider charges may apply. The **By the way** box sends your text and up to five chat titles to the selected model when you press Enter.
+Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default. When it is on, and when you rename a chat by hand, Mira sends up to 800 characters of the first request. Provider charges may apply. The **Quick side question** box sends your text and up to five chat titles to the selected model when you press Enter.
 
 Icons and tags live in workspace metadata. This device remembers the order, display preferences and plugin pins. Desktop right-click menus, drag controls and plugin pinning depend on Paseo's sidebar layout. An update may affect them.
 

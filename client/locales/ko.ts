@@ -229,5 +229,17 @@ export default {
 	"contextMcpNotes": "MCP 안내문",
 	"contextAgents": "에이전트",
 	"contextMemory": "메모리 파일",
-	"contextSkills": "스킬"
+	"contextSkills": "스킬",
+	"undo": "되돌리기",
+	"undoNote": "이 메시지를 보내기 전으로 돌아가요. 그 뒤에 온 답변은 사라지고 되살릴 수 없어요.",
+	"undoRunning": "지금 하고 있는 답변도 멈춰요.",
+	"undoChat": "대화만 되돌리기",
+	"undoBoth": "대화와 파일 모두 되돌리기",
+	"undoWorking": "되돌리는 중…",
+	"undoDone": "되돌렸어요. 보낸 글은 입력창에 다시 넣었어요.",
+	"undoDoneOnly": "되돌렸어요. 쓰던 글은 그대로 뒀어요.",
+	"undoImages": "사진은 다시 붙여 주세요.",
+	"undoNone": "되돌릴 메시지가 없어요.",
+	"undoFailed": "되돌리지 못했어요.",
+	"undoChanged": "새 메시지가 들어왔어요. 확인하고 다시 눌러 주세요."
 } as const;

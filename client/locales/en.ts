@@ -229,5 +229,17 @@ export default {
 	"contextMcpNotes": "MCP instructions",
 	"contextAgents": "Agents",
 	"contextMemory": "Memory files",
-	"contextSkills": "Skills"
+	"contextSkills": "Skills",
+	"undo": "Undo",
+	"undoNote": "The chat goes back to before you sent this. Every answer after it is removed and cannot be restored.",
+	"undoRunning": "The answer that is running now stops.",
+	"undoChat": "Undo the chat only",
+	"undoBoth": "Undo the chat and the files",
+	"undoWorking": "Undoing…",
+	"undoDone": "Undone. Your message is back in the message box.",
+	"undoDoneOnly": "Undone. Your draft stayed as it was.",
+	"undoImages": "Attach the pictures again.",
+	"undoNone": "There is no message to undo.",
+	"undoFailed": "Could not undo.",
+	"undoChanged": "A newer message arrived. Check it and try again."
 } as const;

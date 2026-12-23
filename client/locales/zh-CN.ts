@@ -229,5 +229,17 @@ export default {
 	"contextMcpNotes": "MCP 说明",
 	"contextAgents": "智能体",
 	"contextMemory": "记忆文件",
-	"contextSkills": "技能"
+	"contextSkills": "技能",
+	"undo": "撤回",
+	"undoNote": "回到发送这条消息之前。之后的回答会被删除，无法恢复。",
+	"undoRunning": "正在进行的回答也会停止。",
+	"undoChat": "只撤回对话",
+	"undoBoth": "撤回对话和文件",
+	"undoWorking": "正在撤回…",
+	"undoDone": "已撤回。发送的内容已放回输入框。",
+	"undoDoneOnly": "已撤回。你的草稿保持不变。",
+	"undoImages": "请重新添加图片。",
+	"undoNone": "没有可撤回的消息。",
+	"undoFailed": "无法撤回。",
+	"undoChanged": "收到了新消息。请确认后重试。"
 } as const;

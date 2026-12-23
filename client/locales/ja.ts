@@ -229,5 +229,17 @@ export default {
 	"contextMcpNotes": "MCP の説明",
 	"contextAgents": "エージェント",
 	"contextMemory": "メモリファイル",
-	"contextSkills": "スキル"
+	"contextSkills": "スキル",
+	"undo": "元に戻す",
+	"undoNote": "このメッセージを送る前に戻ります。その後の回答は削除され、復元できません。",
+	"undoRunning": "実行中の回答も停止します。",
+	"undoChat": "会話だけ戻す",
+	"undoBoth": "会話とファイルを戻す",
+	"undoWorking": "戻しています…",
+	"undoDone": "元に戻しました。送った文は入力欄に戻しました。",
+	"undoDoneOnly": "元に戻しました。入力中の文はそのままです。",
+	"undoImages": "画像はもう一度添付してください。",
+	"undoNone": "元に戻せるメッセージがありません。",
+	"undoFailed": "元に戻せませんでした。",
+	"undoChanged": "新しいメッセージが届きました。確認してもう一度お試しください。"
 } as const;

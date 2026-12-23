@@ -9,6 +9,8 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
+import { undoer } from "./server/undo";
+import { undoPeek, undoRun } from "./shared/undo";
 import { contextReader } from "./server/context";
 import { contextDetail } from "./shared/context";
 import { dictation } from "./server/dictate";
@@ -268,6 +270,9 @@ export default function contribute(server: PluginServerContext) {
 	});
 	const readChat = contextReader();
 	server.handle(contextDetail, ({ agentId }, { paseo }) => readChat(paseo, agentId));
+	const undo = undoer();
+	server.handle(undoPeek, ({ agentId }) => undo.peek(agentId));
+	server.handle(undoRun, ({ agentId, messageId, mode }) => undo.run(agentId, messageId, mode));
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));

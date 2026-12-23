@@ -1,25 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { createHostClient } from "@getpaseo/client/node";
+import { connectHost, type HostClient } from "./host";
 
-// Plugins have no call for Paseo's own dictation, so this connects to the host as a client does.
-// The way to find the port and connect follows Paseo Message Edit, server/daemon.ts.
-//   https://github.com/UESTC-Simon/paseo-message-edit @ 838b4dd, MIT License, Copyright Shiteng Lu
+// Plugins have no call for Paseo's own dictation.
 const FORMAT = "audio/pcm;rate=16000;bits=16";
 const IDLE = 60_000;
-type Client = ReturnType<typeof createHostClient>;
-type Talk = { client: Client; ready: Promise<void>; timer: ReturnType<typeof setTimeout> };
+type Talk = { client: HostClient; ready: Promise<void>; timer: ReturnType<typeof setTimeout> };
 
-function address() {
-	const home = process.env.PASEO_HOME?.trim() || join(homedir(), ".paseo");
-	const port = /:(\d+)$/.exec(JSON.parse(readFileSync(join(home, "paseo.pid"), "utf8")).listen ?? "")?.[1];
-	if (!port) throw new Error("Paseo's port was not found.");
-	return "127.0.0.1:" + port;
-}
-
-export function dictation(connect = () => createHostClient(address(), { clientId: "mira-dictate-" + randomUUID(), reconnect: { enabled: false } })) {
+export function dictation(connect = () => connectHost("dictate")) {
 	const talks = new Map<string, Talk>();
 	const drop = (id: string) => {
 		const talk = talks.get(id);

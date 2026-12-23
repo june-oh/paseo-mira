@@ -2,7 +2,7 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // The installed host client is not needed here: each test brings its own.
-registerHooks({ resolve: (name, context, next) => name === "@getpaseo/client/node" ? { url: "data:text/javascript,export const createHostClient=()=>{}", shortCircuit: true } : next(name, context) });
+registerHooks({ resolve: (name, context, next) => name === "@getpaseo/client/node" ? { url: "data:text/javascript,export const createHostClient=()=>{}", shortCircuit: true } : next(name === "./host" ? "./host.ts" : name, context) });
 const { dictation } = await import("../server/dictate.ts");
 
 function host(refuse) {

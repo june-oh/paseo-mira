@@ -12,7 +12,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 
 ## 1.4.3 · 2026-12-23
 
-- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On phones, the keyboard no longer covers the side question box. The list scrolls the box to the top when you tap it.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On phones, the keyboard no longer covers the side question box. The list moves only when the keyboard covers the box, and only as far as needed. Enter answers at once when no chat matches.
 
 ## 1.4.2 · 2026-12-23
 

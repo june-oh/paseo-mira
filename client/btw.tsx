@@ -75,8 +75,8 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		} finally { lock.current = false; }
 	};
 
-	const find = () => run(async () => {
-		const text = draft.trim();
+	const find = (value = draft) => run(async () => {
+		const text = value.trim();
 		if (!text) return;
 		setState({ step: "finding" });
 		const { entries } = await paseo.agents.list();
@@ -99,7 +99,9 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 				}
 			} catch { /* Keep the local matches. */ }
 		}
-		setState({ step: "choose", targets });
+		// Nothing to choose from, so answer at once. A match waits for a tap before anything is sent.
+		if (targets.length) setState({ step: "choose", targets });
+		else await answer(text);
 	});
 
 	const send = (target: Target) => run(async () => {
@@ -115,13 +117,14 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		setState({ step: "answer", agentId, text: result.status === "idle" && result.lastMessage ? plain(result.lastMessage) : t("btwNeeds") });
 	};
 
-	const here = () => run(async () => {
+	const answer = async (text: string) => {
 		const chat = await open({ fresh: false, title: t("btwTitle") });
 		const days = Math.floor((Date.now() - Date.parse(chat.createdAt)) / 86_400_000);
 		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days, compacts: /^(claude|codex)/.test(chat.provider) } : null);
-		await ask(chat.agentId, draft.trim())();
+		await ask(chat.agentId, text)();
 		setDraft("");
-	});
+	};
+	const here = () => run(() => answer(draft.trim()));
 
 	const handoff = (oldId: string) => run(async () => {
 		setState({ step: "answering", agentId: oldId });
@@ -151,7 +154,14 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
 			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
-				<TextInput value={draft} onChangeText={(value: string) => { setDraft(value); if (state.step === "choose") setState({ step: "idle" }); }}
+				<TextInput value={draft} onChangeText={(value: string) => {
+					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
+					const entered = !!onCovered && value.includes("\n");
+					const next = entered ? value.replace(/\n/g, " ") : value;
+					setDraft(next);
+					if (state.step === "choose") setState({ step: "idle" });
+					if (entered) void find(next);
+				}}
 					onSubmitEditing={() => void find()}
 					onFocus={() => { typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
 					onBlur={() => { typing.current = false; setFocused(false); onTyping?.(false); }}

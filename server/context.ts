@@ -3,6 +3,8 @@ import { readContext, type ContextResult } from "../shared/context";
 import type { PaseoApi } from "./classify";
 
 const LIMIT = 45_000;
+// The user's hooks are for real turns. This call runs no turn and no tool.
+const QUIET = '{"disableAllHooks":true}';
 
 /** Runs a command and returns what it printed. */
 export function run(args: string[], cwd: string, limit = LIMIT, command = "claude"): Promise<string> {
@@ -24,6 +26,8 @@ export function run(args: string[], cwd: string, limit = LIMIT, command = "claud
 	});
 }
 
+const quiet = () => process.platform === "win32" ? '"' + QUIET.replace(/"/g, '\\"') + '"' : QUIET;
+
 /** Asks a copy of the chat for /context. The copy is not saved, and no request goes to the model. */
 export function contextReader(ask: typeof run = run) {
 	const asking = new Map<string, Promise<ContextResult | null>>();
@@ -32,7 +36,7 @@ export function contextReader(ask: typeof run = run) {
 		const session = agent?.persistence;
 		if (!agent || session?.provider !== "claude" || !/^[0-9a-f-]{36}$/i.test(session.sessionId)) return null;
 		const model = agent.model && /^[\w.:[\]-]+$/.test(agent.model) ? ["--model", agent.model] : [];
-		const out = await ask(["-p", "/context", "--resume", session.sessionId, "--fork-session", "--no-session-persistence", "--output-format", "json", ...model], agent.cwd);
+		const out = await ask(["-p", "/context", "--resume", session.sessionId, "--fork-session", "--no-session-persistence", "--output-format", "json", "--settings", quiet(), ...model], agent.cwd);
 		const parsed: unknown = JSON.parse(out);
 		const last = (Array.isArray(parsed) ? parsed.at(-1) : parsed) as { result?: unknown } | undefined;
 		return typeof last?.result === "string" ? readContext(last.result) : null;

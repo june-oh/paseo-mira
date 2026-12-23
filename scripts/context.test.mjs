@@ -5,7 +5,7 @@ registerHooks({ resolve: (name, context, next) => {
   if (name === "@getpaseo/plugin") return { url: "data:text/javascript,export const defineRpc=x=>x", shortCircuit: true };
   return next(name.startsWith("../shared/") && !name.endsWith(".ts") ? name + ".ts" : name, context);
 } });
-const { readContext, short } = await import("../shared/context.ts");
+const { readContext, short, windowOf } = await import("../shared/context.ts");
 const { contextReader, run } = await import("../server/context.ts");
 
 const report = `## Context Usage
@@ -37,6 +37,13 @@ test("The report turns into what is in the window, largest first", () => {
   assert.deepEqual(readContext(report), { used: 280500, max: 1000000, free: 686500, rows: [
     { name: "Messages", tokens: 223900 }, { name: "System prompt", tokens: 12300 }, { name: "MCP tools", tokens: 710 }] });
   assert.equal(readContext("Unknown command: /context"), null);
+});
+test("Claude's smaller window wins over the window of the model", () => {
+  const detail = { ...readContext(report), used: 68000, max: 400000 }, host = { used: 70000, max: 1000000 };
+  assert.deepEqual(windowOf(host, detail, true), { used: 68000, max: 400000 });
+  assert.deepEqual(windowOf(host, detail, false), { used: 70000, max: 400000 });
+  assert.equal(windowOf(host, null, false), host);
+  assert.equal(windowOf(null, undefined, true), null);
 });
 test("Numbers stay short", () => {
   assert.deepEqual([710, 9800, 280500, 999600, 1000000].map(short), ["710", "9.8k", "281k", "1M", "1M"]);

@@ -37,6 +37,15 @@ export function readContext(report: string): ContextResult | null {
 	return rows.length ? { used, max, free, rows: rows.sort((a, b) => b.tokens - a.tokens) } : null;
 }
 
+/**
+ * What to show as the total. The host gives the window of the model. Claude can give one chat a smaller window
+ * and summarizes it by that one, so its report wins. Between reports, the host's newer count goes over Claude's window.
+ */
+export function windowOf(host: { used: number; max: number } | null | undefined, detail: ContextResult | null | undefined, fresh: boolean) {
+	if (!detail) return host ?? null;
+	return fresh || !host ? { used: detail.used, max: detail.max } : { used: host.used, max: detail.max };
+}
+
 export function short(tokens: number) {
 	if (tokens < 1000) return String(tokens);
 	const million = tokens >= 999_500;

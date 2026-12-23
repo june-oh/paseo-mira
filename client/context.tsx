@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useAgent, useComposers, usePaseo, useRpc, type PluginComposerPillItemProps, type PluginComposerPillPopoverProps } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
-import { contextDetail, short } from "../shared/context";
+import { contextDetail, short, windowOf } from "../shared/context";
 import { useLabels } from "./i18n";
 import type en from "./locales/en";
 
@@ -28,17 +28,24 @@ function useUsage(agentId: string) {
 	}, [agentId, status]);
 	return usage;
 }
+/** The button reads the last report without asking for a new one. */
+function useDetail(hostId: string, agentId: string, enabled: boolean) {
+	const ask = useRpc(contextDetail);
+	return useQuery({ queryKey: ["mira-context", hostId, agentId], queryFn: () => ask({ agentId }), enabled, retry: false, staleTime: 30_000, gcTime: Infinity });
+}
 const percent = (used: number, max: number) => Math.min(100, Math.round(used / max * 100));
 
-export function ContextPill({ agentId, layout, openPopover }: PluginComposerPillItemProps) {
+export function ContextPill({ agentId, host, layout, openPopover }: PluginComposerPillItemProps) {
 	const { t } = useLabels();
 	const usage = useUsage(agentId);
+	const report = useDetail(host.id, agentId, false);
 	const [composer] = useComposers({ agentId });
 	// While you type, the row on a phone has room only for the buttons that work on the draft.
 	if (layout.compact && composer?.prompt) return null;
 	if (!usage?.total && !usage?.claude) return null;
 	// After the host restarts, the number comes back with the next turn. Claude can still tell the details.
-	const share = usage.total ? percent(usage.total.used, usage.total.max) + "%" : null;
+	const total = windowOf(usage.total, report.data, false);
+	const share = total ? percent(total.used, total.max) + "%" : null;
 	return <ComposerPill icon="Gauge" label={share ?? t("context")} title={share ? t("context") + " " + share : t("context")} onPress={() => openPopover(Detail)} />;
 }
 
@@ -51,12 +58,10 @@ function Bar({ share, color, track, height }: { share: number; color: string; tr
 function Detail({ agentId, theme, host, layout }: PluginComposerPillPopoverProps) {
 	const { t } = useLabels();
 	const usage = useUsage(agentId);
-	const ask = useRpc(contextDetail);
-	const detail = useQuery({ queryKey: ["mira-context", host.id, agentId], queryFn: () => ask({ agentId }), enabled: usage?.claude === true, retry: false, staleTime: 30_000 });
+	const detail = useDetail(host.id, agentId, usage?.claude === true);
 	const c = theme.colors;
 	const label = (name: string) => { const key = NAMES[name]; return key ? t(key) : name; };
-	// Claude can count a smaller window than the host. Keep the host number, which Paseo shows too.
-	const total = usage?.total ?? detail.data;
+	const total = windowOf(usage?.total, detail.data, true);
 	const failed = detail.isError || detail.data === null;
 	if (!total) return <View style={{ minHeight: 96, padding: 16, gap: 10, alignItems: "center", justifyContent: "center" }}>
 		{failed ? null : <ActivityIndicator color={c.foregroundMuted} />}

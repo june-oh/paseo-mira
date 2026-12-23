@@ -5,7 +5,9 @@ import { Icon, Markdown, ScrollView, TextInput, useToast } from "@getpaseo/plugi
 import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
 import { matches, planModel, quickModel } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
+import { useDictation } from "./dictate";
 import { inputStyle, useReveal } from "./keyboard";
+import { MicrophoneDenied, NoSpeech } from "./microphone";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
 const CLEAR = 4;
@@ -33,7 +35,12 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const choose = useRpc(routeChat);
 	const fetchModels = useRpc(listModels);
 	const settings = useSettings(classifySettings);
-	const [draft, setDraft] = useState("");
+	const [draft, setText] = useState("");
+	// Dictation adds to the text between two renders, so it reads the newest text here.
+	const words = useRef("");
+	const setDraft = (next: string | ((now: string) => string)) => { words.current = typeof next === "function" ? next(words.current) : next; setText(words.current); };
+	const voice = useDictation({ read: () => words.current, write: setDraft, fail: error => toast.error(t(error instanceof MicrophoneDenied ? "btwMicDenied" : error instanceof NoSpeech ? "btwNoSpeech" : "btwDictateFailed")) });
+	const talking = voice.phase !== "idle";
 	// The question in progress. The field empties at once, so the user sees that Enter worked.
 	const [asked, setAsked] = useState("");
 	const [focused, setFocused] = useState(false);
@@ -140,6 +147,12 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		await answer(text);
 	});
 
+	// Sending while the microphone is open first waits for the last words.
+	const submit = async () => {
+		if (talking) await voice.stop();
+		await find(words.current);
+	};
+
 	const suggest = async (text: string, chats: Target[], asking: number) => {
 		const near = matches(text, chats, "") as Target[];
 		const items = [...near, ...chats.filter(chat => !near.includes(chat))].slice(0, 5);
@@ -202,6 +215,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		toast.show(t("btwSent"));
 	});
 
+	const ready = !!draft.trim() || voice.phase === "listening";
 	const tool = { width: phone ? 32 : 28, height: phone ? 32 : 28, marginBottom: phone ? 5 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
 	const button = (label: string, press: () => void, icon: string) => (
 		<Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press}
@@ -226,9 +240,9 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					const entered = !!onCovered && value.includes("\n");
 					const next = entered ? value.replace(/\n/g, " ") : value;
 					setDraft(next);
-					if (entered) void find(next);
+					if (entered) void submit();
 				}}
-					onSubmitEditing={() => void find()}
+					onSubmitEditing={() => void submit()}
 					onFocus={() => { typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
 					onBlur={() => { typing.current = false; setFocused(false); onTyping?.(false); }}
 					// A tap on a focused field sends no focus event, so check on the tap too.
@@ -236,8 +250,16 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					// On phones the field grows with a long question. Return still sends.
 					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
-					placeholder={t(fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
+					placeholder={t(voice.phase === "listening" ? "btwListening" : voice.phase === "starting" ? "btwMic" : voice.phase === "finishing" ? "btwWriting" : fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ ...inputStyle(phone, !!onCovered), color: c.foreground }} />
+				{voice.available && <Pressable testID="mira-btw-mic" accessibilityRole="button" accessibilityState={{ selected: talking, busy: voice.phase === "starting" || voice.phase === "finishing" }}
+					accessibilityLabel={t(talking ? "btwDictateStop" : "btwDictate")} disabled={busy || voice.phase === "finishing"} hitSlop={4}
+					onPress={() => void (talking ? voice.stop() : voice.start())} style={{ ...tool, opacity: busy ? 0.6 : 1 }}>
+					{voice.phase === "listening" && <Animated.View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: 99, backgroundColor: c.accent, opacity: 0.22,
+						transform: [{ scale: voice.level.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.35] }) }] }} />}
+					{voice.phase === "starting" || voice.phase === "finishing" ? <ActivityIndicator size="small" color={c.accent} />
+						: <Icon name={talking ? "Square" : "Mic"} size={talking ? (phone ? 14 : 12) : phone ? 18 : 15} color={talking ? c.accent : c.foregroundMuted} />}
+				</Pressable>}
 				{models.length > 0 && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast, disabled: busy }}
 					accessibilityLabel={t("btwFast")} disabled={busy} hitSlop={6} onPress={() => void toggleFast()}
 					style={{ ...tool, opacity: busy ? 0.6 : 1 }}>
@@ -246,9 +268,9 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 						<Icon name="Rabbit" size={phone ? 19 : 16} color={fast ? c.accent : c.foregroundMuted} />
 					</Animated.View>
 				</Pressable>}
-				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={busy || !draft.trim()} onPress={() => void find()}
-					style={{ ...tool, backgroundColor: !busy && draft.trim() ? c.accent : "transparent" }}>
-					<Icon name="ArrowUp" size={phone ? 18 : 15} color={!busy && draft.trim() ? c.accentForeground : c.foregroundMuted} />
+				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={busy || !ready} onPress={() => void submit()}
+					style={{ ...tool, backgroundColor: !busy && ready ? c.accent : "transparent" }}>
+					<Icon name="ArrowUp" size={phone ? 18 : 15} color={!busy && ready ? c.accentForeground : c.foregroundMuted} />
 				</Pressable>
 			</View>
 			{state.step !== "idle" && <View style={{ paddingHorizontal: 4, paddingTop: 6, paddingBottom: 6, gap: 2 }}>

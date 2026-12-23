@@ -9,6 +9,8 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
+import { dictation } from "./server/dictate";
+import { dictateEnd, dictatePush } from "./shared/dictate";
 import { type PaseoApi, chooseChat, classify, suggestIcon, suggestTitle, suggestWorkspaceTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
@@ -262,6 +264,9 @@ export default function contribute(server: PluginServerContext) {
 		if (!title) throw new Error("RADAR_noWorkspaceTitle");
 		return { title };
 	});
+	const speech = dictation();
+	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
+	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));
 	server.handle(btwOpen, async ({ fresh, title }, { paseo }) => btwChat(paseo, await read(), title, fresh));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
@@ -315,7 +320,7 @@ export default function contribute(server: PluginServerContext) {
 		await nameWorkspace(paseo, agent.workspaceId, false)
 			.catch(() => console.warn("[mira] Skipped the workspace title. Could not reach the model or host."));
 	});
-	return () => { stop(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
+	return () => { stop(); speech.close(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
 }
 
 type Metadata = Readonly<Record<string, unknown>> | null | undefined;

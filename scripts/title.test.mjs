@@ -36,7 +36,7 @@ const js = ts.transpileModule(readFileSync(new URL("../index.server.ts", import.
 function load(mode, extra = {}) {
   const mod={}, hooks={}, handlers={}, writes=[];
   const api={categoryTitle,canName,chatTopics,givenTitle,needsWiderTitle,retitleWorkspace:{name:"title.workspace"},initialTitle,isTagged,contextTitlesEnabled:async()=>mode==="external",
-    renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({}),helperTracker,
+    renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({}),helperTracker, dictation:()=>({close(){}}),
     retitleChat:{name:"title.retitle"},retitleRaw:{name:"title.fill"},...extra};
   new Function("exports","require",js)(mod,()=>api);
   const dispose=mod.default({registerSettings:()=>({read:async()=>({status:"ready",values:{autoTitle:mode!=="disabled",aiTitle:mode==="ai",auto:false}})}),

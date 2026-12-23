@@ -10,6 +10,10 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.4.3 · 2026-12-23
+
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On phones, the keyboard no longer covers the side question box. The list scrolls the box to the top when you tap it.
+
 ## 1.4.2 · 2026-12-23
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Quick side question.** A box under the activity tabs takes a stray question. Mira suggests the chat it belongs to, or answers it in place in a dedicated BTW chat. Nothing is sent to your chats until you pick. After two days, Mira offers to summarize the side chat into a new one or compact it. It uses the lightest model, or the one you pick in settings.

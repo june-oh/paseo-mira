@@ -18,8 +18,10 @@ type State =
 	| { step: "answer"; agentId: string; text: string };
 
 // A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
-export function Btw({ theme, hostId, openAgent, phone }: {
+export function Btw({ theme, hostId, openAgent, phone, onTyping }: {
 	phone: boolean;
+	// Reports the box position while typing, so a phone can scroll it above the keyboard.
+	onTyping?: (y: number | null) => void;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 }) {
 	const { t } = useLabels();
@@ -34,6 +36,7 @@ export function Btw({ theme, hostId, openAgent, phone }: {
 	const [state, setState] = useState<State>({ step: "idle" });
 	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	const lock = useRef(false);
+	const top = useRef(0);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
 	const close = () => { setState({ step: "idle" }); setDraft(""); };
@@ -121,10 +124,10 @@ export function Btw({ theme, hostId, openAgent, phone }: {
 	);
 
 	return (
-		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
+		<View testID="mira-btw" onLayout={event => { top.current = event.nativeEvent.layout.y; }} style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
 			<View style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => { setDraft(value); if (state.step === "choose") setState({ step: "idle" }); }}
-					onSubmitEditing={() => void find()} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+					onSubmitEditing={() => void find()} onFocus={() => { setFocused(true); onTyping?.(top.current); }} onBlur={() => { setFocused(false); onTyping?.(null); }}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />

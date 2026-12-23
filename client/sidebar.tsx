@@ -1248,19 +1248,26 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 			</View>}
 		</View>
 	);
+	// The drawer does not move for the keyboard, so scroll the box to the top and leave room below it.
+	const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+	const [typing, setTyping] = useState(false);
+	const onTyping = (y: number | null) => {
+		setTyping(y !== null);
+		if (y !== null) setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, y - 6), animated: true }), 250);
+	};
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
-	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} /> : null;
+	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={nativePhone ? onTyping : undefined} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
 			{!phone && btw}
 			{!phone && activity && <View testID="mira-activity-divider" style={{height:1,marginHorizontal:12,marginTop:10,marginBottom:6,backgroundColor:c.border}} />}
-			<ScrollView testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
+			<ScrollView ref={scroller} testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
 				keyboardShouldPersistTaps="handled"
 				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}
-				contentContainerStyle={{ paddingBottom: phone ? 124 : 12 }}>
+				contentContainerStyle={{ paddingBottom: typing ? 480 : phone ? 124 : 12 }}>
 				{phone && activity}
 				{phone && btw}
 				{phone && activity && <View style={{height:1,marginHorizontal:14,marginTop:8,marginBottom:2,backgroundColor:c.border}} />}

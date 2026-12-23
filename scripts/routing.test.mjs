@@ -14,6 +14,9 @@ test("a draft only recommends another title when it beats the current title", ()
   assert.deepEqual(matches("쿠다 메모리 부족한 거 다시 확인해 봐",chats,"m"),[chats[1]]);
   assert.deepEqual(matches("CUDA 학습",chats,"c"),[]);
   assert.deepEqual(matches("안녕하세요",chats,"m"),[]);
+  const mail=[{id:"a",title:"맛집 지도 발송"}];
+  assert.deepEqual(matches("맛집 추천",mail,"",4),[]);
+  assert.deepEqual(matches("맛집 지도 어디 있지",mail,"",4),mail);
 });
 
 test("AI can only identify a supplied candidate or decline", () => {

@@ -6,6 +6,8 @@ import { btwOpen, classifySettings, listModels, routeChat } from "../shared/clas
 import { matches } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
 
+// Two short words or one long word in common with a title. Less than that is often a coincidence.
+const CLEAR = 4;
 const OLD = 2 * 24 * 60 * 60 * 1000;
 type Target = { id: string; title: string; running: boolean; workspaceId: string };
 type State =
@@ -36,6 +38,9 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const [focused, setFocused] = useState(false);
 	const [state, setState] = useState<State>({ step: "idle" });
 	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
+	// A chat the model found while the answer was on its way.
+	const [hint, setHint] = useState<Target | null>(null);
+	const turn = useRef(0);
 	const lock = useRef(false);
 	const sent = useRef("");
 	const field = useRef<View>(null);
@@ -65,7 +70,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	}, [!onCovered]);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
-	const close = () => { setState({ step: "idle" }); setAsked(""); };
+	const close = () => { turn.current++; setHint(null); setState({ step: "idle" }); setAsked(""); };
 	const busy = state.step === "finding" || state.step === "answering";
 	const run = async (work: () => Promise<void>) => {
 		if (lock.current) return;
@@ -82,6 +87,8 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const find = (value = draft) => run(async () => {
 		const text = value.trim();
 		if (!text) return;
+		turn.current++;
+		setHint(null);
 		sent.current = text;
 		setAsked(text);
 		setDraft("");
@@ -91,25 +98,28 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		const chats: Target[] = recent.flatMap(({ agent: a }) =>
 			a.title && a.workspaceId && !a.archivedAt && !a.background && a.status !== "closed" && a.labels?.mira !== "btw"
 				? [{ id: a.id, title: a.title.slice(0, 140), running: a.status === "running", workspaceId: a.workspaceId }] : []);
-		const local = matches(text, chats, "") as Target[];
-		let targets = local.slice(0, 2);
-		const items = local.length ? local : chats.slice(0, 5);
-		if (items.length && text.length <= 2000) {
-			try {
-				const { ranked } = await fetchModels({});
-				const picked = settings.status === "ready" ? settings.values.btwModel : "";
-				const model = ranked.find(m => m.provider + "/" + m.model === picked) ?? ranked[0];
-				if (model) {
-					const n = await choose({ workspaceId: items[0].workspaceId, provider: model.provider, model: model.model,
-						text, current: "", light: true, titles: items.map(item => item.title) });
-					targets = items[n - 1] ? [items[n - 1]] : [];
-				}
-			} catch { /* Keep the local matches. */ }
-		}
-		// Nothing to choose from, so answer at once. A match waits for a tap before anything is sent.
-		if (targets.length) setState({ step: "choose", targets });
-		else await answer(text);
+		// A clear title match needs no model. It waits for a tap before anything is sent.
+		const targets = matches(text, chats, "", CLEAR).slice(0, 2) as Target[];
+		if (targets.length) return setState({ step: "choose", targets });
+		// Otherwise answer at once and look for a better chat meanwhile.
+		void suggest(text, chats, turn.current);
+		await answer(text);
 	});
+
+	const suggest = async (text: string, chats: Target[], asking: number) => {
+		const near = matches(text, chats, "") as Target[];
+		const items = [...near, ...chats.filter(chat => !near.includes(chat))].slice(0, 5);
+		if (!items.length || text.length > 2000) return;
+		try {
+			const { ranked } = await fetchModels({});
+			const picked = settings.status === "ready" ? settings.values.btwModel : "";
+			const model = ranked.find(m => m.provider + "/" + m.model === picked) ?? ranked[0];
+			if (!model) return;
+			const n = await choose({ workspaceId: items[0].workspaceId, provider: model.provider, model: model.model,
+				text, current: "", light: true, titles: items.map(item => item.title) });
+			if (turn.current === asking) setHint(items[n - 1] ?? null);
+		} catch { /* The answer stands on its own. */ }
+	};
 
 	const send = (target: Target) => run(async () => {
 		await paseo.agents.ref(target.id).send(asked, target.running ? { activeTurnBehavior: "steer" } : undefined);
@@ -135,6 +145,8 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const here = () => run(() => answer(asked));
 
 	const handoff = (oldId: string) => run(async () => {
+		turn.current++;
+		setHint(null);
 		sent.current = "";
 		setAsked("");
 		setState({ step: "answering", agentId: oldId });
@@ -210,6 +222,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					<ScrollView style={{ maxHeight: 220, paddingHorizontal: 8 }} nestedScrollEnabled>
 						<Markdown>{state.text}</Markdown>
 					</ScrollView>
+					{hint && button(t("btwSend", { title: hint.title }), () => void send(hint), "ArrowRight")}
 					{button(t("btwOpen"), () => openAgent(ref(state.agentId)), "ExternalLink")}
 					{age && <>
 						<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 8 }}>{t("btwOld", { days: age.days })}</Text>

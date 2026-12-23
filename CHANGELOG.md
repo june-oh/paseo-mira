@@ -17,6 +17,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Side answers render Markdown.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The cursor on return passed on the Windows desktop app. It is not tested on a phone.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On phones, the keyboard no longer covers the side question box. The list moves only when the keyboard covers the box, and only as far as needed. Enter answers at once when no chat matches.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Side questions no longer wait for chat matching.** A clear title match appears without a model call. Otherwise Mira answers at once and looks for a better chat meanwhile. If it finds one, a button to send the question there appears under the answer.
 
 ## 1.4.2 · 2026-12-23
 

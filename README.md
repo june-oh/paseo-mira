@@ -124,7 +124,7 @@ Mira shortens the first request once for new chats and workspaces. Start a title
 
 Under **Shared AI model and automation**, choose one provider and model for classification, optional title refinement and chat matching. Mira puts recommended models first and hides options Paseo reports as unavailable. A fixed provider stays fixed.
 
-Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default. When it is on, and when you rename a chat by hand, Mira sends up to 800 characters of the first request. Provider charges may apply. The **Quick side question** box sends your text and up to five chat titles to the selected model when you press Enter.
+Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default. When it is on, and when you rename a chat by hand, Mira sends up to 800 characters of the first request. Provider charges may apply. The **Quick side question** box sends your text and up to five chat titles to the selected model when no chat title clearly matches.
 
 ## Data and privacy
 

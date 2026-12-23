@@ -152,7 +152,8 @@ async function textJob(paseo: PaseoApi, workspaceId: string, choice: Choice, tas
 		if (run.status !== "idle" || !run.lastMessage) throw new Error("RADAR_incomplete");
 		return run.lastMessage;
 	} finally {
-		try { await execCommand(paseoExecutable, ["agent", "delete", helper.id, "--home", paseoHome], {timeout:12000}); }
-		catch { await helper.archive().catch(() => {}); }
+		// Clean up behind the answer. Waiting for it added about a second to every job.
+		void execCommand(paseoExecutable, ["agent", "delete", helper.id, "--home", paseoHome], {timeout:12000})
+			.catch(() => helper.archive()).catch(() => {});
 	}
 }

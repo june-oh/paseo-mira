@@ -51,12 +51,12 @@ function words(text: string) {
 }
 
 export type Candidate = {id:string; title:string};
-export function matches(draft:string, chats:Candidate[], current:string) {
+export function matches(draft:string, chats:Candidate[], current:string, least = 1) {
 	const tokens = words(draft);
 	const score = (text:string) => [...words(text)].reduce((n,w) => n + (tokens.has(w) ? Math.min(8,w.length) : 0), 0);
 	const baseline = score(chats.find(c => c.id === current)?.title ?? "");
 	return chats.filter(c => c.id !== current).map(chat => ({chat, score:score(chat.title)}))
-		.filter(row => row.score > baseline).sort((a,b) => b.score - a.score)
+		.filter(row => row.score > baseline && row.score >= least).sort((a,b) => b.score - a.score)
 		.slice(0,5).map(row => row.chat);
 }
 

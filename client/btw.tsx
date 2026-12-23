@@ -113,6 +113,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 
 	const send = (target: Target) => run(async () => {
 		await paseo.agents.ref(target.id).send(asked, target.running ? { activeTurnBehavior: "steer" } : undefined);
+		sent.current = "";
 		close();
 		toast.show(t("btwSent"));
 		openAgent(ref(target.id));
@@ -129,6 +130,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		const days = Math.floor((Date.now() - Date.parse(chat.createdAt)) / 86_400_000);
 		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days, compacts: /^(claude|codex)/.test(chat.provider) } : null);
 		await ask(chat.agentId, text)();
+		sent.current = "";
 	};
 	const here = () => run(() => answer(asked));
 

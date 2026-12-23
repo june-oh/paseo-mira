@@ -71,6 +71,11 @@ function language(locale: string) {
 	return locale.startsWith("ko") ? 0 : locale.startsWith("ja") ? 2 : locale.startsWith("zh") ? 3 : 1;
 }
 
+// The category a title tag names, in any of the four languages.
+export function taskKey(label: string) {
+	return byLabel.get(label)?.[0];
+}
+
 export function taskLabel(key: string, locale: string) {
 	return abbreviations.get(key) ?? byKey.get(key)?.[language(locale)];
 }

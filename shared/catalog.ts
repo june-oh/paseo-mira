@@ -1,4 +1,4 @@
-import { tasks } from "./tasks";
+import { taskKey, tasks } from "./tasks";
 import { topics, topicFor } from "./topics";
 import { BRANDS, type Brand } from "./brands";
 
@@ -36,4 +36,13 @@ export function pickIcon(meta: { title?: string; icon?: unknown; brand: string[]
 	const cat = meta.category.find((name) => CATEGORIES[name]);
 	if (cat) return { kind: "cat", name: cat };
 	return { kind: "none" };
+}
+
+// A chat's own icon: the one picked for it, else its [tag] or topic. "none" keeps the plain mark.
+export function chatIcon(title: string, icon: unknown): WorkspaceIconChoice {
+	const tag = /^\s*[\[【［]([^\]】］]+)[\]】］]/u.exec(title)?.[1].trim();
+	const category = tag ? taskKey(tag) : undefined;
+	const picked = pickIcon({ icon, brand: [], category: [] });
+	if (picked.kind !== "none" || !category) return picked.kind !== "none" ? picked : pickIcon({ title, brand: [], category: [] });
+	return { kind: "cat", name: category };
 }

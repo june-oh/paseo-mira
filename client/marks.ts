@@ -4,7 +4,7 @@ type Colors = { surface0: string; foreground: string; accent: string };
 const hues: Record<string, string> = {
 	linkedin: "#377cc7", instagram: "#cb537b", confluence: "#457fdb", dify: "#477ad8",
 	naver: "#289c69", microsoftedge: "#2484bd", googledrive: "#4386ce", gmail: "#d05d50",
-	huggingface: "#cb912d", npm: "#ca534f", kakao: "#c49a22", fastmail: "#478fc7", cohere: "#9570bb",
+	huggingface: "#cb912d", npm: "#ca534f", kakao: "#c49a22", fastmail: "#478fc7", cohere: "#9570bb", paseo: "#3f9a6b",
 };
 
 function rgb(input: string): RGB | null {
@@ -49,7 +49,7 @@ const offsets: Record<string, [number, number]> = {
 	Microscope: [0, -0.35], Presentation: [0, 0.25], Briefcase: [0, 0.35], PenLine: [0, -0.3],
 	FlaskConical: [0, -0.3], Bot: [0, -0.25],
 };
-const widths: Record<string, number> = { naver: 10, linkedin: 10, npm: 10, cohere: 10, dify: 13, kakao: 12, x: 11, Code: 14, AudioLines: 14 };
+const widths: Record<string, number> = { paseo: 12, naver: 10, linkedin: 10, npm: 10, cohere: 10, dify: 13, kakao: 12, x: 11, Code: 14, AudioLines: 14 };
 export function markBox(name: string, size: number, solid: boolean) {
 	const scale = size / 16;
 	const [x,y] = offsets[name] ?? [0,0];
@@ -58,7 +58,7 @@ export function markBox(name: string, size: number, solid: boolean) {
 }
 
 export function themeSvg(svg: string) {
-	return svg.replace(/fill="#[0-9a-f]{6}"/gi, 'fill="currentColor"');
+	return svg.replace(/(fill|stroke)="#[0-9a-f]{6}"/gi, '$1="currentColor"');
 }
 
 export function markPaletteForLogo(ink: string) {

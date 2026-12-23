@@ -44,7 +44,7 @@ export default {
 	"retry": "Retry",
 	"lightest": "Auto · Recommended",
 	"autoClassify": "Classify new workspaces automatically",
-	"autoHint": "After the first reply in an unclassified workspace, the model suggests categories and services in order of relevance. Manual choices stay intact.",
+	"autoHint": "After the first reply in an unclassified workspace, the model suggests categories and services in order of relevance. Manual choices stay intact. It also picks one icon for each chat.",
 	"provider": "Shared AI provider",
 	"models": "Loading models…",
 	"searchModels": "Search models",
@@ -201,6 +201,6 @@ export default {
 	"noCategory": "The model found no matching category.",
 	"missingWorkspace": "Workspace not found.",
 	"incomplete": "The model did not finish.",
-	"privacy": "The selected model provider receives the workspace title, name, project name and known service tags. Usage may cost money.",
+	"privacy": "The selected model provider receives the workspace title, name, project name and known service tags. Usage may cost money. To pick a chat icon, it also receives the chat title and up to 800 characters of the first request.",
 	"unavailable": "This workspace is busy or unavailable. Try again later."
 } as const;

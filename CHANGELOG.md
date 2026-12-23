@@ -13,6 +13,8 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 ## 1.5.0 · 2026-12-23
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply** and it opens in place. You see the command or the question, and you accept, deny or answer there. The chat stays closed. **Open chat** still takes you to it.
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **An icon for each chat.** Chats in one workspace no longer share its icon or a plain speech bubble. With automatic classification on, the lightest model picks one icon per chat, once. A chat that is alone in its workspace keeps the workspace icon. To change it, click the icon, or swipe the row on a phone and tap the palette. Your choice stays.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) To pick a chat icon, Mira sends the chat title and up to 800 characters of the first request to the selected model.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The second line of a row shows the command, the question or the last answer. A tap on a **Completed** row still opens the chat.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The side question box has a quieter look. Its border is blue only while you type in it, and the rabbit uses a light tint when it is on.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) The tabs stay in place while you type, so a tab that comes or goes no longer moves the field.

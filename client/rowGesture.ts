@@ -2,6 +2,7 @@
 export class RowGesture {
 	static readonly limit = 3 * 44;
 	static readonly workspaceLimit = 4 * 44;
+	static readonly chatLimit = 5 * 44;
 	readonly limit: number;
 	constructor(limit = RowGesture.limit) { this.limit = limit; }
 	private origin: { x: number; y: number } | null = null;

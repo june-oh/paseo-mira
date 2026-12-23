@@ -9,7 +9,7 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
-import { type PaseoApi, chooseChat, classify, suggestTitle, suggestWorkspaceTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
+import { type PaseoApi, chooseChat, classify, suggestIcon, suggestTitle, suggestWorkspaceTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
@@ -76,8 +76,46 @@ export default function contribute(server: PluginServerContext) {
 				else skipped++;
 			} catch { failed++; }
 		}
+		// Then the chats in use lately, four at a time. This outlasts one request, so the answer does not wait for it.
+		const since = Date.now() - 14 * DAY;
+		const queue = (await paseo.agents.list()).entries.map(entry => entry.agent).filter(agent => !agent.archivedAt && !agent.background
+			&& !(agent as {parentAgentId?: string | null}).parentAgentId && agent.workspaceId && Date.parse(agent.updatedAt ?? "") >= since).slice(0, 60);
+		const next = async (): Promise<void> => {
+			const agent = queue.shift();
+			if (!agent) return;
+			await markChat(paseo, agent.id, true).catch(() => console.warn("[mira] Skipped a chat icon."));
+			return next();
+		};
+		void Promise.all([next(), next(), next(), next()]);
 		return { done, failed, skipped };
 	});
+
+	// Pick an icon once per chat. A picked one stays, whether the model or the user chose it.
+	const marking = new Set<string>();
+	async function markChat(paseo: PaseoApi, id: string, force: boolean) {
+		if (marking.has(id)) return false;
+		marking.add(id);
+		try {
+			const settings = await read();
+			if (!force && !settings.auto) return false;
+			const ref = paseo.agents.ref(id);
+			const before = (await ref.refresh())?.agent;
+			if (!before?.workspaceId || !before.title || before.archivedAt || before.background || before.labels?.mira || before.metadata?.miraIcon) return false;
+			// The only chat in a workspace shows the workspace's icon, so it needs none of its own.
+			const mates = (await paseo.agents.list()).entries.filter(({ agent }) => agent.workspaceId === before.workspaceId
+				&& !agent.archivedAt && !agent.background && !(agent as {parentAgentId?: string | null}).parentAgentId);
+			if (mates.length < 2) return false;
+			const text = await firstRequest(paseo, id);
+			// initialTitle returns nothing for a request that may hold a secret. The title alone goes out then.
+			const icon = await suggestIcon(paseo, before.workspaceId, await resolveModel(paseo, settings), before.title, text ? initialTitle(text)?.request ?? null : null);
+			const latest = (await ref.refresh())?.agent;
+			if (!icon || !latest || latest.metadata?.miraIcon) return false;
+			await ref.setMetadata({ miraIcon: icon });
+			return true;
+		} finally {
+			marking.delete(id);
+		}
+	}
 
 	// One watch for the whole plugin, so closing the list does not lose track of helpers.
 	const helpers = helperTracker();
@@ -271,6 +309,8 @@ export default function contribute(server: PluginServerContext) {
 				console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
 			}
 		}
+		// After the chat has its own title. A failure waits for the next turn.
+		await markChat(paseo, agent.id, false).catch(() => console.warn("[mira] Skipped the chat icon. Could not reach the model or host."));
 		// After the chat has its own title, so the workspace title can take it into account.
 		await nameWorkspace(paseo, agent.workspaceId, false)
 			.catch(() => console.warn("[mira] Skipped the workspace title. Could not reach the model or host."));

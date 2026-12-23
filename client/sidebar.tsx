@@ -33,7 +33,7 @@ import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
 import { chatChoices } from "../shared/routing";
 import { classifyOne, listChatModels, retitleChat, retitleWorkspace } from "../shared/classify";
-import { CATEGORIES, CATEGORY_NAMES, type WorkspaceIconChoice, brandOf, pickIcon, readList } from "../shared/catalog";
+import { CATEGORIES, CATEGORY_NAMES, type WorkspaceIconChoice, brandOf, chatIcon, pickIcon, readList } from "../shared/catalog";
 
 type Theme = PluginSidebarViewProps["theme"];
 type Snapshot = PluginWorkspaceSnapshot;
@@ -206,11 +206,14 @@ const ServiceMark = memo(function ServiceMark({ slug, selected, choose, hint, th
 function IconPicker({
 	reference,
 	title,
+	chat,
 	initial,
 	theme,
 	onClose,
 }: {
-	reference: WorkspaceRef;
+	reference?: WorkspaceRef;
+	/** Set for a chat's own icon. A chat has no categories or services. */
+	chat?: AgentRef;
 	title: string;
 	initial: { icon: string | null; category: string[]; brand: string[] };
 	theme: Theme;
@@ -237,11 +240,13 @@ function IconPicker({
 	const [saving, setSaving] = useState(false);
 	const suggest = useRpc(classifyOne);
 	const retitle = useRpc(retitleWorkspace);
+	const renameChat = useRpc(retitleChat);
 	const [renaming, setRenaming] = useState(false);
 	async function rename() {
 		setRenaming(true);
 		try {
-			toast.show(t("retitled", await retitle({ workspaceId: reference.id })));
+			const result = chat ? await renameChat({ agentId: chat.id }) : reference && await retitle({ workspaceId: reference.id });
+			if (result) toast.show(t("retitled", result));
 		} catch (error) {
 			toast.error(suggestionError(t, error instanceof Error ? error.message : String(error)));
 		} finally {
@@ -253,6 +258,7 @@ function IconPicker({
 		: "model" in suggestion ? t("picked", suggestion) : t("pickError") + " · " + suggestionError(t, suggestion.error);
 
 	async function askModel() {
+		if (!reference) return;
 		setSuggestion("busy");
 		try {
 			const r = await suggest({ workspaceId: reference.id, apply: false });
@@ -263,13 +269,14 @@ function IconPicker({
 			setSuggestion({ error: error instanceof Error ? error.message : String(error) });
 		}
 	}
-	const preview = pickIcon({ title, icon, category, brand });
+	const preview = chat ? chatIcon(title, icon) : pickIcon({ title, icon, category, brand });
 	const label = { fontSize: 11, fontWeight: "600" as const, color: theme.colors.foregroundMuted, marginBottom: 8 };
 
 	async function save() {
 		setSaving(true);
 		try {
-			await paseo.workspaces.ref(reference.id).setMetadata({ icon, category, brand, classifiedBy: "manual" });
+			if (chat) await paseo.agents.ref(chat.id).setMetadata({ miraIcon: icon });
+			else if (reference) await paseo.workspaces.ref(reference.id).setMetadata({ icon, category, brand, classifiedBy: "manual" });
 			onClose();
 		} catch (error) {
 			toast.error(`${t("saveError")}: ${error instanceof Error ? error.message : String(error)}`);
@@ -295,22 +302,22 @@ function IconPicker({
 	};
 
 	return (
-		<Modal title={t("picker")} open onOpenChange={(open) => (open ? null : onClose())}>
+		<Modal title={t(chat ? "edit" : "picker")} open onOpenChange={(open) => (open ? null : onClose())}>
 			<Modal.Content contentContainerStyle={{ gap: 11, padding: 18 }}>
 				{/* On a phone the two buttons move to their own line, so the title stays readable. */}
 				<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-					<IconTile choice={preview} size={28} theme={theme} />
+					{preview.kind === "none" ? <Icon name="MessageSquareText" size={22} color={theme.colors.foregroundMuted} /> : <IconTile choice={preview} size={28} theme={theme} />}
 					<Text numberOfLines={1} style={{ flex: 1, minWidth: 190, fontSize: 14, fontWeight: "600", color: theme.colors.foreground, opacity: renaming ? 0.5 : 1 }}>{title}</Text>
 					<View style={{ flexDirection: "row", gap: 8 }}>
-					<Pressable accessibilityRole="button" accessibilityLabel={t("retitleWorkspace")} accessibilityState={{ busy: renaming }} disabled={renaming} onPress={() => void rename()}
+					<Pressable accessibilityRole="button" accessibilityLabel={t(chat ? "retitle" : "retitleWorkspace")} accessibilityState={{ busy: renaming }} disabled={renaming} onPress={() => void rename()}
 						style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, opacity: renaming ? 0.5 : 1 }}>
 						<Icon name="PencilLine" size={13} color={theme.colors.foregroundMuted} />
 						<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("renameShort")}</Text>
 					</Pressable>
-					<Pressable accessibilityRole="button" accessibilityLabel={t("askLabel")} disabled={suggestion === "busy"} onPress={() => setConfirmAI(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border }}>
+					{!chat && <Pressable accessibilityRole="button" accessibilityLabel={t("askLabel")} disabled={suggestion === "busy"} onPress={() => setConfirmAI(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border }}>
 						<Icon name="Sparkles" size={13} color={theme.colors.foregroundMuted} />
 						<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("ask")}</Text>
-					</Pressable>
+					</Pressable>}
 					</View>
 				</View>
 				{confirmAI && <View style={{ gap: 6, padding: 10, borderRadius: 8, backgroundColor: theme.colors.surface1 }}>
@@ -321,7 +328,7 @@ function IconPicker({
 					</Pressable>
 				</View>}
 				{thinking ? <Text style={{ fontSize: 12, color: theme.colors.foregroundMuted }}>{thinking}</Text> : null}
-				<View style={{ flexDirection: "row", gap: 4, padding: 3, borderRadius: 9, backgroundColor: theme.colors.surface1 }}>
+				{!chat && <View style={{ flexDirection: "row", gap: 4, padding: 3, borderRadius: 9, backgroundColor: theme.colors.surface1 }}>
 					{(["icon", "category", "service"] as const).map((id, i) => (
 						<Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: page === id }}
 							onPress={() => { setPage(id); setSearch(""); setFilter(""); setHint(""); }}
@@ -331,7 +338,7 @@ function IconPicker({
 							</Text>
 						</Pressable>
 					))}
-				</View>
+				</View>}
 					<View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.colors.border, borderRadius: 7 }}>
 					<TextInput value={search} onChangeText={(text) => { setSearch(text); setFilter(""); }} placeholder={page === "category" ? t("categories") + " · " + t("search") : t("search") + "   C++, PyTorch, CUDA, Claude…"} accessibilityLabel={t("search")}
 						placeholderTextColor={theme.colors.foregroundMuted} style={{ flex: 1, minWidth: 0, minHeight: 32, paddingHorizontal: 10, borderWidth: 0, color: theme.colors.foreground, fontSize: 13 }} />
@@ -478,7 +485,7 @@ function RowTrack({ menu, children }: { menu: ReturnType<typeof useRowMenu>; chi
 	</ScrollView>;
 }
 
-type RowTarget = {workspace: WorkspaceRef; pinned: boolean; newChat: () => void; edit: () => void} | {agent: AgentRef};
+type RowTarget = {workspace: WorkspaceRef; pinned: boolean; newChat: () => void; edit: () => void} | {agent: AgentRef; edit: () => void};
 
 function RowActions({ title, theme, close, width, target }: {
 	title: string; theme: Theme; close: () => void; width: number; target: RowTarget;
@@ -516,7 +523,7 @@ function RowActions({ title, theme, close, width, target }: {
 		}
 	});
 	const workspaceRow = "workspace" in target;
-	const trayWidth = RowGesture.workspaceLimit;
+	const trayWidth = workspaceRow ? RowGesture.workspaceLimit : RowGesture.chatLimit;
 	const action = (icon: string, label: string, color: string, press: () => void) => {
 		const { ink, tile } = markPalette(theme.colors, icon, color);
 		return (
@@ -551,6 +558,7 @@ function RowActions({ title, theme, close, width, target }: {
 					const result = await retitle({ agentId: target.agent.id });
 					toast.show(t("retitled", result));
 				}))}
+				{action("Palette", t("edit"), "#c08a3e", () => { close(); target.edit(); })}
 				{action("Copy", t("copyTitle"), "#5588de", () => void run(() => copy(title)))}
 				{action("Hash", t("copyId"), "#319c89", () => void run(() => copy(target.agent.id)))}
 			</>}
@@ -577,16 +585,19 @@ function RowActions({ title, theme, close, width, target }: {
 
 const ShortNames = createContext<unknown>(null);
 const OnPhone = createContext(false);
+type IconMeta = { icon: string | null; category: string[]; brand: string[] };
+type Folder = {title: string; choice: WorkspaceIconChoice; sent?: ReadonlyMap<string,string>; only?: { reference: WorkspaceRef; title: string; meta: IconMeta }};
 const SessionRow = memo(function SessionRow({ reference, selected, last, theme, onOpen, simple, card, folder }: {
-	folder?: {title: string; choice: WorkspaceIconChoice; sent?: ReadonlyMap<string,string>};
+	folder?: Folder;
 	card?: boolean;
 	reference: AgentRef; simple: boolean; selected: boolean; last: boolean; theme: Theme; onOpen: (ref: AgentRef) => void;
 }) {
 	const { t, locale } = useLabels();
-	const menu = useRowMenu(RowGesture.workspaceLimit);
+	const menu = useRowMenu(RowGesture.chatLimit);
+	const [picking, setPicking] = useState(false);
 	const names = useContext(ShortNames);
 	const asking = useContext(Questions).get(reference.id);
-	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt }));
+	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt, icon: a.metadata?.miraIcon ?? null }));
 	const [hover, setHover] = useState(false);
 	const inline = useContext(Inline);
 	const stamp = useAgent(reference, a => a.lastActivityAt) ?? "";
@@ -594,7 +605,9 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const seen = useRef(false);
 	const onPhone = useContext(OnPhone);
 	if (!agent) return null;
-	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string };
+	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string; icon: string | null };
+	const own = chatIcon(data.title, data.icon);
+	const choice = folder?.only || own.kind === "none" ? folder?.choice : own;
 	// Keep the completed dot while the chat is open. It clears once you leave the chat.
 	if (data.activity === "finished") seen.current = !onPhone;
 	else if (data.activity !== null || !selected) seen.current = false;
@@ -612,12 +625,16 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				<View style={{ flex: 1, borderLeftWidth: last ? 0 : 1, borderColor: foregroundMuted }} />
 			</View>}
 			<RowTrack menu={menu}>
-			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close} target={{agent:reference}} />}
+			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close} target={{agent:reference,edit:()=>setPicking(true)}} />}
 			<Pressable accessibilityRole="button" accessibilityState={inline ? { selected, expanded } : { selected }}
 				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${folder ? ", " + folder.title : ""}${status ? ", " + t(status[0]) : ""}`}
 				{...menu.props} onPress={() => menu.press(() => inline && inline.kind !== "finished" ? inline.toggle(expanded ? null : reference.key) : onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
 				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: folder ? 8 : 7, marginRight: menu.width === menu.trayWidth ? 0 : -menu.width, minHeight: folder ? (simple ? 36 : 44) : simple ? 22 : 28, paddingLeft: folder ? 8 : 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
-				{folder ? <IconTile choice={folder.choice} size={18} theme={theme} /> : <Icon name="MessageSquareText" size={13} color={color} />}
+				{/* A phone opens the picker from the swipe tray, so a thumb on the icon still opens the chat. */}
+				<Pressable accessibilityRole={onPhone ? undefined : "button"} accessibilityLabel={onPhone ? undefined : `${displayTitle(data.title, locale)} · ${t("edit")}`}
+					disabled={onPhone} pointerEvents={onPhone ? "none" : "auto"} onPress={() => setPicking(true)} hitSlop={4}>
+					{choice ? <IconTile choice={choice} size={folder ? 18 : 16} theme={theme} /> : <Icon name="MessageSquareText" size={13} color={color} />}
+				</Pressable>
 				<View style={{flex:1,minWidth:0,gap:2}}>
 					<Text numberOfLines={1} style={{fontSize:fs(theme).meta + 1,
 						color:folder ? foreground : color, fontWeight:selected ? "600" : "400"}}>
@@ -632,6 +649,9 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
 			</Pressable>
 			</RowTrack>
+			{picking && (folder?.only
+				? <IconPicker reference={folder.only.reference} title={folder.only.title} initial={folder.only.meta} theme={theme} onClose={() => setPicking(false)} />
+				: <IconPicker chat={reference} title={data.title} initial={{ icon: data.icon, category: [], brand: [] }} theme={theme} onClose={() => setPicking(false)} />)}
 		</View>
 	);
 	if (!expanded) return row;
@@ -670,20 +690,22 @@ function SessionGroup({ label, icon, initiallyOpen, ...list }: SessionListProps 
 	</View>;
 }
 
-function ActivityFolder({ workspace, sent, ...list }: SessionListProps & { workspace: WorkspaceRef; sent?: ReadonlyMap<string,string> }) {
+function ActivityFolder({ workspace, single, sent, ...list }: SessionListProps & { workspace: WorkspaceRef; single?: string; sent?: ReadonlyMap<string,string> }) {
 	const { locale } = useLabels();
 	const row = useWorkspace(workspace, (item) => {
 		const title = item.title?.trim() || item.name;
-		const choice = pickIcon({ title, icon: item.metadata?.icon, brand: readList(item.metadata?.brand), category: readList(item.metadata?.category) });
-		return JSON.stringify({ title, choice, names: item.metadata?.miraTitles });
+		const meta = { icon: typeof item.metadata?.icon === "string" ? item.metadata.icon : null, brand: readList(item.metadata?.brand), category: readList(item.metadata?.category).filter(name => CATEGORIES[name]) };
+		return JSON.stringify({ title, meta, names: item.metadata?.miraTitles });
 	});
 	if (!row) return null;
-	const { title, choice, names } = JSON.parse(row) as { names?: unknown; title: string; choice: WorkspaceIconChoice };
-	const folder = {title:sidebarTitle(title, locale, names), choice, sent};
+	const { title, meta, names } = JSON.parse(row) as { names?: unknown; title: string; meta: IconMeta };
+	const folder: Folder = {title:sidebarTitle(title, locale, names), choice:pickIcon({ title, ...meta }), sent};
+	// The only chat in a workspace carries the workspace's icon, as its row in the list below does.
+	const alone: Folder = {...folder, only:{ reference:workspace, title, meta }};
 	return <ShortNames.Provider value={names}>
 		{list.sessions.map((ref,index) => <View key={ref.key}>
 			{index > 0 && <ActivityDivider theme={list.theme} />}
-			<SessionRow card folder={folder} reference={ref} theme={list.theme} onOpen={list.onOpen}
+			<SessionRow card folder={ref.key === single ? alone : folder} reference={ref} theme={list.theme} onOpen={list.onOpen}
 				selected={ref.key === list.activeKey} simple={list.simple} last={index === list.sessions.length - 1} />
 		</View>)}
 	</ShortNames.Provider>;
@@ -1290,7 +1312,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 							const workspace = workspaceByKey.get(key);
 							return workspace && <View key={items[0]?.key ?? key}>
 								{index > 0 && <ActivityDivider theme={theme} />}
-								<ActivityFolder simple={simple} sent={focus === "recent" ? data.sent : undefined} workspace={workspace} sessions={items}
+								<ActivityFolder simple={simple} sent={focus === "recent" ? data.sent : undefined} workspace={workspace} single={data.singles.get(key)?.key} sessions={items}
 									activeKey={activeAgentKey} theme={theme} onOpen={openAgent} />
 							</View>;
 						})}</Inline.Provider>

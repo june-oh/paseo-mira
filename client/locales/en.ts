@@ -141,7 +141,7 @@ export default {
 	"running": "Running",
 	"waiting": "Background",
 	"finished": "Completed",
-	"backgroundHint": "These sessions still have commands or monitors running after the reply.",
+	"backgroundHint": "These sessions still have commands, monitors or subagents running after the reply.",
 	"workspaces": "Workspaces",
 	"summary": "Overview",
 	"unpin": "Unpin",

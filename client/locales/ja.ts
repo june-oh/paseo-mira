@@ -141,7 +141,7 @@ export default {
 	"running": "実行中",
 	"waiting": "バックグラウンド",
 	"finished": "完了通知",
-	"backgroundHint": "応答後もコマンドや監視処理が動いているセッションです。",
+	"backgroundHint": "応答後もコマンド、監視処理、サブエージェントが動いているセッションです。",
 	"workspaces": "ワークスペース",
 	"summary": "概要",
 	"unpin": "ピン留めを解除",

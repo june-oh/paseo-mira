@@ -5,6 +5,7 @@ const DAY = 24 * 60 * 60 * 1000;
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
+import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
@@ -78,6 +79,30 @@ export default function contribute(server: PluginServerContext) {
 		return { done, failed, skipped };
 	});
 
+	// One watch for the whole plugin, so closing the list does not lose track of helpers.
+	const helpers = helperTracker();
+	const helperListeners = new Set<() => void>();
+	let helperWatch: ReturnType<PaseoApi["observeEvents"]> | null = null;
+	function watchHelpers(paseo: PaseoApi) {
+		if (helperWatch) return;
+		let watch: ReturnType<PaseoApi["observeEvents"]>;
+		try { watch = helperWatch = paseo.observeEvents(["agent.provider_subagents.update"]); }
+		catch { return; /* The rest of Mira works without it. */ }
+		const changed = () => { for (const listener of helperListeners) listener(); };
+		const failed = () => {
+			if (helperWatch !== watch) return;
+			helperWatch = null;
+			void watch.release().catch(() => {});
+			if (helpers.reset()) changed();
+		};
+		watch.subscribe({
+			snapshot: () => { if (helpers.reset()) changed(); },
+			update: message => { if (message.type === "agent.provider_subagents.update" && helpers.update(message.payload)) changed(); },
+			error: failed,
+		});
+		watch.ready.catch(failed);
+	}
+
 	server.handle(questions, async (_, { paseo, push, signal }) => {
 		const pending = questionTracker();
 		const list = await paseo.agents.list({ subscribe: {} });
@@ -90,7 +115,7 @@ export default function contribute(server: PluginServerContext) {
 			return requestsChanged || timeChanged;
 		};
 		for (const { agent } of list.entries) track(agent);
-		const send = () => { void push({pending: pending.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
+		const send = () => { void push({pending: pending.snapshot(), helping: helpers.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
 			if (update.kind === "upsert") {
@@ -100,8 +125,10 @@ export default function contribute(server: PluginServerContext) {
 				if (pending.update(update.agentId, []) || removed) send();
 			}
 		});
+		helperListeners.add(send);
+		watchHelpers(paseo);
 		send();
-		return () => { stop(); release(); };
+		return () => { helperListeners.delete(send); stop(); release(); };
 	});
 	// Name a chat while its title is still the raw first line. No in-memory claim, so a reload
 	// or a busy turn only delays naming. Automatic naming looks only at chats from the last day.
@@ -228,6 +255,7 @@ export default function contribute(server: PluginServerContext) {
 		return { done, failed, skipped };
 	});
 	const stop = server.addHook("agent.turn.after", async ({ agent, outcome }, { paseo }) => {
+		watchHelpers(paseo);
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
 		try {
 			await classifyWorkspace(paseo, agent.workspaceId, "auto");
@@ -247,7 +275,7 @@ export default function contribute(server: PluginServerContext) {
 		await nameWorkspace(paseo, agent.workspaceId, false)
 			.catch(() => console.warn("[mira] Skipped the workspace title. Could not reach the model or host."));
 	});
-	return () => { stop(); };
+	return () => { stop(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
 }
 
 type Metadata = Readonly<Record<string, unknown>> | null | undefined;

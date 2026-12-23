@@ -3,14 +3,14 @@ import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 type AgentState = Pick<PluginAgentSnapshot, "backgroundWork" | "status" | "background" | "parentAgentId" | "requiresAttention" | "attentionReason">
 	& { labels?: PluginAgentSnapshot["labels"] };
 
-export function activityOf(agent: AgentState, pending?: "question" | "permission") {
+export function activityOf(agent: AgentState, pending?: "question" | "permission" | "helpers") {
 	if (agent.background || agent.parentAgentId || agent.status === "closed") return null;
 	const reason = agent.requiresAttention ? agent.attentionReason : null;
 	if (agent.status === "error" || reason === "error") return "error";
-	if (pending) return pending;
+	if (pending && pending !== "helpers") return pending;
 	if (reason === "permission") return "permission";
 	if (agent.status === "running" || agent.status === "initializing") return "running";
-	if (agent.backgroundWork?.count > 0) return "waiting";
+	if (pending === "helpers" || agent.backgroundWork?.count > 0) return "waiting";
 	return reason === "finished" && agent.labels?.mira !== "btw" ? "finished" : null;
 }
 

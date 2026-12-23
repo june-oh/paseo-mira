@@ -407,7 +407,7 @@ type SessionListProps = {
 	onOpen: (ref: AgentRef) => void;
 };
 
-type Requests = ReadonlyMap<string, "permission" | "question">;
+type Requests = ReadonlyMap<string, "permission" | "question" | "helpers">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
 const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
@@ -984,14 +984,19 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 }
 
 function useSidebarData(days: number, viewing: string | null) {
-	const [{pending, sent}, setActivity] = useState<{pending:Requests; sent:ReadonlyMap<string,string>}>({
-		pending:noRequests, sent:new Map(),
+	const [{pending, helping, sent}, setActivity] = useState<{pending:Requests; helping:readonly string[]; sent:ReadonlyMap<string,string>}>({
+		pending:noRequests, helping:[], sent:new Map(),
 	});
 	const subscription = useSubscription(questions, {}, items => setActivity({
 		pending:new Map(items.pending.map(item => [item.id, item.kind])),
+		helping:items.helping,
 		sent:new Map(items.sent.map(item => [item.id, item.at])),
 	}));
-	const asking = subscription.status === "live" ? pending : noRequests;
+	// Paseo counts helpers in the workspace status, so a quiet workspace has none left.
+	const quiet = useWorkspaces({ where: item => item.indicator === "done" || item.indicator === "attention" });
+	const helpers = useAgents({ where: agent => helping.includes(agent.id) && !quiet.some(item => item.key === agent.workspace.key) });
+	const asking: Requests = subscription.status !== "live" ? noRequests
+		: helpers.length ? new Map([...helpers.map(ref => [ref.id, "helpers"] as const), ...pending]) : pending;
 	const now = useNow(30_000);
 	const pinned = useWorkspaces({ where: (item) => !item.background && Boolean(item.pinnedAt), orderBy: byRecent });
 	const rest = useWorkspaces({ where: (item) => !item.background && !item.pinnedAt && !item.archivingAt, orderBy: byRecent });

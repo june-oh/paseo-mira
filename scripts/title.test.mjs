@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
+import {helperTracker} from "../server/helpers.ts";
 import {categoryTitle,canName, chatTopics, givenTitle, needsWiderTitle, initialTitle, hasTitleOwner, isTagged, contextTitlesRenames} from "../server/title.ts";
 
 test("short titles stay local and skip sensitive or empty inputs", () => {
@@ -35,7 +36,7 @@ const js = ts.transpileModule(readFileSync(new URL("../index.server.ts", import.
 function load(mode, extra = {}) {
   const mod={}, hooks={}, handlers={}, writes=[];
   const api={categoryTitle,canName,chatTopics,givenTitle,needsWiderTitle,retitleWorkspace:{name:"title.workspace"},initialTitle,isTagged,contextTitlesEnabled:async()=>mode==="external",
-    renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({}),
+    renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({}),helperTracker,
     retitleChat:{name:"title.retitle"},retitleRaw:{name:"title.fill"},...extra};
   new Function("exports","require",js)(mod,()=>api);
   const dispose=mod.default({registerSettings:()=>({read:async()=>({status:"ready",values:{autoTitle:mode!=="disabled",aiTitle:mode==="ai",auto:false}})}),

@@ -141,7 +141,7 @@ export default {
 	"running": "실행 중",
 	"waiting": "백그라운드",
 	"finished": "완료 알림",
-	"backgroundHint": "응답 후에도 명령이나 모니터가 실행 중인 세션입니다.",
+	"backgroundHint": "응답 후에도 명령, 모니터, 하위 에이전트가 실행 중인 세션입니다.",
 	"workspaces": "워크스페이스",
 	"summary": "작업 요약",
 	"unpin": "고정 해제",

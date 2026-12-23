@@ -141,7 +141,7 @@ export default {
 	"running": "运行中",
 	"waiting": "后台运行",
 	"finished": "完成通知",
-	"backgroundHint": "这些会话已回复，但仍有命令或监控任务在后台运行。",
+	"backgroundHint": "这些会话已回复，但仍有命令、监控任务或子代理在后台运行。",
 	"workspaces": "工作区",
 	"summary": "概览",
 	"unpin": "取消置顶",

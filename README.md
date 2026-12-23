@@ -112,7 +112,7 @@ Choose a match to copy your text into an empty draft. If the destination already
 | Approval | An agent needs permission to continue. |
 | Needs reply | An agent has a question for you. |
 | Running | An agent is starting or working on a reply. |
-| Background | A command or monitor is still running after the reply. |
+| Background | A command, monitor or subagent is still running after the reply. |
 | Completed | You have an unread completion notice, or you are reading one. |
 | Error | A session reported an error. |
 

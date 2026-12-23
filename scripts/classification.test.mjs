@@ -1,3 +1,4 @@
+import { helperTracker } from "../server/helpers.ts";
 import { questionTracker } from "../server/questions.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -17,7 +18,7 @@ function fixture(auto = true) {
   };
   const context = {paseo:{workspaces:{ref:()=>handle,list:async()=>({entries:[{id:"sample"}]})}}};
   const api = {
-    questionTracker, questions:"questions",
+    questionTracker, helperTracker, questions:"questions",
     classifyOne:"one", classifyMissing:"batch", listModels:"models",
     resolveModel:async()=>({model:"mock",label:"mock"}),
     classify:async()=>{f.calls++; started.resolve(); await wait.promise; return {category:["auto"],brand:[]}},

@@ -7,6 +7,7 @@ export const questions = defineSubscription({
 	input: z.object({}),
 	event: z.object({
 		pending: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
+		helping: z.array(z.string()),
 		sent: z.array(z.object({ id: z.string(), at: z.string() })),
 	}),
 });

@@ -33,9 +33,11 @@ await look("start");
 ad("press", 'label="Open menu"');
 let nodes = await look("menu");
 if (!nodes.some(node => node.identifier === "mira-btw-input")) {
-  // An open plugin group hides Mira's list on phones.
-  ad("press", 'label="Plugins"');
-  nodes = await look("group");
+  // A new install keeps Paseo's own list until the user picks Mira.
+  ad("press", 'id="sidebar-more"');
+  await look("more");
+  ad("press", 'label="Switch to Mira"');
+  nodes = await look("mira");
 }
 writeFileSync(`${OUT}/ids.txt`, nodes.map(n => [n.type, n.identifier, n.label, JSON.stringify(n.rect)].join(" | ")).join("\n"));
 ad("press", 'id="mira-btw-input"');
@@ -44,4 +46,5 @@ for (const [name, text] of [["first-letter", "가"], ["one-line", "나다 라마
   ad("type", text);
   await look(name);
 }
+if (!rows.at(-1).height) { console.error("The box was not found."); process.exitCode = 1; }
 writeFileSync(`${OUT}/result.json`, JSON.stringify(rows, null, 1));

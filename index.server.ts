@@ -1,14 +1,14 @@
 import { rankedModels } from "./shared/routing";
-import { canName, categoryTitle, initialTitle, isTagged } from "./server/title";
+import { canName, categoryTitle, chatTopics, givenTitle, initialTitle, isTagged, needsWiderTitle } from "./server/title";
 
 const DAY = 24 * 60 * 60 * 1000;
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, routeChat, btwOpen } from "./shared/classify";
+import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
-import { type PaseoApi, chooseChat, classify, suggestTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
+import { type PaseoApi, chooseChat, classify, suggestTitle, suggestWorkspaceTitle, listProviders, mergeBrands, resolveModel } from "./server/classify";
 
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
@@ -148,9 +148,54 @@ export default function contribute(server: PluginServerContext) {
 		const latest = await handle.refresh();
 		const together = Math.abs(Date.parse(latest?.createdAt ?? "") - Date.parse(current.createdAt ?? "")) < 120_000;
 		if (latest && together && !latest.archivingAt && !latest.background && canName(latest.title, result.provisional) && latest.title !== named)
-			await handle.setTitle(named);
+			await giveTitle(handle, named, [id]);
 		return named;
 	}
+
+	// Remember the title and its chats, so a title the user typed is never replaced later.
+	async function giveTitle(handle: ReturnType<PaseoApi["workspaces"]["ref"]>, title: string, chats: string[]) {
+		await handle.setTitle(title);
+		await handle.setMetadata({ miraTitle: { title, chats } }).catch(() => { /* Older hosts: the title just stays as it is. */ });
+	}
+
+	// One title that fits every chat in the workspace.
+	const naming = new Set<string>();
+	const tried = new Map<string, string>();
+	async function nameWorkspace(paseo: PaseoApi, id: string, force: boolean) {
+		if (naming.has(id)) return null;
+		naming.add(id);
+		try {
+			const settings = await read();
+			if (!force && !(settings.autoTitle && settings.aiTitle)) return null;
+			const handle = paseo.workspaces.ref(id);
+			const before = await handle.refresh();
+			if (!before || before.archivingAt || before.background) return null;
+			const given = givenTitle(before.metadata?.miraTitle);
+			if (!force && given?.title !== before.title) return null;
+			const chats = (await paseo.agents.list()).entries.map(entry => entry.agent).filter(agent => agent.workspaceId === id
+				&& !agent.archivedAt && !agent.background && !(agent as {parentAgentId?: string | null}).parentAgentId);
+			const ids = chats.map(agent => agent.id).sort();
+			if (!force && (!needsWiderTitle(before.title, given, ids) || tried.get(id) === ids.join() || await contextTitlesEnabled())) return null;
+			tried.set(id, ids.join());
+			const { topics, tag } = chatTopics(chats.sort((a, b) => Date.parse(b.updatedAt ?? "") - Date.parse(a.updatedAt ?? "")).map(agent => agent.title));
+			if (!topics.length) return null;
+			const name = topics.length === 1 && Array.from(topics[0]).length <= 32 ? topics[0]
+				: await suggestWorkspaceTitle(paseo, id, await resolveModel(paseo, settings), topics);
+			if (!name) return null;
+			const title = tag ? "[" + tag + "] " + name : name;
+			const latest = await handle.refresh();
+			if (!latest || latest.archivingAt || latest.title !== before.title) return null;
+			await giveTitle(handle, title, ids);
+			return title;
+		} finally {
+			naming.delete(id);
+		}
+	}
+	server.handle(retitleWorkspace, async ({ workspaceId }, { paseo }) => {
+		const title = await nameWorkspace(paseo, workspaceId, true);
+		if (!title) throw new Error("RADAR_noWorkspaceTitle");
+		return { title };
+	});
 	server.handle(btwOpen, async ({ fresh, title }, { paseo }) => btwChat(paseo, await read(), title, fresh));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
@@ -188,14 +233,18 @@ export default function contribute(server: PluginServerContext) {
 		} catch (error) {
 			console.warn("[workspace-radar] Auto classification failed", error);
 		}
-		if (checked.has(agent.id) || isTagged(agent.title ?? "")) return;
-		checked.add(agent.id);
-		try {
-			if (await nameChat(paseo, agent.id, false) === false) checked.delete(agent.id);
-		} catch {
-			checked.delete(agent.id);
-			console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
+		if (!checked.has(agent.id) && !isTagged(agent.title ?? "")) {
+			checked.add(agent.id);
+			try {
+				if (await nameChat(paseo, agent.id, false) === false) checked.delete(agent.id);
+			} catch {
+				checked.delete(agent.id);
+				console.warn("[mira] Skipped automatic naming. Could not verify the title or host.");
+			}
 		}
+		// After the chat has its own title, so the workspace title can take it into account.
+		await nameWorkspace(paseo, agent.workspaceId, false)
+			.catch(() => console.warn("[mira] Skipped the workspace title. Could not reach the model or host."));
 	});
 	return () => { stop(); };
 }

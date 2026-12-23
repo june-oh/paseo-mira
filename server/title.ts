@@ -61,6 +61,35 @@ export function contextTitlesRenames(preferences: unknown) {
 	return values?.replaceExisting === true && values.tab?.enabled !== false;
 }
 
+const TAG = /^\s*(?:\[([^\]\r\n]+)\]|【([^】\r\n]+)】|［([^］\r\n]+)］)\s*/u;
+
+// Chat titles that may go to the model, and the category they all share, if there is one.
+export function chatTopics(titles: (string | null | undefined)[]) {
+	const tags = new Set<string>(), topics = new Set<string>();
+	for (const title of titles) {
+		const text = title?.replace(/\s+/g, " ").trim();
+		if (!text || SECRET.test(text.replace(LINK, " "))) continue;
+		const match = TAG.exec(text);
+		const body = text.slice(match?.[0].length ?? 0).trim();
+		if (!body) continue;
+		tags.add(match ? match[1] ?? match[2] ?? match[3] : "");
+		topics.add(Array.from(body).slice(0, 80).join(""));
+	}
+	const [tag] = tags;
+	return { topics: [...topics].slice(0, 20), tag: tags.size === 1 && tag ? tag : null };
+}
+
+export interface GivenTitle { title: string; chats: string[] }
+export function givenTitle(value: unknown): GivenTitle | null {
+	const given = value as Partial<GivenTitle> | null | undefined;
+	return typeof given?.title === "string" && Array.isArray(given.chats) ? { title: given.title, chats: given.chats } : null;
+}
+
+// Widen a workspace title only while it is still the one Mira gave, and a chat has joined since.
+export function needsWiderTitle(current: string | null | undefined, given: GivenTitle | null, chats: string[]) {
+	return Boolean(given && current === given.title && chats.length > 1 && chats.some(id => !given.chats.includes(id)));
+}
+
 export function categoryTitle(title: string, category: unknown, prompt = title) {
 	if (tagged(title)) return title;
 	return "[" + titleLabel(title, category, prompt) + "] " + title;

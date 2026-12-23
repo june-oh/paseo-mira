@@ -65,6 +65,12 @@ export const retitleChat = defineRpc({
 	output: z.object({ title: z.string() }),
 });
 
+export const retitleWorkspace = defineRpc({
+	name: "title.workspace",
+	input: z.object({ workspaceId: z.string() }),
+	output: z.object({ title: z.string() }),
+});
+
 export const retitleRaw = defineRpc({
 	name: "title.fill",
 	input: z.object({}),

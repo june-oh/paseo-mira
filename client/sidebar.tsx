@@ -31,7 +31,7 @@ import { createContext, useContext, memo, useCallback, useEffect, useLayoutEffec
 import { Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
 import { chatChoices } from "../shared/routing";
-import { classifyOne, listChatModels, retitleChat } from "../shared/classify";
+import { classifyOne, listChatModels, retitleChat, retitleWorkspace } from "../shared/classify";
 import { CATEGORIES, CATEGORY_NAMES, type WorkspaceIconChoice, brandOf, pickIcon, readList } from "../shared/catalog";
 
 type Theme = PluginSidebarViewProps["theme"];
@@ -235,6 +235,18 @@ function IconPicker({
 	const [confirmAI, setConfirmAI] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const suggest = useRpc(classifyOne);
+	const retitle = useRpc(retitleWorkspace);
+	const [renaming, setRenaming] = useState(false);
+	async function rename() {
+		setRenaming(true);
+		try {
+			toast.show(t("retitled", await retitle({ workspaceId: reference.id })));
+		} catch (error) {
+			toast.error(suggestionError(t, error instanceof Error ? error.message : String(error)));
+		} finally {
+			setRenaming(false);
+		}
+	}
 	const [suggestion, setSuggestion] = useState<"busy" | { model: string } | { error: string } | null>(null);
 	const thinking = suggestion === null ? null : suggestion === "busy" ? t("picking")
 		: "model" in suggestion ? t("picked", suggestion) : t("pickError") + " · " + suggestionError(t, suggestion.error);
@@ -284,13 +296,21 @@ function IconPicker({
 	return (
 		<Modal title={t("picker")} open onOpenChange={(open) => (open ? null : onClose())}>
 			<Modal.Content contentContainerStyle={{ gap: 11, padding: 18 }}>
-				<View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+				{/* On a phone the two buttons move to their own line, so the title stays readable. */}
+				<View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
 					<IconTile choice={preview} size={28} theme={theme} />
-					<Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: "600", color: theme.colors.foreground }}>{title}</Text>
+					<Text numberOfLines={1} style={{ flex: 1, minWidth: 190, fontSize: 14, fontWeight: "600", color: theme.colors.foreground, opacity: renaming ? 0.5 : 1 }}>{title}</Text>
+					<View style={{ flexDirection: "row", gap: 8 }}>
+					<Pressable accessibilityRole="button" accessibilityLabel={t("retitleWorkspace")} accessibilityState={{ busy: renaming }} disabled={renaming} onPress={() => void rename()}
+						style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border, opacity: renaming ? 0.5 : 1 }}>
+						<Icon name="PencilLine" size={13} color={theme.colors.foregroundMuted} />
+						<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("renameShort")}</Text>
+					</Pressable>
 					<Pressable accessibilityRole="button" accessibilityLabel={t("askLabel")} disabled={suggestion === "busy"} onPress={() => setConfirmAI(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 5, height: 28, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.border }}>
 						<Icon name="Sparkles" size={13} color={theme.colors.foregroundMuted} />
 						<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("ask")}</Text>
 					</Pressable>
+					</View>
 				</View>
 				{confirmAI && <View style={{ gap: 6, padding: 10, borderRadius: 8, backgroundColor: theme.colors.surface1 }}>
 					<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("privacy")}</Text>
@@ -912,12 +932,14 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 	const mode = { simple, toggle: () => setSimple((v) => !v) };
 	const toast = useToast();
 	const retitle = useRpc(retitleChat);
+	const retitleAll = useRpc(retitleWorkspace);
 	const singleChats = useRef<ReadonlyMap<string, AgentRef>>(new Map());
 	useEffect(() => {
 		if (typeof document === "undefined" || typeof window === "undefined" || typeof window.addEventListener !== "function" || typeof window.removeEventListener !== "function") return;
-		const rename = (agentId: string) => void retitle({ agentId })
+		const announce = (job: Promise<{ title: string }>) => void job
 			.then(result => toast.show(t("retitled", result)))
 			.catch(error => toast.error(suggestionError(t, error instanceof Error ? error.message : String(error))));
+		const rename = (agentId: string) => announce(retitle({ agentId }));
 		const menu = (event: MouseEvent) => {
 			const target = event.target as Element;
 			if (target.closest?.('input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
@@ -936,11 +958,11 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			const single = singleChats.current.get(key);
-			void workspaceMenu(controller, key, event.clientX, event.clientY, theme.colors.foreground, fs(theme).meta + 1, theme.colors.surface0, theme.colors.accent, t, single && (() => rename(single.id))).catch((error) => toast.error(String(error)));
+			void workspaceMenu(controller, key, event.clientX, event.clientY, theme.colors.foreground, fs(theme).meta + 1, theme.colors.surface0, theme.colors.accent, t, () => single ? rename(single.id) : announce(retitleAll({ workspaceId: key.slice(key.lastIndexOf(":") + 1) }))).catch((error) => toast.error(String(error)));
 		};
 		window.addEventListener("contextmenu", menu, true);
 		return () => window.removeEventListener("contextmenu", menu, true);
-	}, [controller, toast, theme, navigation.openAgent, t, retitle]);
+	}, [controller, toast, theme, navigation.openAgent, t, retitle, retitleAll]);
 	usePluginHeader(theme.colors.foreground, fs(theme).meta + 1, theme.colors.accent);
 	// On a phone the drawer closes when a chat opens, so a completed row can leave at once.
 	const onPhone = layout?.compact || layout?.platform === "ios" || layout?.platform === "android";

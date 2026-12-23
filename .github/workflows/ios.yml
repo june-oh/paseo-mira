@@ -68,8 +68,7 @@ jobs:
         with:
           name: app
           path: app
-      - run: npm ci --no-audit --no-fund
-      - run: npm install -g --no-audit --no-fund @getpaseo/cli@$PASEO_VERSION agent-device@0.22.10
+      - run: npm ci --no-audit --no-fund && npm install -g --no-audit --no-fund @getpaseo/cli@$PASEO_VERSION agent-device@0.22.10
       - name: Open Mira
         run: bash scripts/ios/run.sh
       - if: always()

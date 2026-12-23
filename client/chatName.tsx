@@ -1,20 +1,32 @@
-import { Text, View } from "react-native";
-import { type PluginComposerPillItemProps, useAgent, useWorkspace } from "@getpaseo/plugin/client";
-import { Icon } from "@getpaseo/plugin/client/ui";
+import { useEffect, useRef } from "react";
+import { type PluginComposerPillItemProps, useAgent, useWorkspace, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
 import { sidebarTitle } from "../shared/tasks";
 import { useLabels } from "./i18n";
 
-// The phone header shows only the workspace title, so this names the chat on screen.
-export function ChatName({ agentId, workspaceId, layout, theme }: PluginComposerPillItemProps) {
+const SHOWN_FOR = 3000;
+
+// The phone header shows only the workspace title. Opening a chat briefly names it under that header.
+// This draws no pill. A pill item is the only slot that mounts with each chat on screen.
+export function ChatName({ agentId, workspaceId, layout }: PluginComposerPillItemProps) {
 	const { locale } = useLabels();
+	const toast = useToast();
 	const title = useAgent(agentId, (agent) => agent.title)?.trim();
 	const workspace = useWorkspace(workspaceId, (item) => item.title)?.trim();
 	const names = useWorkspace(workspaceId, (item) => JSON.stringify(item.metadata?.miraTitles ?? null));
-	if (!layout.compact || !title || title === workspace) return null;
-	const color = theme.colors.foregroundMuted;
-	return <View accessible accessibilityRole="text" accessibilityLabel={title} testID="mira-chat-name"
-		style={{ flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 6, paddingHorizontal: 4 }}>
-		<Icon name="MessageSquare" size={14} color={color} />
-		<Text numberOfLines={1} style={{ maxWidth: 140, color, fontSize: 13 }}>{sidebarTitle(title, locale, JSON.parse(names ?? "null"), agentId)}</Text>
-	</View>;
+	const open = useWorkspaceLayout(workspaceId, ({ tabs, focusedTabId }) => {
+		const tab = tabs.find((item) => item.id === focusedTabId);
+		return tab?.panelId === "paseo/agent" && tab.params.agentId === agentId;
+	});
+	const name = layout.compact && title && title !== workspace
+		? sidebarTitle(title, locale, JSON.parse(names ?? "null"), agentId) : null;
+	const latest = useRef({ name, toast });
+	latest.current = { name, toast };
+	const ready = open && name !== null;
+	// A later rename does not show the name again.
+	useEffect(() => {
+		const { name, toast } = latest.current;
+		if (ready && name) toast.show(name, { durationMs: SHOWN_FOR });
+	}, [ready]);
+	return null;
 }

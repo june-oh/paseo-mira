@@ -17,7 +17,9 @@ env:
   PASEO_VERSION: 0.22.4
 
 jobs:
+  # Xcode 27 machines are scarce. Put [build app] in the commit message to build a new app.
   app:
+    if: contains(github.event.head_commit.message, '[build app]')
     runs-on: xcode-27
     timeout-minutes: 120
     steps:
@@ -51,23 +53,19 @@ jobs:
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || { grep -nE "error:|\*\* BUILD" "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/app"
           ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/*.app "$GITHUB_WORKSPACE/app/paseo.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app
-          path: app/paseo.zip
-          retention-days: 7
-          compression-level: 0
 
   mira:
     needs: app
-    runs-on: xcode-27
+    if: always() && needs.app.result != 'failure' && needs.app.result != 'cancelled'
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: app
           path: app
+          key: paseo-sim-${{ env.PASEO_VERSION }}-1
+          fail-on-cache-miss: true
       - run: npm ci --no-audit --no-fund && npm install -g --no-audit --no-fund @getpaseo/cli@$PASEO_VERSION agent-device@0.22.10
       - name: Open Mira
         run: bash scripts/ios/run.sh

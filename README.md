@@ -50,7 +50,7 @@ You ask about GPU memory, then a staging check finishes in another chat. **Recen
 
 [<img src="assets/recent.gif" width="386" alt="The staging check finishes in fifth place. The GPU question stays first. Approval opens the microphone request.">](assets/activity.png)
 
-Open **Approval** for permission requests or **Needs reply** for questions. Tap a row to accept, deny or answer without opening the chat. A **Completed** row shows the last answer and takes your next request. To read results one by one, choose **Completed**. Mira remembers your selection when you come back. A completed chat stays in the list while you read it and leaves when you switch to another chat. The tab disappears after the last one.
+Open **Approval** for permission requests or **Needs reply** for questions. Tap a row to accept, deny or answer without opening the chat. A **Completed** row shows the last answer in one line. To read results one by one, choose **Completed**. Mira remembers your selection when you come back. A completed chat stays in the list while you read it and leaves when you switch to another chat. The tab disappears after the last one.
 
 ## Tell similar workspaces apart
 

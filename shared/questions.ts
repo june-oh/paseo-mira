@@ -7,8 +7,6 @@ export const questions = defineSubscription({
 	input: z.object({}),
 	event: z.object({
 		pending: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
-		// Completed chats that the user marked as seen in the list.
-		seen: z.array(z.string()).default([]),
 		sent: z.array(z.object({ id: z.string(), at: z.string() })),
 	}),
 });

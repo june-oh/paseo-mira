@@ -407,7 +407,7 @@ type SessionListProps = {
 	onOpen: (ref: AgentRef) => void;
 };
 
-type Requests = ReadonlyMap<string, "permission" | "question" | "seen">;
+type Requests = ReadonlyMap<string, "permission" | "question">;
 const noRequests: Requests = new Map();
 const Questions = createContext<Requests>(noRequests);
 const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
@@ -615,7 +615,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 			{menu.width > 0 && <RowActions width={menu.width} title={data.title} theme={theme} close={menu.close} target={{agent:reference}} />}
 			<Pressable accessibilityRole="button" accessibilityState={inline ? { selected, expanded } : { selected }}
 				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${folder ? ", " + folder.title : ""}${status ? ", " + t(status[0]) : ""}`}
-				{...menu.props} onPress={() => menu.press(() => inline ? inline.toggle(expanded ? null : reference.key) : onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
+				{...menu.props} onPress={() => menu.press(() => inline && inline.kind !== "finished" ? inline.toggle(expanded ? null : reference.key) : onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
 				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: folder ? 8 : 7, marginRight: menu.width === menu.trayWidth ? 0 : -menu.width, minHeight: folder ? (simple ? 36 : 44) : simple ? 22 : 28, paddingLeft: folder ? 8 : 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				{folder ? <IconTile choice={folder.choice} size={18} theme={theme} /> : <Icon name="MessageSquareText" size={13} color={color} />}
 				<View style={{flex:1,minWidth:0,gap:2}}>
@@ -988,8 +988,7 @@ function useSidebarData(days: number, viewing: string | null) {
 		pending:noRequests, sent:new Map(),
 	});
 	const subscription = useSubscription(questions, {}, items => setActivity({
-		// A chat that waits for the user again is no longer just seen, so pending comes last.
-		pending:new Map([...(items.seen ?? []).map(id => [id, "seen"] as const), ...items.pending.map(item => [item.id, item.kind] as const)]),
+		pending:new Map(items.pending.map(item => [item.id, item.kind])),
 		sent:new Map(items.sent.map(item => [item.id, item.at])),
 	}));
 	const asking = subscription.status === "live" ? pending : noRequests;

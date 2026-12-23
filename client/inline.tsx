@@ -10,7 +10,7 @@ export type InlineKind = "permission" | "question" | "finished";
 export const isInline = (kind: string | null): kind is InlineKind => kind === "permission" || kind === "question" || kind === "finished";
 export interface Handled { key: string; kind: InlineKind; note: string; quiet?: boolean }
 
-// Rows in these three tabs open in place. Other rows still open the chat.
+// Approval and Needs reply rows open in place. Completed rows only show their last line, and a tap opens the chat.
 export const Inline = createContext<{
 	kind: InlineKind; open: string | null; toggle: (key: string | null) => void;
 	handled: Handled | null; finish: (done: Handled) => void;
@@ -83,20 +83,10 @@ export function InlineBody({ reference, theme, peek, onOpen }: {
 	const state = peek.peek;
 	const links = <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
 		<Quiet icon="ExternalLink" label={t("btwOpen")} press={() => onOpen(reference)} color={c.foregroundMuted} />
-		{inline.kind === "finished" && <Quiet icon="Check" label={t("inlineSeen")} color={c.foregroundMuted}
-			press={() => void run("seen", t("inlineSeen"), async () => {
-				const at = (await agent().refresh())?.agent.attentionTimestamp;
-				if (at) await agent().setMetadata({ miraSeen: at });
-			})} />}
 	</View>;
 	let body: React.ReactNode;
 	if (!state) body = <ActivityIndicator size="small" color={c.accent} style={{ alignSelf: "flex-start", margin: 6 }} />;
 	else if ("failed" in state) body = <Quiet icon="RotateCcw" label={t("retry")} press={peek.retry} color={c.foreground} />;
-	else if ("answer" in state) body = <>
-		{!!state.answer && <ScrollView style={{ maxHeight: 220, flexGrow: 0 }} nestedScrollEnabled><Markdown>{state.answer}</Markdown></ScrollView>}
-		<Field theme={theme} placeholder={t("inlineFollow")} busy={busy === "send"}
-			send={text => void run("send", t("inlineSent"), () => agent().send(text))} />
-	</>;
 	else if (!request) body = null;
 	else if (request.kind === "question") body = <Questions key={request.id} request={request} theme={theme} busy={busy === "answer"}
 		submit={response => void run("answer", t("inlineAnswered"), () => agent().respondToPermission({ requestId: request.id, response }))} />;
@@ -157,45 +147,30 @@ function Questions({ request, theme, busy, submit }: {
 					</View>
 				</Pressable>;
 			})}
-			{q.other && <Field theme={theme} placeholder={q.placeholder ?? t("inlineOther")} busy={false} value={texts[i] ?? ""} change={value => write(i, value)} />}
+			{q.other && <Field theme={theme} placeholder={q.placeholder ?? t("inlineOther")} value={texts[i] ?? ""} change={value => write(i, value)} />}
 		</View>)}
 		<Button theme={theme} primary icon="Check" label={t("inlineSubmit")} busy={busy} disabled={busy || !answered(questions, picks, texts)}
 			press={() => submit(answerOf(request, questions, picks, texts))} />
 	</>;
 }
 
-// With send, an input with its own button. Without it, a plain field in a form.
-function Field({ theme, placeholder, busy, send, value, change }: {
-	theme: PluginSidebarViewProps["theme"]; placeholder: string; busy: boolean; send?: (text: string) => void; value?: string; change?: (text: string) => void;
+// The "other" answer of a question.
+function Field({ theme, placeholder, value, change }: {
+	theme: PluginSidebarViewProps["theme"]; placeholder: string; value: string; change: (text: string) => void;
 }) {
-	const { t } = useLabels();
 	const { onTyping, onCovered } = useContext(Inline)!;
 	const { field, typing, reveal, onLayout } = useReveal(onCovered);
-	const [draft, setDraft] = useState("");
 	const [focused, setFocused] = useState(false);
 	const c = theme.colors;
-	const current = value ?? draft;
-	const ready = !busy && !!current.trim();
-	const go = (text = current) => { if (send && !busy && text.trim()) send(text.trim()); };
 	useEffect(() => () => { if (typing.current) onTyping?.(false); }, []);
-	return <View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, paddingLeft: 12, paddingRight: 5, borderRadius: 11, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
-		<TextInput value={current} editable={!busy} placeholder={placeholder} accessibilityLabel={placeholder} placeholderTextColor={c.foregroundMuted}
-			onChangeText={(next: string) => {
-				// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
-				const entered = !!onCovered && next.includes("\n");
-				const clean = entered ? next.replace(/\n/g, " ") : next;
-				(change ?? setDraft)(clean);
-				if (entered) go(clean);
-			}}
-			onSubmitEditing={() => go()} returnKeyType={send ? "send" : "done"}
-			multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onPressIn={reveal}
+	return <View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+		<TextInput value={value} placeholder={placeholder} accessibilityLabel={placeholder} placeholderTextColor={c.foregroundMuted}
+			// Return ends the answer. A pasted line break becomes a space.
+			onChangeText={(next: string) => change(next.replace(/\n/g, " "))} returnKeyType="done"
+			multiline={!!onCovered} submitBehavior={onCovered ? "blurAndSubmit" : undefined} onPressIn={reveal}
 			onFocus={() => { typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
 			onBlur={() => { typing.current = false; setFocused(false); onTyping?.(false); }}
 			style={{ ...inputStyle(true, !!onCovered), color: c.foreground }} />
-		{send && <Pressable accessibilityRole="button" accessibilityLabel={t("inlineFollow")} disabled={!ready} onPress={() => go()} hitSlop={6}
-			style={{ width: 32, height: 32, marginBottom: 5, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: ready ? c.accent : "transparent" }}>
-			{busy ? <ActivityIndicator size="small" color={c.foregroundMuted} /> : <Icon name="ArrowUp" size={18} color={ready ? c.accentForeground : c.foregroundMuted} />}
-		</Pressable>}
 	</View>;
 }
 

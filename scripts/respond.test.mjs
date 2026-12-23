@@ -1,8 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {actionsOf, answered, answerOf, decision, describe, headline, plainLine, questionsOf} from "../shared/respond.ts";
-import {seenChats} from "../server/questions.ts";
-import {activityOf} from "../client/activity.ts";
 
 const ask = (extra) => ({id: "r", kind: "tool", name: "Bash", ...extra});
 
@@ -42,17 +40,4 @@ test("questions collect picks and typed text", () => {
   assert.deepEqual(answerOf(request, questions, {0: [1], 1: [0, 1]}, {1: "E"}), {behavior: "allow", updatedInput: {...request.input, answers: {W: "B", "When?": "B", X: "C, D, E", "Which?": "C, D, E"}}});
   assert.equal(answerOf(request, questions, {0: []}, {0: "later"}).updatedInput.answers.W, "later");
   assert.equal(questionsOf(ask({input: {questions: [{question: 1}]}})), null);
-});
-
-test("seen hides a completed chat until it does something new", () => {
-  const chat = {status: "idle", background: false, parentAgentId: null, requiresAttention: true, attentionReason: "finished"};
-  assert.equal(activityOf(chat, "seen"), null);
-  assert.equal(activityOf(chat), "finished");
-  const seen = seenChats();
-  assert.equal(seen.update("a", "1", "1"), true);
-  assert.equal(seen.update("a", "1", "1"), false);
-  assert.deepEqual(seen.snapshot(), ["a"]);
-  assert.equal(seen.update("a", "1", "2"), true);
-  assert.deepEqual(seen.snapshot(), []);
-  assert.equal(activityOf({...chat, attentionReason: "error"}, "seen"), "error");
 });

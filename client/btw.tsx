@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Dimensions, Keyboard, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
@@ -18,10 +18,11 @@ type State =
 	| { step: "answer"; agentId: string; text: string };
 
 // A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
-export function Btw({ theme, hostId, openAgent, phone, onTyping }: {
+export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	phone: boolean;
-	// Reports the box position while typing, so a phone can scroll it above the keyboard.
-	onTyping?: (y: number | null) => void;
+	// Phones only. onCovered reports how far the keyboard hides the field, so the list moves just that much.
+	onTyping?: (typing: boolean) => void;
+	onCovered?: (by: number) => void;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 }) {
 	const { t } = useLabels();
@@ -36,8 +37,31 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping }: {
 	const [state, setState] = useState<State>({ step: "idle" });
 	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	const lock = useRef(false);
-	const top = useRef(0);
+	const field = useRef<View>(null);
 	const typing = useRef(false);
+	const keyboardTop = useRef<number | null>(null);
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// Measure after the keyboard and layout settle. Move only when the field is under the keyboard.
+	const reveal = () => {
+		if (!onCovered) return;
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => {
+			if (!typing.current) return;
+			field.current?.measureInWindow?.((_x, y, _width, height) => {
+				// Without a keyboard event, assume an iPhone keyboard covers a bit over a third.
+				const limit = keyboardTop.current ?? (Dimensions?.get("window").height ?? 0) * 0.62;
+				const hidden = y + height + 8 - limit;
+				if (limit > 0 && hidden > 0) onCovered(hidden);
+			});
+		}, 300);
+	};
+	const latest = useRef(reveal);
+	latest.current = reveal;
+	useEffect(() => {
+		if (!onCovered) return;
+		const shown = Keyboard?.addListener?.("keyboardDidShow", event => { keyboardTop.current = event.endCoordinates.screenY; latest.current(); });
+		return () => { shown?.remove(); clearTimeout(timer.current); };
+	}, [!onCovered]);
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
 	const close = () => { setState({ step: "idle" }); setDraft(""); };
@@ -125,21 +149,19 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping }: {
 	);
 
 	return (
-		<View testID="mira-btw" onLayout={event => {
-			const y = event.nativeEvent.layout.y;
-			const moved = y !== top.current;
-			top.current = y;
-			if (moved && typing.current) onTyping?.(y);
-		}} style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
-			<View style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
+			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => { setDraft(value); if (state.step === "choose") setState({ step: "idle" }); }}
-					onSubmitEditing={() => void find()} onFocus={() => { typing.current = true; setFocused(true); onTyping?.(top.current); }}
-					onBlur={() => { typing.current = false; setFocused(false); onTyping?.(null); }}
-					// A tap on a focused field sends no focus event, so scroll on the tap too.
-					onPressIn={() => onTyping?.(top.current)}
+					onSubmitEditing={() => void find()}
+					onFocus={() => { typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
+					onBlur={() => { typing.current = false; setFocused(false); onTyping?.(false); }}
+					// A tap on a focused field sends no focus event, so check on the tap too.
+					onPressIn={reveal}
+					// On phones the field grows with a long question. Return still sends.
+					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onContentSizeChange={reveal}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
 					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
-					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />
+					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, maxHeight: 110, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />
 				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={!draft.trim()} onPress={() => void find()}
 					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: draft.trim() ? c.accent : c.surface2 }}>
 					<Icon name="ArrowUp" size={15} color={draft.trim() ? c.accentForeground : c.foregroundMuted} />

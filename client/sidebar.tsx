@@ -1248,22 +1248,21 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 			</View>}
 		</View>
 	);
-	// The drawer does not move for the keyboard, so scroll the box to the top and leave room below it.
+	// The drawer does not move for the keyboard. While typing, leave room to scroll the field up.
 	const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+	const scrolled = useRef(0);
 	const [typing, setTyping] = useState(false);
-	const onTyping = (y: number | null) => {
-		setTyping(y !== null);
-		if (y !== null) setTimeout(() => scroller.current?.scrollTo({ y: Math.max(0, y - 6), animated: true }), 250);
-	};
+	const onCovered = (by: number) => scroller.current?.scrollTo({ y: scrolled.current + by, animated: true });
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
-	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={nativePhone ? onTyping : undefined} /> : null;
+	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={nativePhone ? setTyping : undefined} onCovered={nativePhone ? onCovered : undefined} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
 			{!phone && btw}
 			{!phone && activity && <View testID="mira-activity-divider" style={{height:1,marginHorizontal:12,marginTop:10,marginBottom:6,backgroundColor:c.border}} />}
-			<ScrollView ref={scroller} testID="radar-scroll" onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
+			<ScrollView ref={scroller} testID="radar-scroll" scrollEventThrottle={32}
+				onScroll={event => { scrolled.current = event.nativeEvent.contentOffset.y; }} onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
 				keyboardShouldPersistTaps="handled"
 				scrollIndicatorInsets={phone ? { bottom: 100 } : undefined}

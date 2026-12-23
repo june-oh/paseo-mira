@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Dimensions, Keyboard, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Dimensions, Keyboard, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useAgents, useComposers, usePaseo, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, classifySettings, listModels, routeChat } from "../shared/classify";
-import { matches, quickModel } from "../shared/routing";
+import { matches, planModel, quickModel } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
@@ -44,8 +44,13 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const chatId = useAgents({ where: agent => agent.labels?.mira === "btw" })[0]?.id ?? "";
 	const [composer] = useComposers({ agentId: chatId });
 	const [models, setModels] = useState<Parameters<typeof quickModel>[0]>([]);
-	const quick = quickModel(models);
-	const [switching, setSwitching] = useState(false);
+	// What the user just tapped, ahead of the saved setting.
+	const [marked, setMarked] = useState<boolean | null>(null);
+	// The fast model that is answering, by name.
+	const [using, setUsing] = useState("");
+	const hop = useRef(new Animated.Value(0)).current;
+	const side = useRef({ id: chatId, composer });
+	side.current = { id: composer ? chatId : "", composer };
 	useEffect(() => { fetchModels({}).then(({ ranked }) => setModels(ranked), () => {}); }, []);
 	const lock = useRef(false);
 	const sent = useRef("");
@@ -90,38 +95,50 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		} finally { lock.current = false; }
 	};
 
-	// The open chat tells the truth, because its model can also change in the chat itself.
-	const current = composer?.agent;
+	// The rabbit only marks how the next question goes out. The model changes when a question is sent.
 	const saved = settings.status === "ready" ? settings.values : null;
-	const fast = !!quick && (current?.model ? current.provider === quick.provider && current.model === quick.model : !!saved?.btwFast);
+	const fast = marked ?? !!saved?.btwFast;
+	// A question can go out right after a tap, so read the newest settings when saving.
+	const stored = useRef(settings);
+	stored.current = settings;
 	const toggleFast = async () => {
-		if (!quick || settings.status !== "ready" || switching) return;
-		setSwitching(true);
-		try {
-			const back = settings.values.btwBack;
-			const next = !fast;
-			let now: string | null = next ? quick.model : null;
-			if (composer && current?.provider === quick.provider) {
-				if (next) {
-					await composer.setModel(quick.model);
-					if (quick.thinking) await composer.setThinking(quick.thinking);
-				} else {
-					const picked = settings.values.btwModel;
-					const target = back?.model ?? (picked.startsWith(quick.provider + "/") ? picked.slice(quick.provider.length + 1) : "");
-					if (target && target !== quick.model) {
-						await composer.setModel(target);
-						if (back?.thinking) await composer.setThinking(back.thinking);
-						now = target;
-					}
-				}
-			}
-			const same = current?.provider === quick.provider && current.model;
-			await settings.save({ ...settings.values, btwFast: next,
-				btwBack: next && same ? { model: current.model!, thinking: current.thinking } : next ? back : null }, settings.revision);
-			if (now) toast.show(t("btwNow", { model: models.find(m => m.provider === quick.provider && m.model === now)?.label ?? now }));
-		} catch (error) {
-			toast.error(suggestionError(t, error instanceof Error ? error.message : String(error)));
-		} finally { setSwitching(false); }
+		if (settings.status !== "ready") return;
+		const next = !fast;
+		setMarked(next);
+		if (next) {
+			hop.setValue(0);
+			Animated.sequence([
+				Animated.timing(hop, { toValue: -7, duration: 130, useNativeDriver: true }),
+				Animated.spring(hop, { toValue: 0, friction: 4, tension: 140, useNativeDriver: true }),
+			]).start();
+		}
+		try { await settings.save({ ...settings.values, btwFast: next }, settings.revision); }
+		catch { /* The mark still holds for this session. */ }
+	};
+
+	// Puts the open side chat on the right model just before a question. It never starts another chat.
+	const prepare = async (chat: { agentId: string; provider: string }) => {
+		setUsing("");
+		if (!saved) return;
+		const own = models.filter(m => m.provider === chat.provider);
+		// A chat made a moment ago takes a little while to appear here.
+		for (let i = 0; i < 20 && side.current.id !== chat.agentId; i++) await new Promise(done => setTimeout(done, 100));
+		const target = side.current.id === chat.agentId ? side.current.composer : undefined;
+		const now = target?.agent;
+		if (!target || !now?.model) return;
+		const change = planModel({ fast, now: { model: now.model, thinking: now.thinking }, quick: quickModel(own), back: stored.current.status === "ready" ? stored.current.values.btwBack : saved.btwBack,
+			picked: saved.btwModel.startsWith(chat.provider + "/") ? saved.btwModel.slice(chat.provider.length + 1) : "" });
+		// Save the way back first, so a failed switch cannot lose it.
+		const latest = stored.current;
+		if (latest.status === "ready" && JSON.stringify(change.back) !== JSON.stringify(latest.values.btwBack)) {
+			await latest.save({ ...latest.values, btwFast: fast, btwBack: change.back }, latest.revision);
+		}
+		if (change.to) {
+			if (change.to.model !== now.model) await target.setModel(change.to.model);
+			if (change.to.thinking) await target.setThinking(change.to.thinking);
+		}
+		const model = change.to?.model ?? now.model;
+		if (fast) setUsing(own.find(m => m.model === model)?.label ?? model);
 	};
 
 	const find = (value = draft) => run(async () => {
@@ -179,6 +196,9 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		const chat = await open({ fresh: false, title: t("btwTitle") });
 		const days = Math.floor((Date.now() - Date.parse(chat.createdAt)) / 86_400_000);
 		setAge(Date.now() - Date.parse(chat.createdAt) > OLD ? { agentId: chat.agentId, days, compacts: /^(claude|codex)/.test(chat.provider) } : null);
+		setState({ step: "answering", agentId: chat.agentId });
+		// A failed switch must not lose the question. The chat answers with the model it has.
+		await prepare(chat).catch(() => {});
 		await ask(chat.agentId, text)();
 		sent.current = "";
 	};
@@ -222,7 +242,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, borderRadius: 10, backgroundColor: state.step === "idle" ? "transparent" : c.surface1 }}>
-			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+			<View ref={field} collapsable={false} style={{ flexDirection: "row", alignItems: "center", gap: 4, margin: state.step === "idle" ? 0 : 4, paddingLeft: 11, paddingRight: 3, borderRadius: 10, borderWidth: 1, borderColor: focused || fast ? c.accent : c.border, backgroundColor: c.surface0 }}>
 				<TextInput value={draft} onChangeText={(value: string) => {
 					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
 					const entered = !!onCovered && value.includes("\n");
@@ -238,12 +258,14 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					// On phones the field grows with a long question. Return still sends.
 					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined} onContentSizeChange={reveal}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
-					placeholder={t("btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
+					placeholder={t(fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ flex: 1, minWidth: 0, minHeight: phone ? 40 : 34, maxHeight: 110, color: c.foreground, fontSize: 13, outlineWidth: 0 }} />
-				{quick && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast, disabled: busy || switching }}
-					accessibilityLabel={t("btwFast")} disabled={busy || switching} hitSlop={6} onPress={() => void toggleFast()}
-					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: fast ? c.surface2 : "transparent", opacity: busy || switching ? 0.5 : 1 }}>
-					<Icon name="Rabbit" size={16} color={fast ? c.foreground : c.foregroundMuted} />
+				{models.length > 0 && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast, disabled: busy }}
+					accessibilityLabel={t("btwFast")} disabled={busy} hitSlop={6} onPress={() => void toggleFast()}
+					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: fast ? c.accent : "transparent", opacity: busy ? 0.6 : 1 }}>
+					<Animated.View style={{ transform: [{ translateY: hop }] }}>
+						<Icon name="Rabbit" size={16} color={fast ? c.accentForeground : c.foregroundMuted} />
+					</Animated.View>
 				</Pressable>}
 				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={busy || !draft.trim()} onPress={() => void find()}
 					style={{ width: 28, height: 28, borderRadius: 7, alignItems: "center", justifyContent: "center", backgroundColor: !busy && draft.trim() ? c.accent : c.surface2 }}>
@@ -260,13 +282,17 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					{button(t("btwClose"), close, "X")}
 				</>}
 				{state.step === "answering" && <>
-					{progress(t("btwAnswering"))}
+					{progress(using ? t("btwFastAnswering", { model: using }) : t("btwAnswering"))}
 					{button(t("btwOpen"), () => openAgent(ref(state.agentId)), "ExternalLink")}
 				</>}
 				{state.step === "answer" && <>
 					<ScrollView style={{ maxHeight: 220, paddingHorizontal: 8 }} nestedScrollEnabled>
 						<Markdown>{state.text}</Markdown>
 					</ScrollView>
+					{!!using && <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 2 }}>
+						<Icon name="Rabbit" size={13} color={c.accent} />
+						<Text numberOfLines={1} style={{ color: c.foregroundMuted, fontSize: 12 }}>{using}</Text>
+					</View>}
 					{hint && button(t("btwSend", { title: hint.title }), () => void send(hint), "ArrowRight")}
 					{button(t("btwOpen"), () => openAgent(ref(state.agentId)), "ExternalLink")}
 					{age && <>

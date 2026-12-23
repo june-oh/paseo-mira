@@ -1,8 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
-import { type PaseoApi, listProviders, resolveModel } from "./classify";
-import { quickModel, rankedModels } from "../shared/routing";
+import { type PaseoApi, resolveModel } from "./classify";
 
 const folder = join(process.env.PASEO_HOME?.trim() || join(homedir(), ".paseo"), "mira-btw");
 let pending: Promise<unknown> = Promise.resolve();
@@ -18,24 +17,22 @@ export async function btwChoice(paseo: PaseoApi, picked: string) {
 	return resolveModel(paseo, { provider: "", model: "" });
 }
 
-type Picked = { btwModel: string; btwFast: boolean };
+type Picked = { btwModel: string };
 export function btwChat(paseo: PaseoApi, picked: Picked, title: string, fresh: boolean) {
 	const next = pending.catch(() => {}).then(() => ensure(paseo, picked, title, fresh));
 	pending = next;
 	return next;
 }
 
-async function ensure(paseo: PaseoApi, { btwModel: picked, btwFast }: Picked, title: string, fresh: boolean) {
+async function ensure(paseo: PaseoApi, { btwModel: picked }: Picked, title: string, fresh: boolean) {
 	const agents = await paseo.agents.list();
 	const open = agents.entries.map(entry => entry.agent)
 		.filter(agent => agent.labels?.mira === "btw" && !agent.archivedAt)
 		.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
-	const quick = btwFast ? quickModel(rankedModels(await listProviders(paseo))) : null;
-	const choice = quick ?? await btwChoice(paseo, picked);
-	// Reuse the open chat. Only a model picked in settings that differs from it starts another one.
-	// The box switches models inside the open chat, so "faster" needs a new one only for another provider.
-	const changed = open && (quick ? open.provider !== choice.provider
-		: picked && (open.provider !== choice.provider || open.model !== choice.model));
+	const choice = await btwChoice(paseo, picked);
+	// Reuse the open chat. The box changes the model inside it, so only another provider picked in
+	// settings starts a new one. The rabbit never does.
+	const changed = open && picked && open.provider !== choice.provider;
 	if (open && !fresh && !changed) return { agentId: open.id, createdAt: open.createdAt, provider: open.provider, previousId: null };
 	await mkdir(folder, { recursive: true });
 	const spaces = await paseo.workspaces.list();
@@ -44,7 +41,7 @@ async function ensure(paseo: PaseoApi, { btwModel: picked, btwFast }: Picked, ti
 		: await paseo.workspaces.create({ source: { kind: "directory", path: folder }, title });
 	await workspace.setMetadata({ mira: "btw" }).catch(() => { /* Older hosts: the open chat still finds the workspace. */ });
 	const chat = await workspace.agents.create({
-		config: { provider: choice.provider + "/" + choice.model, ...(quick?.thinking ? { thinkingOptionId: quick.thinking } : {}) },
+		config: { provider: choice.provider + "/" + choice.model },
 		title: "[BTW] " + title, labels: { mira: "btw" },
 	});
 	if (changed && !fresh) await paseo.agents.ref(open.id).archive().catch(() => {});

@@ -49,6 +49,21 @@ export function quickModel(ranked: ReturnType<typeof rankedModels>) {
 	return ranked[0] ? { ...ranked[0], thinking: null } : null;
 }
 
+type Setting = { model: string; thinking: string | null };
+// What the open side chat should run for the next question, and what to return to when the rabbit is off.
+export function planModel({ fast, now, quick, back, picked }: {
+	fast: boolean; now: Setting; quick: Setting | null; back: Setting | null; picked: string;
+}): { to: Setting | null; back: Setting | null } {
+	if (fast) {
+		if (!quick || now.model === quick.model) return { to: null, back };
+		return { to: { model: quick.model, thinking: quick.thinking }, back: { model: now.model, thinking: now.thinking } };
+	}
+	// Go back only from the model the rabbit chose. The user may have picked another one in the chat.
+	if (back && now.model === quick?.model && back.model !== now.model) return { to: back, back: null };
+	if (picked && picked !== now.model) return { to: { model: picked, thinking: null }, back: null };
+	return { to: null, back: null };
+}
+
 export function preferredModel(ranked: ReturnType<typeof rankedModels>, settings: {provider:string; model:string}) {
 	if (!settings.provider) return ranked[0] ?? null;
 	return ranked.find(m => m.provider === settings.provider && (!settings.model || settings.model === m.model)) ?? null;

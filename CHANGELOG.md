@@ -13,7 +13,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 ## 1.4.3 · 2026-12-23
 
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Cursor in the chat input on return.** When you come back from another app, Mira puts the cursor in the input of the chat on screen. It is off by default. Turn it on for each device under **Sidebar display**.
-- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Rabbit button for faster side answers.** Tap it to switch the side chat to the quickest model that Mira knows on this host. Tap again to go back. The chat stays open when both models come from the same provider.
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Rabbit button for faster side answers.** Tap it to mark the box for fast answers. The box shows an accent border and the rabbit fills in. The model changes only when you send a question, inside the same side chat, and the answer names the model. Turn it off and the next question goes back to your earlier model. The rabbit never archives or restarts the chat.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Chat name on phones.** The phone header shows only the workspace title. When you open a chat, Mira shows its name under the header for five seconds if the two differ.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The side question box empties as soon as you press Enter. It shows your question and a spinner while it works.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Side answers render Markdown.

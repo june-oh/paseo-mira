@@ -89,6 +89,18 @@ Swipe left across an open row to close its menu. With the menu closed, swipe lef
 
 Pasted the wrong text on your phone? Tap the trash icon above the input and confirm. Mira clears the unsent text and keeps your attachments and chat history.
 
+## Reply, undo and check the context
+
+Three small buttons sit above the message box.
+
+- **Reply** lists the messages of the chat. Tap one to quote it. A long message opens into its paragraphs, list items and table rows, so you can quote one part.
+- **Undo** takes back your last message, also while the answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box.
+- **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
+
+To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
+
+We tested the three buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
+
 ## Find the right chat for a draft
 
 You wrote a question about GPU memory in a design chat. Select **Find chat** above the input. Mira compares your draft with open chat titles on the same host.
@@ -131,6 +143,8 @@ Local matching and basic titles need no model call. **Ask AI to match** sends th
 Mira saves icons and tags in workspace metadata on your Paseo host. This device remembers your pins, row order and display preferences.
 
 **Automatic classification is off by default.** Mira contacts your model provider for **Ask AI**, batch requests and automatic classification. It sends the workspace title, workspace name, project name and recognized service tags. Your provider may charge for these requests.
+
+To read the parts of the context, Mira runs `claude -p "/context"` on a copy of the chat. It uses no tokens and does not save the copy. Dictation sends the sound to the speech service that you set in Paseo, or to Live Dictation on your host. To pick a chat icon, automatic classification sends the chat title and up to 800 characters of the first request.
 
 Mira uses a temporary background agent for each AI task. It tries to delete that agent with the Paseo CLI when the request ends. If that fails, it tries to archive the agent.
 

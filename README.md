@@ -12,14 +12,14 @@
 
 [Watch with sound · 26 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
 
-## What's new in 1.4
+## What's new in 1.5
 
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Quick side question.** Ask in the box under the tabs. Mira sends it to the right chat or answers in place.
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Automatic titles work with Context Titles installed.** Right-click a chat and choose **Rename from chat** to name it again.
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Recent shows each chat's state by the time.** Green is done, orange waits on you, red is an error.
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Completed keeps the chat you are reading.** It leaves the list when you switch to another chat, not when you open it.
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Start a chat from a workspace.** Swipe right on a workspace, tap **+** and pick a model from any connected provider.
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Recent includes closed chats.** Five at a time, with **Show more** and **Collapse**.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply**, and it opens in place.
+- **Reply to one message.** Pick a message, or a part of it, and quote it in the message box.
+- **Undo the last message from the message box.** Choose the chat only, or the chat and the files.
+- **See what fills the context.** A button above the message box shows how full it is. Tap it for the parts.
+- **Speak a side question.** With [Live Dictation](https://github.com/june-oh/paseo-live-dictation) on desktop, the words appear while you speak.
+- **An icon for each chat.** Mira picks one from the first request. You can change it.
 
 [Full changelog](CHANGELOG.md)
 

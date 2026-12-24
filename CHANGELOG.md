@@ -10,7 +10,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
-## 1.5.0 · 2026-12-23
+## 1.5.0 · 2026-12-24
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply** and it opens in place. You see the command or the question, and you accept, deny or answer there. The chat stays closed. **Open chat** still takes you to it.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **An icon for each chat.** Chats in one workspace no longer share its icon or a plain speech bubble. With automatic classification on, the lightest model picks one icon per chat, once. A chat that is alone in its workspace keeps the workspace icon. To change it, click the icon, or swipe the row on a phone and tap the palette. Your choice stays.

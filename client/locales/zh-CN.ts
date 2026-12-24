@@ -243,7 +243,7 @@ export default {
 	"undoDoneOnly": "已撤回。你的草稿保持不变。",
 	"undoImages": "请重新添加图片。",
 	"undoNone": "没有可撤回的消息。",
-	"undoTwice": "撤回一次后，需要先发送新消息才能再次撤回。",
+	"undoTwice": "此会话之前撤回过。只能撤回在那之后发送的消息。",
 	"undoFailed": "无法撤回。",
 	"undoChanged": "收到了新消息。请确认后重试。"
 } as const;

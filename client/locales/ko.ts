@@ -243,7 +243,7 @@ export default {
 	"undoDoneOnly": "되돌렸어요. 쓰던 글은 그대로 뒀어요.",
 	"undoImages": "사진은 다시 붙여 주세요.",
 	"undoNone": "되돌릴 메시지가 없어요.",
-	"undoTwice": "한 번 되돌린 뒤에는 새 메시지를 보내야 또 되돌릴 수 있어요.",
+	"undoTwice": "이 대화는 전에 한 번 되돌렸어요. 그 전에 보낸 메시지로는 갈 수 없고, 그 뒤에 보낸 메시지부터 되돌릴 수 있어요.",
 	"undoFailed": "되돌리지 못했어요.",
 	"undoChanged": "새 메시지가 들어왔어요. 확인하고 다시 눌러 주세요."
 } as const;

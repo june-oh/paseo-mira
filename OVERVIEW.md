@@ -39,7 +39,7 @@ Select **Completed** to review unread results one by one. A chat stays in the li
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
-Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.5.2 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
+Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
 
 We tested these buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
 

@@ -1,7 +1,7 @@
 {
   "name": "paseo-mira",
   "private": true,
-  "version": "1.5.2",
+  "version": "1.6.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",

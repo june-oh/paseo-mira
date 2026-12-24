@@ -12,11 +12,16 @@
 
 [Watch with sound · 26 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
 
+## What's new in 1.6
+
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them.
+- **Reply to one message.** Tap **Reply** under an answer to attach it to your message. Press and hold to quote one part.
+- **Undo from any answer.** Tap **Undo** under it. Choose the chat only, or the chat and the files.
+- **Attach an answer from another chat.** Tap + in the message box, then **Reply**.
+
 ## What's new in 1.5
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply**, and it opens in place.
-- **Reply to one message.** Tap **Reply** under an answer to attach it to your message. Press and hold to quote one part.
-- **Undo from any answer.** Tap **Undo** under it. Choose the chat only, or the chat and the files.
 - **See what fills the context.** A button above the message box shows how full it is. Tap it for the parts.
 - **Speak a side question.** With [Live Dictation](https://github.com/june-oh/paseo-live-dictation) on desktop, the words appear while you speak.
 - **An icon for each chat.** Mira picks one from the first request. You can change it.
@@ -99,7 +104,7 @@ Pasted the wrong text on your phone? Tap the trash icon above the input and conf
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
-Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.5.2 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
+Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
 
 We tested these buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
 

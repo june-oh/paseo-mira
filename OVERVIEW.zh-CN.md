@@ -39,7 +39,7 @@ Mira 在 Paseo 侧边栏中显示工作区图标和服务徽章。同样是研�
 
 想问别的问题时，在标签下方的输入框中输入，或点击麦克风说话。桌面端安装了 [Live Dictation](https://github.com/june-oh/paseo-live-dictation) 时，文字会边说边显示。其他情况使用 Paseo 自带的听写。
 
-回答结束后，Mira 会在会话中添加一行按钮。这一行不会发送给模型。1.5.2 之前的回答没有这一行，因此只有最后一条显示按钮。删除 Mira 后，每一行的位置会显示“Plugin timeline item unavailable.”。在设置中关闭**每条回答下方显示回复和撤回**，即可停止添加。
+回答结束后，Mira 会在会话中添加一行按钮。这一行不会发送给模型。1.6.0 之前的回答没有这一行，因此只有最后一条显示按钮。删除 Mira 后，每一行的位置会显示“Plugin timeline item unavailable.”。在设置中关闭**每条回答下方显示回复和撤回**，即可停止添加。
 
 这些按钮已在 Android 模拟器上测试，Live Dictation 听写已在桌面端界面上测试。尚未在 iPhone 上验证。
 

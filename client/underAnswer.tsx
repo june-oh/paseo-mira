@@ -16,9 +16,6 @@ const BUTTONS: { key: "reply" | "undo"; icon: string; Sheet: ComponentType<Sheet
 	{ key: "undo", icon: "Undo2", Sheet: UndoSheet },
 ];
 
-/** A right-click on a computer does what press and hold does on a phone. React Native has no type for it. */
-const rightClick = (run: () => void) => ({ onContextMenu: (event: { preventDefault(): void; stopPropagation(): void }) => { event.preventDefault(); event.stopPropagation(); run(); } }) as object;
-
 /** Tells the footer that a chat got a new row, so the buttons do not show twice. */
 const added = new Set<() => void>();
 
@@ -62,7 +59,7 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 	const busy = useRef(false);
 	const latest = useRef(composer);
 	latest.current = composer;
-	// The button belongs to one answer, so a tap attaches that answer. A long press or a right-click opens the list to pick a part.
+	// The button belongs to one answer, so a tap attaches that answer. A long press opens the list to pick a part.
 	const reply = async () => {
 		if (busy.current) return;
 		busy.current = true;
@@ -82,7 +79,7 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 	const c = theme.colors;
 	const shown = BUTTONS.find(button => button.key === open);
 	return <View style={{ flexDirection: "row", gap: layout.compact ? 4 : 0, ...(row ? { marginTop: -16, marginBottom: -12, marginLeft: -10 } : { marginTop: 8 }) }}>
-		{BUTTONS.filter(button => button.key === "reply" || row?.prompt !== null).map(({ key, icon }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={t(key)} onPress={() => key === "reply" ? void reply() : setOpen(key)} onLongPress={() => setOpen(key)} {...rightClick(() => setOpen(key))}
+		{BUTTONS.filter(button => button.key === "reply" || row?.prompt !== null).map(({ key, icon }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={t(key)} onPress={() => key === "reply" ? void reply() : setOpen(key)} onLongPress={() => setOpen(key)}
 			style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: pressed ? c.surface2 : undefined })}>
 			<Icon name={icon} size={layout.compact ? 18 : 15} color={c.foregroundMuted} />
 			<Text style={{ color: c.foregroundMuted, fontSize: layout.compact ? 14 : 13 }}>{t(key)}</Text>

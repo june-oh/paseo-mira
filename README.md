@@ -19,7 +19,7 @@ Mira follows one rule: it looks and works like a part of Paseo. We build each fe
 ## What's new in 1.6
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them.
-- **Reply to one message.** Tap **Reply** under an answer to attach it to your message. Press and hold, or right-click, to quote one part.
+- **Reply to one message.** Tap **Reply** under an answer to attach it to your message. Press and hold to quote one part.
 - **Undo from any answer.** Tap **Undo** under it. Choose the chat only, or the chat and the files.
 - **Attach an answer from another chat.** Tap + in the message box, then **Reply**.
 
@@ -104,7 +104,7 @@ Pasted the wrong text on your phone? Tap the trash icon above the input and conf
 
 **Reply** and **Undo** sit under each answer. **Context** sits above the message box.
 
-- **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it on a phone, or right-click it on a computer. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
+- **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
 - **Undo** takes back the message before that answer, and everything after it. It tells you how many messages go. It also works while an answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 

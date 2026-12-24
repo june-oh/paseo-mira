@@ -17,7 +17,7 @@ function host({ seqs = [2, 9], item = { type: "user_message", text: "고쳐줘",
 }
 test("The newest message is the one to undo", async () => {
   const h = host();
-  assert.deepEqual(await h.undo.peek("a"), { messageId: "m9", text: "고쳐줘", images: 0, running: true, modes: ["conversation", "both"] });
+  assert.deepEqual(await h.undo.peek("a"), { messageId: "m9", text: "고쳐줘", images: 0, later: 0, running: true, modes: ["conversation", "both"] });
   assert.deepEqual(h.log, [10, "close"]);
 });
 test("Nothing to undo without a message, a capability, or after a provider change", async () => {
@@ -41,4 +41,12 @@ test("Undo reports success and failure", async () => {
   const h = host();
   const both = await Promise.all([h.undo.run("a", "m9", "both"), h.undo.run("a", "m9", "both")]);
   assert.deepEqual(both.map(x => x.result), ["done", "failed"]);
+});
+test("An older message says how many later ones go with it", async () => {
+  const h = host();
+  assert.equal((await h.undo.peek("a", 2)).later, 1);
+  assert.equal(await h.undo.peek("a", 5), null);
+  // One more message came after the user looked.
+  assert.equal((await host({ seqs: [2, 9, 12] }).undo.run("a", "m9", "conversation", 1, 2)).result, "changed");
+  assert.equal((await h.undo.run("a", "m9", "conversation", 1, 2)).result, "done");
 });

@@ -7,8 +7,8 @@ import { undoPeek, undoRun, type UndoMode } from "../shared/undo";
 import { useLabels } from "./i18n";
 import type { SheetProps } from "./underAnswer";
 
-/** Asks before it undoes your last message. */
-export function UndoSheet({ agentId, host, theme, close }: SheetProps) {
+/** Asks before it undoes a message of yours: the one of this answer, or else the last. */
+export function UndoSheet({ agentId, host, theme, row, close }: SheetProps) {
 	const { t } = useLabels();
 	const toast = useToast();
 	const [composer] = useComposers({ agentId });
@@ -17,7 +17,8 @@ export function UndoSheet({ agentId, host, theme, close }: SheetProps) {
 	const running = useAgent(agentId, agent => agent.status === "running");
 	const peek = useRpc(undoPeek);
 	const undo = useRpc(undoRun);
-	const target = useQuery({ queryKey: ["mira-undo", host.id, agentId], queryFn: () => peek({ agentId }), retry: false, staleTime: 0, gcTime: 0 });
+	const seq = row?.prompt ?? undefined;
+	const target = useQuery({ queryKey: ["mira-undo", host.id, agentId, seq], queryFn: () => peek({ agentId, seq }), retry: false, staleTime: 0, gcTime: 0 });
 	const [busy, setBusy] = useState<UndoMode | null>(null);
 	const [problem, setProblem] = useState<string | null>(null);
 	const lock = useRef(false);
@@ -32,7 +33,7 @@ export function UndoSheet({ agentId, host, theme, close }: SheetProps) {
 		setBusy(mode);
 		setProblem(null);
 		try {
-			const { result, error } = await undo({ agentId, messageId: message.messageId, mode });
+			const { result, error } = await undo({ agentId, messageId: message.messageId, mode, seq, later: message.later });
 			if (result !== "done") {
 				// An undo gives the messages before it new ids that the host does not follow (Paseo 0.22.4).
 				setProblem(result === "changed" ? t("undoChanged") : error?.includes("not in the tracked conversation") ? t("undoTwice") : error ? t("undoFailed") + " " + error : t("undoFailed"));
@@ -55,7 +56,7 @@ export function UndoSheet({ agentId, host, theme, close }: SheetProps) {
 		<View style={{ backgroundColor: c.surface2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 }}>
 			<Text numberOfLines={4} style={{ color: c.foreground, fontSize: 15, lineHeight: 21 }}>{target.data.text.trim() || "…"}</Text>
 		</View>
-		<Text style={note}>{t("undoNote")}{running ? " " + t("undoRunning") : ""}</Text>
+		<Text style={note}>{t("undoNote")}{target.data.later ? " " + t("undoLater", { count: target.data.later }) : ""}{running ? " " + t("undoRunning") : ""}</Text>
 		{target.data.modes.map(mode => <Pressable key={mode} accessibilityRole="button" disabled={busy !== null} onPress={() => void run(mode)}
 			style={({ pressed }) => ({ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
 				backgroundColor: pressed ? c.surface2 : undefined, opacity: busy && busy !== mode ? 0.5 : 1 })}>

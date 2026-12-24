@@ -12,8 +12,8 @@ const ENOUGH = 8;
 type Message = { key: string; mine: boolean; parts: string[] };
 type Page = Awaited<ReturnType<ReturnType<ReturnType<typeof usePaseo>["agents"]["ref"]>["timeline"]["refetch"]>>;
 
-/** Answer one message, or one part of it. The newest answer starts open, because the button sits under it. */
-export function ReplySheet({ agentId, theme, layout, close }: SheetProps) {
+/** Answer one message, or one part of it. The answer above the button comes first and starts open, then older messages. */
+export function ReplySheet({ agentId, theme, layout, row, close }: SheetProps) {
 	const { t } = useLabels();
 	const paseo = usePaseo();
 	const [composer] = useComposers({ agentId });
@@ -45,14 +45,14 @@ export function ReplySheet({ agentId, theme, layout, close }: SheetProps) {
 			}
 			if (!live.current) return;
 			setList(before => [...(from ? before : []), ...found.filter(item => !from || !before.some(old => old.key === item.key))]);
-			if (!from && found[0] && !found[0].mine && found[0].parts.length > 1) setOpen(found[0].key);
+			if (!list.length && found[0] && !found[0].mine && found[0].parts.length > 1) setOpen(found[0].key);
 			setOlder(cursor);
 			setState("ready");
 		} catch { if (live.current) setState("failed"); }
 	};
 	useEffect(() => {
 		live.current = true;
-		void load(null);
+		void load(row ? { epoch: row.epoch, seq: row.end + 1 } : null);
 		return () => { live.current = false; };
 	}, [agentId]);
 

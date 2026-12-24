@@ -1,23 +1,54 @@
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
-import { useAgent, useComposers, type PluginChatFooterItemProps } from "@getpaseo/plugin/client";
+import { useAgent, useComposers, usePaseo, type PluginChatFooterItemProps, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { ReplySheet } from "./reply";
 import { UndoSheet } from "./undo";
+import { ANSWER_ROW, type AnswerRow } from "../shared/answerRow";
 import { useLabels } from "./i18n";
 
-export type SheetProps = Pick<PluginChatFooterItemProps, "agentId" | "host" | "theme" | "layout"> & { close(): void };
+export type SheetProps = Pick<PluginChatFooterItemProps, "agentId" | "host" | "theme" | "layout"> & { row?: AnswerRow; close(): void };
 
 const BUTTONS: { key: "reply" | "undo"; icon: string; Sheet: ComponentType<SheetProps> }[] = [
 	{ key: "reply", icon: "Reply", Sheet: ReplySheet },
 	{ key: "undo", icon: "Undo2", Sheet: UndoSheet },
 ];
 
+/** Tells the footer that a chat got a new row, so the buttons do not show twice. */
+const added = new Set<() => void>();
+
 /**
- * Reply and undo under the last answer. Paseo has no slot under each message. A plugin can only redraw whole
- * answers, and that would take them away from plugins that draw cards in them.
+ * Reply and undo under one answer. Paseo has no slot under each message, and a plugin that redraws answers takes
+ * them away from plugins that draw cards in them. So the server adds a row of its own after each finished answer.
  */
+export function AnswerButtons({ agentId, host, theme, layout, item }: PluginTimelineItemProps<AnswerRow>) {
+	useEffect(() => { for (const check of added) check(); }, []);
+	return <Buttons agentId={agentId} host={host} theme={theme} layout={layout} row={item.data} />;
+}
+
+/** The same buttons at the end of the chat, while an answer runs and in chats from before the rows. */
 export function UnderAnswer({ agentId, host, theme, layout }: PluginChatFooterItemProps) {
+	const paseo = usePaseo();
+	const agent = useAgent(agentId, agent => ({ running: agent.status === "running", at: agent.lastActivityAt }));
+	const running = agent?.running ?? false;
+	// Hidden until the first look, so nothing flashes in a chat that has rows.
+	const [covered, setCovered] = useState(true);
+	useEffect(() => {
+		if (running) { setCovered(false); return; }
+		let on = true;
+		const check = () => void paseo.agents.ref(agentId).timeline.refetch({ direction: "tail", limit: 1, projection: "projected" }).then(page => {
+			const item = page.entries.at(-1)?.item;
+			if (on) setCovered(item?.type === "plugin" && item.kind === ANSWER_ROW);
+		}, () => { if (on) setCovered(false); });
+		// The row comes a moment after the answer ends.
+		const wait = setTimeout(check, 600);
+		added.add(check);
+		return () => { on = false; clearTimeout(wait); added.delete(check); };
+	}, [agentId, running, agent?.at]);
+	return covered ? null : <Buttons agentId={agentId} host={host} theme={theme} layout={layout} />;
+}
+
+function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close">) {
 	const { t } = useLabels();
 	const [composer] = useComposers({ agentId });
 	const starting = useAgent(agentId, agent => agent.status === "initializing");
@@ -25,8 +56,8 @@ export function UnderAnswer({ agentId, host, theme, layout }: PluginChatFooterIt
 	if (!composer || starting) return null;
 	const c = theme.colors;
 	const shown = BUTTONS.find(button => button.key === open);
-	return <View style={{ flexDirection: "row", gap: layout.compact ? 4 : 0 }}>
-		{BUTTONS.map(({ key, icon }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={t(key)} onPress={() => setOpen(key)}
+	return <View style={{ flexDirection: "row", gap: layout.compact ? 4 : 0, ...(row && { marginTop: -16, marginBottom: -12, marginLeft: -10 }) }}>
+		{BUTTONS.filter(button => button.key === "reply" || row?.prompt !== null).map(({ key, icon }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={t(key)} onPress={() => setOpen(key)}
 			style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: pressed ? c.surface2 : undefined })}>
 			<Icon name={icon} size={layout.compact ? 18 : 15} color={c.foregroundMuted} />
 			<Text style={{ color: c.foregroundMuted, fontSize: layout.compact ? 14 : 13 }}>{t(key)}</Text>
@@ -34,7 +65,7 @@ export function UnderAnswer({ agentId, host, theme, layout }: PluginChatFooterIt
 		{shown && <Modal title={t(shown.key)} open onOpenChange={next => { if (!next) setOpen(null); }}>
 			{/* The list scrolls itself. The question is short, so the window fits it. */}
 			<Modal.Content scrollable={shown.key === "undo"} contentContainerStyle={{ paddingHorizontal: layout.compact ? 4 : 12, paddingVertical: 8, gap: 0 }}>
-				<shown.Sheet agentId={agentId} host={host} theme={theme} layout={layout} close={() => setOpen(null)} />
+				<shown.Sheet agentId={agentId} host={host} theme={theme} layout={layout} row={row} close={() => setOpen(null)} />
 			</Modal.Content>
 		</Modal>}
 	</View>;

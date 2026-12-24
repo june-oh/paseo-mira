@@ -74,6 +74,12 @@ export function ClassifySettingsScreen({ theme, host }: PluginSurfaceProps) {
 					value={values.auto}
 					onValueChange={(auto) => save({ auto })}
 				/>
+				<SettingsSwitch
+					label={t("answerButtons")}
+					hint={t("answerButtonsHint")}
+					value={values.answerButtons}
+					onValueChange={(answerButtons) => save({ answerButtons })}
+				/>
 				{providers.length > 0 && <SettingsSelect
 					label={t("provider")}
 					hint={models.isLoading ? t("models") : models.error ? t("modelsError") : t("rankHint")}

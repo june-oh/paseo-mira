@@ -10,6 +10,13 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.5.2 · 2026-12-24
+
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them. **Reply** opens the answer above the button first. **Undo** goes back to before the message of that answer, and tells you how many later messages go with it.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Older answers have no row, so in an old chat only the last answer has buttons until the next one ends.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The buttons passed on an Android emulator and the desktop layout. They are not tested on an iPhone.
+
 ## 1.5.1 · 2026-12-24
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo moved.** They now sit right under the last answer. Before, they sat above the message box, where other buttons could push them off the screen.

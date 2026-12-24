@@ -1,7 +1,8 @@
 import { DraftToolbar } from "./client/clearDraft";
 import { ChatName } from "./client/chatName";
 import { ChatFinder } from "./client/chatFinder";
-import { UnderAnswer } from "./client/underAnswer";
+import { ANSWER_ROW, answerRow } from "./shared/answerRow";
+import { AnswerButtons, UnderAnswer } from "./client/underAnswer";
 import { ContextPill } from "./client/context";
 import { FocusOnReturn } from "./client/focusOnReturn";
 import { useLayoutEffect } from "react";
@@ -32,6 +33,7 @@ export default function contribute(client: PluginClientContext) {
 	if (client.addChatFooterItem) {
 		removers.push(client.addChatFooterItem({ id: "under-answer", Component: UnderAnswer }), client.addChatFooterItem({ id: "focus-on-return", Component: FocusOnReturn }));
 	}
+	if (client.addTimelineRenderer) removers.push(client.addTimelineRenderer({ kind: ANSWER_ROW, version: 1, schema: answerRow, Component: AnswerButtons }));
 	if (client.addSidebarHeaderItem) {
 		removers.push(client.addSidebarHeaderItem({
 			id: "mobile-scroll",

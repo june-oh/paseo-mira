@@ -10,6 +10,7 @@ export const classifySettings = defineSettings({
 		aiTitle: z.boolean().default(false),
 		autoTitle: z.boolean().default(true),
 		auto: z.boolean().default(false),
+		answerButtons: z.boolean().default(true),
 		provider: z.string().trim().max(100).default(""),
 		model: z.string().trim().max(200).default(""),
 		// "provider/model" for side questions. Empty picks the lightest model.

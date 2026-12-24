@@ -9,6 +9,7 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
+import { ANSWER_ROW, rowFor } from "./shared/answerRow";
 import { undoer } from "./server/undo";
 import { undoPeek, undoRun } from "./shared/undo";
 import { contextReader } from "./server/context";
@@ -21,7 +22,7 @@ export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
 	const read = async () => {
 		const state = await settings.read();
-		return state.status === "ready" ? state.values : { auto: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFast: false };
+		return state.status === "ready" ? state.values : { auto: false, answerButtons: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFast: false };
 	};
 	const running = new Set<string>();
 
@@ -271,8 +272,8 @@ export default function contribute(server: PluginServerContext) {
 	const readChat = contextReader();
 	server.handle(contextDetail, ({ agentId }, { paseo }) => readChat(paseo, agentId));
 	const undo = undoer();
-	server.handle(undoPeek, ({ agentId }) => undo.peek(agentId));
-	server.handle(undoRun, ({ agentId, messageId, mode }) => undo.run(agentId, messageId, mode));
+	server.handle(undoPeek, ({ agentId, seq }) => undo.peek(agentId, seq));
+	server.handle(undoRun, ({ agentId, messageId, mode, seq, later }) => undo.run(agentId, messageId, mode, later, seq));
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));
@@ -306,9 +307,16 @@ export default function contribute(server: PluginServerContext) {
 		await Promise.all([next(), next(), next(), next()]);
 		return { done, failed, skipped };
 	});
-	const stop = server.addHook("agent.turn.after", async ({ agent, outcome }, { paseo }) => {
+	const stop = server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
 		watchHelpers(paseo);
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
+		try {
+			if ((await read()).answerButtons) {
+				const timeline = paseo.agents.ref(agent.id).timeline;
+				const row = rowFor(turnId, await timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true }));
+				if (row) await timeline.append({ type: "plugin", id: ANSWER_ROW + ":" + turnId, kind: ANSWER_ROW, version: 1, data: row });
+			}
+		} catch { console.warn("[mira] Skipped the buttons under an answer. The host did not take the row."); }
 		try {
 			await classifyWorkspace(paseo, agent.workspaceId, "auto");
 		} catch (error) {

@@ -1,5 +1,7 @@
 Mira adds icons and service badges to the Paseo sidebar. Two workspaces can both say **Research**. The arXiv badge tells you where you left your papers. Python and NVIDIA CUDA mark the training run.
 
+*¡Mira!* is Spanish for "Look!". Mira shows you which chat needs you, and which one is done.
+
 ## Find a workspace by its tools
 
 Select a workspace to expand its chats. Mira shows the only open chat by title and opens it directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.

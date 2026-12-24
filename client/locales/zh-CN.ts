@@ -214,6 +214,7 @@ export default {
 	"reply": "回复",
 	"replyMine": "我",
 	"replyAnswer": "回答",
+	"replyPick": "附加哪个会话的最后一条回答？",
 	"replyNone": "还没有消息。",
 	"replyOlder": "显示更早的消息",
 	"replyRetry": "无法加载。重试",

@@ -214,6 +214,7 @@ export default {
 	"reply": "답장",
 	"replyMine": "나",
 	"replyAnswer": "답변",
+	"replyPick": "어느 대화의 마지막 답변을 붙일까요?",
 	"replyNone": "아직 메시지가 없어요.",
 	"replyOlder": "이전 메시지 더 보기",
 	"replyRetry": "불러오지 못했어요. 다시 시도",

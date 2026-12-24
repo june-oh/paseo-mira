@@ -214,6 +214,7 @@ export default {
 	"reply": "Reply",
 	"replyMine": "You",
 	"replyAnswer": "Answer",
+	"replyPick": "Attach the last answer of a chat",
 	"replyNone": "No messages yet.",
 	"replyOlder": "Show older messages",
 	"replyRetry": "Could not load. Try again",

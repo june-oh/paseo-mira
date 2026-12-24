@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useComposers, usePaseo } from "@getpaseo/plugin/client";
-import { parts, plain, withQuote } from "../shared/reply";
+import { parts, plain } from "../shared/reply";
+import { REPLY_SOURCE, replyItem } from "../shared/replySource";
 import { useLabels } from "./i18n";
 import type { SheetProps } from "./underAnswer";
 
@@ -13,7 +14,7 @@ type Message = { key: string; mine: boolean; parts: string[] };
 type Page = Awaited<ReturnType<ReturnType<ReturnType<typeof usePaseo>["agents"]["ref"]>["timeline"]["refetch"]>>;
 
 /** Answer one message, or one part of it. The answer above the button comes first and starts open, then older messages. */
-export function ReplySheet({ agentId, theme, layout, row, close }: SheetProps) {
+export function ReplySheet({ agentId, host, theme, layout, row, close }: SheetProps) {
 	const { t } = useLabels();
 	const paseo = usePaseo();
 	const [composer] = useComposers({ agentId });
@@ -56,13 +57,12 @@ export function ReplySheet({ agentId, theme, layout, row, close }: SheetProps) {
 		return () => { live.current = false; };
 	}, [agentId]);
 
-	const quote = (part: string) => {
+	const quote = (part: string, mine: boolean) => {
 		if (!composer) return;
-		const text = withQuote(composer.prompt, part);
-		composer.setPrompt(text);
+		composer.addAttachment({ sourceId: REPLY_SOURCE, item: replyItem(part, mine, host.id, agentId) });
 		close();
 		// The sheet holds the focus until it is gone.
-		setTimeout(() => { void Promise.resolve(composer.focus({ selection: { start: text.length, end: text.length } })).catch(() => {}); }, layout.compact ? 350 : 0);
+		setTimeout(() => { void Promise.resolve(composer.focus()).catch(() => {}); }, layout.compact ? 350 : 0);
 	};
 
 	return <ScrollView style={{ maxHeight: layout.compact ? 520 : 420 }} keyboardShouldPersistTaps="handled">
@@ -72,7 +72,7 @@ export function ReplySheet({ agentId, theme, layout, row, close }: SheetProps) {
 				const shown = open === message.key;
 				return <View key={message.key} style={{ borderTopWidth: index ? 1 : 0, borderTopColor: c.border }}>
 					<Pressable accessibilityRole="button" accessibilityState={many ? { expanded: shown } : undefined}
-						onPress={() => many ? setOpen(shown ? null : message.key) : quote(message.parts[0])}
+						onPress={() => many ? setOpen(shown ? null : message.key) : quote(message.parts[0], message.mine)}
 						style={({ pressed }) => ({ minHeight: 56, paddingHorizontal: 12, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: pressed ? c.surface2 : undefined })}>
 						<View style={{ flex: 1, minWidth: 0, gap: 2 }}>
 							<Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 16 }}>{t(message.mine ? "replyMine" : "replyAnswer")}</Text>
@@ -81,7 +81,7 @@ export function ReplySheet({ agentId, theme, layout, row, close }: SheetProps) {
 						<Icon name={many ? shown ? "ChevronUp" : "ChevronDown" : "Reply"} size={18} color={c.foregroundMuted} />
 					</Pressable>
 					{shown && <View style={{ paddingBottom: 8 }}>
-						{message.parts.map((part, at) => <Pressable key={at} accessibilityRole="button" onPress={() => quote(part)}
+						{message.parts.map((part, at) => <Pressable key={at} accessibilityRole="button" onPress={() => quote(part, message.mine)}
 							style={({ pressed }) => ({ minHeight: 44, marginLeft: 12, paddingLeft: 12, paddingRight: 12, paddingVertical: 10, justifyContent: "center", borderLeftWidth: 2, borderLeftColor: c.border, backgroundColor: pressed ? c.surface2 : undefined })}>
 							<Text numberOfLines={4} style={{ color: c.foreground, fontSize: 15, lineHeight: 21 }}>{plain(part)}</Text>
 						</Pressable>)}

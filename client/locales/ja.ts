@@ -214,6 +214,7 @@ export default {
 	"reply": "返信",
 	"replyMine": "自分",
 	"replyAnswer": "回答",
+	"replyPick": "どのチャットの最後の回答を添付しますか",
 	"replyNone": "まだメッセージがありません。",
 	"replyOlder": "以前のメッセージを表示",
 	"replyRetry": "読み込めませんでした。再試行",

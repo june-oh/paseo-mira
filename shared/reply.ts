@@ -1,7 +1,7 @@
 // Splits a message into parts you can answer one at a time: a paragraph, a list item, a table row or a code block.
 // The agent already has the message, so the quote only has to point at it. A short one adds little to the context.
 const LONGEST = 80;
-const clip = (text: string) => Array.from(text).length > LONGEST ? Array.from(text).slice(0, LONGEST - 1).join("") + "…" : text;
+export const clip = (text: string) => Array.from(text).length > LONGEST ? Array.from(text).slice(0, LONGEST - 1).join("") + "…" : text;
 
 export function parts(text: string): string[] {
 	const out: string[] = [];
@@ -40,18 +40,15 @@ export function parts(text: string): string[] {
 /** What the list and the quote show: no Markdown marks and no link addresses. */
 export const plain = (part: string) => part.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "");
 
-/** The start of the newest answer in a page of the chat, or null. Notes before a tool call come earlier, so they lose. */
-export function answerStart(entries: readonly { item: { type: string } }[]): string | null {
+/** The newest answer in a page of the chat, or null. Notes before a tool call come earlier, so they lose. */
+export function lastAnswer(entries: readonly { item: { type: string } }[]): string | null {
 	for (const { item } of [...entries].reverse()) {
 		if (item.type !== "assistant_message") continue;
-		const found = parts((item as { text?: string }).text ?? "");
-		if (found.length) return found.slice(0, 3).join(" ");
+		const text = (item as { text?: string }).text ?? "";
+		if (parts(text).length) return text;
 	}
 	return null;
 }
 
-/** Puts the quote after what is already typed, with an empty line to write on. */
-export function withQuote(prompt: string, part: string) {
-	const before = prompt.trimEnd();
-	return (before ? before + "\n\n" : "") + "> " + clip(plain(part).replace(/\s+/g, " ").trim()) + "\n\n";
-}
+/** Enough of a message to point at it. */
+export const start = (text: string) => parts(text).slice(0, 3).join(" ");

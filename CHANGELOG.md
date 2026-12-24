@@ -12,7 +12,8 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 
 ## 1.5.2 · 2026-12-24
 
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them. **Reply** now quotes that answer at once. Press and hold to pick one part or an older message. **Undo** goes back to before the message of that answer, and tells you how many later messages go with it.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them. **Reply** now attaches that answer to your message, like a file. Before, it typed the quote into the message box. Press and hold to pick one part or an older message. **Undo** goes back to before the message of that answer, and tells you how many later messages go with it.
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Attach an answer from another chat.** Tap + in the message box, then **Reply**, and pick a chat. The agent gets up to 4,000 characters of its last answer.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Older answers have no row, so in an old chat only the last answer has buttons until the next one ends.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The buttons passed on an Android emulator and the desktop layout. They are not tested on an iPhone.

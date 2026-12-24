@@ -9,6 +9,8 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
+import { lastAnswer } from "./shared/reply";
+import { answerItem, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, rowFor } from "./shared/answerRow";
 import { undoer } from "./server/undo";
 import { undoPeek, undoRun } from "./shared/undo";
@@ -272,6 +274,18 @@ export default function contribute(server: PluginServerContext) {
 	const readChat = contextReader();
 	server.handle(contextDetail, ({ agentId }, { paseo }) => readChat(paseo, agentId));
 	const undo = undoer();
+	server.handle(replySearch, async ({ query }, { paseo }) => {
+		const word = query.trim().toLowerCase();
+		const chats = (await paseo.agents.list()).entries.map(entry => entry.agent)
+			.filter(agent => !agent.archivedAt && !agent.background && !(agent as { parentAgentId?: string | null }).parentAgentId && (agent.title ?? "").toLowerCase().includes(word))
+			.sort((a, b) => Date.parse(b.updatedAt ?? "") - Date.parse(a.updatedAt ?? "")).slice(0, 8);
+		const items = await Promise.all(chats.map(async agent => {
+			const page = await paseo.agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: 40, projection: "projected" }).catch(() => null);
+			const text = page && lastAnswer(page.entries);
+			return text ? answerItem(text, agent.title || "…", agent.id) : null;
+		}));
+		return { items: items.filter(item => item !== null) };
+	});
 	server.handle(undoPeek, ({ agentId, seq }) => undo.peek(agentId, seq));
 	server.handle(undoRun, ({ agentId, messageId, mode, seq, later }) => undo.run(agentId, messageId, mode, later, seq));
 	const speech = dictation();

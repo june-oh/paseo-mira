@@ -1,6 +1,7 @@
 import { DraftToolbar } from "./client/clearDraft";
 import { ChatName } from "./client/chatName";
 import { ChatFinder } from "./client/chatFinder";
+import { REPLY_SOURCE, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, answerRow } from "./shared/answerRow";
 import { AnswerButtons, UnderAnswer } from "./client/underAnswer";
 import { ContextPill } from "./client/context";
@@ -33,6 +34,9 @@ export default function contribute(client: PluginClientContext) {
 	if (client.addChatFooterItem) {
 		removers.push(client.addChatFooterItem({ id: "under-answer", Component: UnderAnswer }), client.addChatFooterItem({ id: "focus-on-return", Component: FocusOnReturn }));
 	}
+	if (client.addAttachmentSource) removers.push(client.addAttachmentSource({
+		id: REPLY_SOURCE, title: messages.message("reply"), icon: "Reply", pickerTitle: messages.message("replyPick"), searchPlaceholder: messages.message("findChat"), search: replySearch,
+	}));
 	if (client.addTimelineRenderer) removers.push(client.addTimelineRenderer({ kind: ANSWER_ROW, version: 1, schema: answerRow, Component: AnswerButtons }));
 	if (client.addSidebarHeaderItem) {
 		removers.push(client.addSidebarHeaderItem({

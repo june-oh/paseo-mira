@@ -5,7 +5,8 @@ import { useAgent, useComposers, usePaseo, type PluginChatFooterItemProps, type 
 import { ReplySheet } from "./reply";
 import { UndoSheet } from "./undo";
 import { ANSWER_ROW, type AnswerRow } from "../shared/answerRow";
-import { answerStart, withQuote } from "../shared/reply";
+import { lastAnswer, start } from "../shared/reply";
+import { REPLY_SOURCE, replyItem } from "../shared/replySource";
 import { useLabels } from "./i18n";
 
 export type SheetProps = Pick<PluginChatFooterItemProps, "agentId" | "host" | "theme" | "layout"> & { row?: AnswerRow; close(): void };
@@ -58,7 +59,7 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 	const busy = useRef(false);
 	const latest = useRef(composer);
 	latest.current = composer;
-	// The button belongs to one answer, so a tap quotes that answer. A long press opens the list to pick a part.
+	// The button belongs to one answer, so a tap attaches that answer. A long press opens the list to pick a part.
 	const reply = async () => {
 		if (busy.current) return;
 		busy.current = true;
@@ -66,19 +67,18 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 			const page = await paseo.agents.ref(agentId).timeline.refetch({
 				...(row ? { direction: "before" as const, cursor: { epoch: row.epoch, seq: row.end + 1 } } : { direction: "tail" as const }), limit: 40, projection: "projected",
 			});
-			const start = answerStart(page.entries);
+			const answer = lastAnswer(page.entries);
 			const box = latest.current;
-			if (!start || !box) { setOpen("reply"); return; }
-			const text = withQuote(box.prompt, start);
-			box.setPrompt(text);
-			void Promise.resolve(box.focus({ selection: { start: text.length, end: text.length } })).catch(() => {});
+			if (!answer || !box) { setOpen("reply"); return; }
+			box.addAttachment({ sourceId: REPLY_SOURCE, item: replyItem(start(answer), false, host.id, agentId) });
+			void Promise.resolve(box.focus()).catch(() => {});
 		} catch { setOpen("reply"); }
 		finally { busy.current = false; }
 	};
 	if (!composer || starting) return null;
 	const c = theme.colors;
 	const shown = BUTTONS.find(button => button.key === open);
-	return <View style={{ flexDirection: "row", gap: layout.compact ? 4 : 0, ...(row && { marginTop: -16, marginBottom: -12, marginLeft: -10 }) }}>
+	return <View style={{ flexDirection: "row", gap: layout.compact ? 4 : 0, ...(row ? { marginTop: -16, marginBottom: -12, marginLeft: -10 } : { marginTop: 8 }) }}>
 		{BUTTONS.filter(button => button.key === "reply" || row?.prompt !== null).map(({ key, icon }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={t(key)} onPress={() => key === "reply" ? void reply() : setOpen(key)} onLongPress={() => setOpen(key)}
 			style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: pressed ? c.surface2 : undefined })}>
 			<Icon name={icon} size={layout.compact ? 18 : 15} color={c.foregroundMuted} />

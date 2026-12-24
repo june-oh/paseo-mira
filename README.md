@@ -15,7 +15,7 @@
 ## What's new in 1.5
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply**, and it opens in place.
-- **Reply to one message.** Tap **Reply** under an answer, and quote it or a part of it.
+- **Reply to one message.** Tap **Reply** under an answer to quote it. Press and hold to quote one part.
 - **Undo from any answer.** Tap **Undo** under it. Choose the chat only, or the chat and the files.
 - **See what fills the context.** A button above the message box shows how full it is. Tap it for the parts.
 - **Speak a side question.** With [Live Dictation](https://github.com/june-oh/paseo-live-dictation) on desktop, the words appear while you speak.
@@ -93,7 +93,7 @@ Pasted the wrong text on your phone? Tap the trash icon above the input and conf
 
 **Reply** and **Undo** sit under each answer. **Context** sits above the message box.
 
-- **Reply** opens the answer above the button, then the older messages. Tap one to quote it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The quote holds 80 characters at most, so it adds little to the context.
+- **Reply** quotes the answer above the button in the message box at once. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The quote holds 80 characters at most, so it adds little to the context.
 - **Undo** takes back the message before that answer, and everything after it. It tells you how many messages go. It also works while an answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 

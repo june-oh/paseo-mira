@@ -33,7 +33,7 @@ Select **Completed** to review unread results one by one. A chat stays in the li
 
 **Reply** and **Undo** sit under each answer. **Context** sits above the message box.
 
-- **Reply** opens the answer above the button, then the older messages. Tap one to quote it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The quote holds 80 characters at most, so it adds little to the context.
+- **Reply** quotes the answer above the button in the message box at once. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The quote holds 80 characters at most, so it adds little to the context.
 - **Undo** takes back the message before that answer, and everything after it. It tells you how many messages go. It also works while an answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 

@@ -40,6 +40,16 @@ export function parts(text: string): string[] {
 /** What the list and the quote show: no Markdown marks and no link addresses. */
 export const plain = (part: string) => part.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "");
 
+/** The start of the newest answer in a page of the chat, or null. Notes before a tool call come earlier, so they lose. */
+export function answerStart(entries: readonly { item: { type: string } }[]): string | null {
+	for (const { item } of [...entries].reverse()) {
+		if (item.type !== "assistant_message") continue;
+		const found = parts((item as { text?: string }).text ?? "");
+		if (found.length) return found.slice(0, 3).join(" ");
+	}
+	return null;
+}
+
 /** Puts the quote after what is already typed, with an empty line to write on. */
 export function withQuote(prompt: string, part: string) {
 	const before = prompt.trimEnd();

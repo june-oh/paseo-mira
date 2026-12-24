@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 registerHooks({ resolve: (name, context, next) => name === "@getpaseo/client/node" ? { url: "data:text/javascript,export const createHostClient=()=>{}", shortCircuit: true } : next(name === "./host" ? "./host.ts" : name, context) });
 const { undoer } = await import("../server/undo.ts");
 
-function host({ seqs = [2, 9], item = { type: "user_message", text: "고쳐줘", messageId: "m9" }, start = 0, flags = { supportsRewindConversation: true, supportsRewindBoth: true }, reply = { ok: true } } = {}) {
+function host({ seqs = [2, 9], item = { type: "user_message", text: "고쳐줘", messageId: "m9" }, start = 0, flags = { supportsRewindConversation: true, supportsRewindBoth: true }, reply = { ok: true }, closed = false } = {}) {
   const log = [];
   const client = {
     connect: async () => {}, close: async () => { log.push("close"); },
     listAgentTimelinePrompts: async () => ({ epoch: "e", prompts: seqs.map(seq => ({ seq })) }),
-    fetchAgentTimeline: async (_id, { cursor }) => { log.push(cursor.seq); return { entries: [{ item }], activeSegmentStartSeq: start, agent: { status: "running", capabilities: flags } }; },
+    fetchAgentTimeline: async (_id, { cursor }) => { log.push(cursor.seq); return { entries: [{ item }], activeSegmentStartSeq: start, agent: closed ? { status: "closed", capabilities: {} } : { status: "running", capabilities: flags } }; },
+    refreshAgent: async (id) => { log.push("load:" + id); closed = false; },
     rewindAgent: async (_id, message, mode) => { log.push(message + ":" + mode); if (reply instanceof Error) throw reply; return reply; }
   };
   return { log, undo: undoer(() => client), item };
@@ -23,6 +24,11 @@ test("Nothing to undo without a message, a capability, or after a provider chang
   assert.equal(await host({ seqs: [] }).undo.peek("a"), null);
   assert.equal(await host({ flags: {} }).undo.peek("a"), null);
   assert.equal(await host({ start: 9 }).undo.peek("a"), null);
+});
+test("A chat that the host has not loaded is loaded first", async () => {
+  const h = host({ closed: true });
+  assert.deepEqual((await h.undo.peek("a")).modes, ["conversation", "both"]);
+  assert.deepEqual(h.log, [10, "load:a", 10, "close"]);
 });
 test("A newer message stops the undo", async () => {
   const h = host();

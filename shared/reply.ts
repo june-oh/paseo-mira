@@ -1,5 +1,6 @@
 // Splits a message into parts you can answer one at a time: a paragraph, a list item, a table row or a code block.
-const LONGEST = 280;
+// The agent already has the message, so the quote only has to point at it. A short one adds little to the context.
+const LONGEST = 80;
 const clip = (text: string) => Array.from(text).length > LONGEST ? Array.from(text).slice(0, LONGEST - 1).join("") + "…" : text;
 
 export function parts(text: string): string[] {
@@ -36,11 +37,11 @@ export function parts(text: string): string[] {
 	return out.filter(part => /[\p{L}\p{N}]/u.test(part));
 }
 
-/** What the list shows: no Markdown marks. The quote keeps them. */
+/** What the list and the quote show: no Markdown marks and no link addresses. */
 export const plain = (part: string) => part.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "");
 
 /** Puts the quote after what is already typed, with an empty line to write on. */
 export function withQuote(prompt: string, part: string) {
 	const before = prompt.trimEnd();
-	return (before ? before + "\n\n" : "") + "> " + clip(part.replace(/\s+/g, " ").trim()) + "\n\n";
+	return (before ? before + "\n\n" : "") + "> " + clip(plain(part).replace(/\s+/g, " ").trim()) + "\n\n";
 }

@@ -10,6 +10,14 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.5.1 · 2026-12-24
+
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo moved.** They now sit right under the last answer. Before, they sat above the message box, where other buttons could push them off the screen.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) A quote holds 80 characters at most, not 280, and leaves out link addresses. A reply adds less to the context.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Undo now also shows in a chat that Paseo had closed. Mira loads the chat first.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) If you undo twice in a row, Mira tells you to send a new message first. Before, it showed an internal error. The host of Paseo 0.22.4 cannot undo again before a new message.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The buttons passed on an Android emulator and the desktop layout. They are not tested on an iPhone.
+
 ## 1.5.0 · 2026-12-24
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply** and it opens in place. You see the command or the question, and you accept, deny or answer there. The chat stays closed. **Open chat** still takes you to it.

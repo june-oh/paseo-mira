@@ -240,6 +240,7 @@ export default {
 	"undoDoneOnly": "Undone. Your draft stayed as it was.",
 	"undoImages": "Attach the pictures again.",
 	"undoNone": "There is no message to undo.",
+	"undoTwice": "After an undo, send a new message before you undo again.",
 	"undoFailed": "Could not undo.",
 	"undoChanged": "A newer message arrived. Check it and try again."
 } as const;

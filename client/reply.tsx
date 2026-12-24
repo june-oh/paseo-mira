@@ -1,24 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { ComposerPill, Icon, ScrollView } from "@getpaseo/plugin/client/ui";
-import { useComposers, usePaseo, type PluginComposerPillItemProps, type PluginComposerPillPopoverProps } from "@getpaseo/plugin/client";
+import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
+import { useComposers, usePaseo } from "@getpaseo/plugin/client";
 import { parts, plain, withQuote } from "../shared/reply";
 import { useLabels } from "./i18n";
+import type { SheetProps } from "./underAnswer";
 
 const PAGE = 120;
 const ENOUGH = 8;
 
-/** Answer one message, or one part of it. Paseo has no slot on a message, so this sits above the message box. */
-export function Reply({ agentId, openPopover }: PluginComposerPillItemProps) {
-	const { t } = useLabels();
-	const [composer] = useComposers({ agentId });
-	return composer ? <ComposerPill icon="Reply" label={t("reply")} onPress={() => openPopover(Messages)} /> : null;
-}
-
 type Message = { key: string; mine: boolean; parts: string[] };
 type Page = Awaited<ReturnType<ReturnType<ReturnType<typeof usePaseo>["agents"]["ref"]>["timeline"]["refetch"]>>;
 
-function Messages({ agentId, theme, layout, close }: PluginComposerPillPopoverProps) {
+/** Answer one message, or one part of it. The newest answer starts open, because the button sits under it. */
+export function ReplySheet({ agentId, theme, layout, close }: SheetProps) {
 	const { t } = useLabels();
 	const paseo = usePaseo();
 	const [composer] = useComposers({ agentId });
@@ -50,6 +45,7 @@ function Messages({ agentId, theme, layout, close }: PluginComposerPillPopoverPr
 			}
 			if (!live.current) return;
 			setList(before => [...(from ? before : []), ...found.filter(item => !from || !before.some(old => old.key === item.key))]);
+			if (!from && found[0] && !found[0].mine && found[0].parts.length > 1) setOpen(found[0].key);
 			setOlder(cursor);
 			setState("ready");
 		} catch { if (live.current) setState("failed"); }

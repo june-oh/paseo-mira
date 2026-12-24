@@ -15,6 +15,7 @@ test("Code and cards show one line, and pictures show none", () => {
 test("A quote goes after the draft and leaves an empty line", () => {
   assert.equal(withQuote("", "안녕"), "> 안녕\n\n");
   assert.equal(withQuote("쓰던 글\n", "a\nb"), "쓰던 글\n\n> a b\n\n");
-  assert.equal(Array.from(withQuote("", "가".repeat(900))).length, 280 + 4);
+  assert.equal(Array.from(withQuote("", "가".repeat(900))).length, 80 + 4);
+  assert.equal(withQuote("", "[서버](http://localhost:4310/)"), "> 서버\n\n");
   assert.equal(plain("**굵게** `코드` [링크](https://a.b)"), "굵게 코드 링크");
 });

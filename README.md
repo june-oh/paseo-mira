@@ -15,8 +15,8 @@
 ## What's new in 1.5
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Approve and answer in the list.** Tap a row in **Approval** or **Needs reply**, and it opens in place.
-- **Reply to one message.** Pick a message, or a part of it, and quote it in the message box.
-- **Undo the last message from the message box.** Choose the chat only, or the chat and the files.
+- **Reply to one message.** Tap **Reply** under the last answer, and quote a message or a part of it.
+- **Undo the last message.** Tap **Undo** under the last answer. Choose the chat only, or the chat and the files.
 - **See what fills the context.** A button above the message box shows how full it is. Tap it for the parts.
 - **Speak a side question.** With [Live Dictation](https://github.com/june-oh/paseo-live-dictation) on desktop, the words appear while you speak.
 - **An icon for each chat.** Mira picks one from the first request. You can change it.
@@ -91,15 +91,15 @@ Pasted the wrong text on your phone? Tap the trash icon above the input and conf
 
 ## Reply, undo and check the context
 
-Three small buttons sit above the message box.
+**Reply** and **Undo** sit right under the last answer. **Context** sits above the message box.
 
-- **Reply** lists the messages of the chat. Tap one to quote it. A long message opens into its paragraphs, list items and table rows, so you can quote one part.
-- **Undo** takes back your last message, also while the answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box.
+- **Reply** lists the messages of the chat. Tap one to quote it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The quote holds 80 characters at most, so it adds little to the context.
+- **Undo** takes back your last message, also while the answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, send a new message before you undo again.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
-We tested the three buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
+We tested these buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
 
 ## Find the right chat for a draft
 

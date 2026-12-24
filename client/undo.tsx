@@ -1,20 +1,14 @@
 import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { ComposerPill, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
-import { useAgent, useComposers, useRpc, type PluginComposerPillItemProps, type PluginComposerPillPopoverProps } from "@getpaseo/plugin/client";
+import { useToast } from "@getpaseo/plugin/client/ui";
+import { useAgent, useComposers, useRpc } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
 import { undoPeek, undoRun, type UndoMode } from "../shared/undo";
 import { useLabels } from "./i18n";
+import type { SheetProps } from "./underAnswer";
 
-/** Paseo's own undo sits under your message, far above a long answer. This one stays by the message box. */
-export function Undo({ agentId, layout, openPopover }: PluginComposerPillItemProps) {
-	const { t } = useLabels();
-	const [composer] = useComposers({ agentId });
-	if (!composer || (layout.compact && composer.prompt)) return null;
-	return <ComposerPill icon="Undo2" label={t("undo")} onPress={() => openPopover(Confirm)} />;
-}
-
-function Confirm({ agentId, host, theme, layout, close }: PluginComposerPillPopoverProps) {
+/** Asks before it undoes your last message. */
+export function UndoSheet({ agentId, host, theme, close }: SheetProps) {
 	const { t } = useLabels();
 	const toast = useToast();
 	const [composer] = useComposers({ agentId });
@@ -40,7 +34,8 @@ function Confirm({ agentId, host, theme, layout, close }: PluginComposerPillPopo
 		try {
 			const { result, error } = await undo({ agentId, messageId: message.messageId, mode });
 			if (result !== "done") {
-				setProblem(result === "changed" ? t("undoChanged") : error ? t("undoFailed") + " " + error : t("undoFailed"));
+				// An undo gives the messages before it new ids that the host does not follow (Paseo 0.22.4).
+				setProblem(result === "changed" ? t("undoChanged") : error?.includes("not in the tracked conversation") ? t("undoTwice") : error ? t("undoFailed") + " " + error : t("undoFailed"));
 				if (result === "changed") void target.refetch();
 				return;
 			}
@@ -56,19 +51,17 @@ function Confirm({ agentId, host, theme, layout, close }: PluginComposerPillPopo
 
 	if (target.isLoading) return <View style={{ minHeight: 96, justifyContent: "center" }}><ActivityIndicator color={c.foregroundMuted} /></View>;
 	if (!target.data) return <Text style={{ ...note, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 24 }}>{t(target.isError ? "undoFailed" : "undoNone")}</Text>;
-	return <ScrollView style={{ maxHeight: layout.compact ? 520 : 420 }}>
-		<View style={{ paddingHorizontal: 12, paddingTop: 4, paddingBottom: 20, gap: 14 }}>
-			<View style={{ backgroundColor: c.surface2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 }}>
-				<Text numberOfLines={4} style={{ color: c.foreground, fontSize: 15, lineHeight: 21 }}>{target.data.text.trim() || "…"}</Text>
-			</View>
-			<Text style={note}>{t("undoNote")}{running ? " " + t("undoRunning") : ""}</Text>
-			{target.data.modes.map(mode => <Pressable key={mode} accessibilityRole="button" disabled={busy !== null} onPress={() => void run(mode)}
-				style={({ pressed }) => ({ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
-					backgroundColor: pressed ? c.surface2 : undefined, opacity: busy && busy !== mode ? 0.5 : 1 })}>
-				{busy === mode && <ActivityIndicator size="small" color={danger} />}
-				<Text style={{ color: danger, fontSize: 15, fontWeight: "600" }}>{busy === mode ? t("undoWorking") : t(mode === "both" ? "undoBoth" : "undoChat")}</Text>
-			</Pressable>)}
-			{problem && <Text accessibilityLiveRegion="polite" style={{ ...note, color: danger }}>{problem}</Text>}
+	return <View style={{ paddingHorizontal: 12, paddingTop: 4, paddingBottom: 12, gap: 14 }}>
+		<View style={{ backgroundColor: c.surface2, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 }}>
+			<Text numberOfLines={4} style={{ color: c.foreground, fontSize: 15, lineHeight: 21 }}>{target.data.text.trim() || "…"}</Text>
 		</View>
-	</ScrollView>;
+		<Text style={note}>{t("undoNote")}{running ? " " + t("undoRunning") : ""}</Text>
+		{target.data.modes.map(mode => <Pressable key={mode} accessibilityRole="button" disabled={busy !== null} onPress={() => void run(mode)}
+			style={({ pressed }) => ({ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.border, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
+				backgroundColor: pressed ? c.surface2 : undefined, opacity: busy && busy !== mode ? 0.5 : 1 })}>
+			{busy === mode && <ActivityIndicator size="small" color={danger} />}
+			<Text style={{ color: danger, fontSize: 15, fontWeight: "600" }}>{busy === mode ? t("undoWorking") : t(mode === "both" ? "undoBoth" : "undoChat")}</Text>
+		</Pressable>)}
+		{problem && <Text accessibilityLiveRegion="polite" style={{ ...note, color: danger }}>{problem}</Text>}
+	</View>;
 }

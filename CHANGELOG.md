@@ -10,6 +10,10 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.6.2 · 2026-12-24
+
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Right-click Reply on a computer.** It opens the list to pick one part or an older message, the same as press and hold on a phone.
+
 ## 1.6.1 · 2026-12-24
 
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Reply** has a corner arrow now. The old arrow looked almost the same as the one of **Undo**.

@@ -19,7 +19,7 @@ Mira follows one rule: it looks and works like a part of Paseo. We build each fe
 ## What's new in 1.6
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them.
-- **Reply to one message.** Tap **Reply** under an answer to attach it to your message. Press and hold to quote one part.
+- **Reply to one message.** Tap **Reply** under an answer to attach it to your message. Press and hold, or right-click, to quote one part.
 - **Undo from any answer.** Tap **Undo** under it. Choose the chat only, or the chat and the files.
 - **Attach an answer from another chat.** Tap + in the message box, then **Reply**.
 
@@ -90,6 +90,8 @@ Swipe **from left to right (→)** or hold a row to reveal actions on its left e
 - **Workspace** · Tap **+** and choose a model to start an empty chat. You can also pin or unpin the workspace, change its icon or archive it.
 - **Chat** · Copy the title, copy the agent ID or archive the chat.
 
+On a computer, right-click the row. The menu of Paseo opens with **Rename from chat** added. To change an icon, click it.
+
 Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
 
 Swipe left across an open row to close its menu. With the menu closed, swipe left to dismiss the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
@@ -102,7 +104,7 @@ Pasted the wrong text on your phone? Tap the trash icon above the input and conf
 
 **Reply** and **Undo** sit under each answer. **Context** sits above the message box.
 
-- **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
+- **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it on a phone, or right-click it on a computer. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
 - **Undo** takes back the message before that answer, and everything after it. It tells you how many messages go. It also works while an answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 

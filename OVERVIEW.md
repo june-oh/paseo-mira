@@ -2,6 +2,8 @@ Mira adds icons and service badges to the Paseo sidebar. Two workspaces can both
 
 *¡Mira!* is Spanish for "Look!". Mira shows you which chat needs you, and which one is done.
 
+Mira follows one rule: it looks and works like a part of Paseo. We build each feature to be as easy on a phone as on a computer, and to do the same thing on both.
+
 ## Find a workspace by its tools
 
 Select a workspace to expand its chats. Mira shows the only open chat by title and opens it directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.

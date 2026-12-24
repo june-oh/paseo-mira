@@ -10,6 +10,8 @@
 
 *¡Mira!* is Spanish for "Look!". Mira shows you which chat needs you, and which one is done. Paseo is a Spanish word too. It means a walk.
 
+Mira follows one rule: it looks and works like a part of Paseo. We build each feature to be as easy on a phone as on a computer, and to do the same thing on both.
+
 [![Mira for Paseo tour. Recent keeps the chat you wrote in first, approvals and results get their own tabs, service badges tell Research workspaces apart and pinned plugins stay visible.](docs/mira-tour.webp)](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4)
 
 [Watch with sound · 26 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)

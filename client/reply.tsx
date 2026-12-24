@@ -78,7 +78,7 @@ export function ReplySheet({ agentId, host, theme, layout, row, close }: SheetPr
 							<Text style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 16 }}>{t(message.mine ? "replyMine" : "replyAnswer")}</Text>
 							<Text numberOfLines={shown ? 1 : 2} style={{ color: shown ? c.foregroundMuted : c.foreground, fontSize: 15, lineHeight: 21 }}>{plain(message.parts.slice(0, 3).join(" "))}</Text>
 						</View>
-						<Icon name={many ? shown ? "ChevronUp" : "ChevronDown" : "Reply"} size={18} color={c.foregroundMuted} />
+						<Icon name={many ? shown ? "ChevronUp" : "ChevronDown" : "CornerDownRight"} size={18} color={c.foregroundMuted} />
 					</Pressable>
 					{shown && <View style={{ paddingBottom: 8 }}>
 						{message.parts.map((part, at) => <Pressable key={at} accessibilityRole="button" onPress={() => quote(part, message.mine)}

@@ -12,7 +12,7 @@ import { useLabels } from "./i18n";
 export type SheetProps = Pick<PluginChatFooterItemProps, "agentId" | "host" | "theme" | "layout"> & { row?: AnswerRow; close(): void };
 
 const BUTTONS: { key: "reply" | "undo"; icon: string; Sheet: ComponentType<SheetProps> }[] = [
-	{ key: "reply", icon: "Reply", Sheet: ReplySheet },
+	{ key: "reply", icon: "CornerDownRight", Sheet: ReplySheet },
 	{ key: "undo", icon: "Undo2", Sheet: UndoSheet },
 ];
 

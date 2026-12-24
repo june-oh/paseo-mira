@@ -35,7 +35,7 @@ export default function contribute(client: PluginClientContext) {
 		removers.push(client.addChatFooterItem({ id: "under-answer", Component: UnderAnswer }), client.addChatFooterItem({ id: "focus-on-return", Component: FocusOnReturn }));
 	}
 	if (client.addAttachmentSource) removers.push(client.addAttachmentSource({
-		id: REPLY_SOURCE, title: messages.message("reply"), icon: "Reply", pickerTitle: messages.message("replyPick"), searchPlaceholder: messages.message("findChat"), search: replySearch,
+		id: REPLY_SOURCE, title: messages.message("reply"), icon: "CornerDownRight", pickerTitle: messages.message("replyPick"), searchPlaceholder: messages.message("findChat"), search: replySearch,
 	}));
 	if (client.addTimelineRenderer) removers.push(client.addTimelineRenderer({ kind: ANSWER_ROW, version: 1, schema: answerRow, Component: AnswerButtons }));
 	if (client.addSidebarHeaderItem) {

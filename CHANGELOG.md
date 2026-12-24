@@ -10,6 +10,10 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.6.1 · 2026-12-24
+
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Reply** has a corner arrow now. The old arrow looked almost the same as the one of **Undo**.
+
 ## 1.6.0 · 2026-12-24
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them. **Reply** now attaches that answer to your message, like a file. Before, it typed the quote into the message box. Press and hold to pick one part or an older message. **Undo** goes back to before the message of that answer, and tells you how many later messages go with it.

@@ -50,6 +50,9 @@ const terms = new Map([
 	["소셜", "social"],
 	["일상", "life"],
 	["검색·웹브라우저", "browser"],
+	["기본", "tabBasic"],
+	["앱·클라우드", "tabApps"],
+	["디자인·미디어", "tabDesign"],
 ] as const);
 
 export function useLabels() {

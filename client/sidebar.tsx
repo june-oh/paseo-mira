@@ -2,6 +2,7 @@ import { RowGesture } from "./rowGesture";
 import { displayTitle, matchesTask, sidebarTitle } from "../shared/tasks";
 import { useLabels, suggestionError, type Translate } from "./i18n";
 import { findMarks } from "./findMarks";
+import { LOGO_TABS, WORK_GROUPS, WORK_TAB, onePerDrawing, tabOf } from "../shared/iconTabs";
 import { OrderedList } from "./order";
 import { markBox, markPalette, themeSvg, markPaletteForLogo } from "./marks";
 import { topics } from "../shared/topics";
@@ -189,6 +190,16 @@ function Chip({ on, label, onPress, theme, children }: { on: boolean; label: str
 	);
 }
 
+const workDrawing = (key: string) => {
+	const [kind, name] = key.split(":", 2);
+	return (kind === "cat" ? CATEGORIES[name]?.icon : topics.find((topic) => topic.name === name)?.icon) ?? key;
+};
+// The services page has no work icons, so it opens on the first service in use.
+function serviceTab(brands: string[]) {
+	const tab = tabOf(brands.length ? "brand:" + brands[0] : null, SERVICE_GROUPS);
+	return tab === WORK_TAB ? Object.keys(LOGO_TABS)[0] : tab;
+}
+
 function toggle(list: string[], value: string): string[] {
 	return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
@@ -206,10 +217,10 @@ const ServiceMark = memo(function ServiceMark({ slug, selected, choose, hint, th
 	return <Pressable accessibilityRole="button" accessibilityLabel={item.label} accessibilityState={{ selected }}
 		onHoverIn={() => hint(item.label)} onHoverOut={() => hint("")} onFocus={() => hint(item.label)} onBlur={() => hint("")}
 		onPress={() => choose(slug)}
-		style={{ width: 33, height: 33, alignItems: "center", justifyContent: "center", borderRadius: 8, borderWidth: 2,
+		style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 9, borderWidth: 2,
 			borderColor: selected ? theme.colors.accent : "transparent", backgroundColor: selected ? theme.colors.surface2 : "transparent" }}>
-		<View style={{ width: 25, height: 25, borderRadius: 6, backgroundColor: item.own ? "#ffffff" : logoBacking(item.svg), alignItems: "center", justifyContent: "center" }}>
-			<Icon icon={{ svg: item.svg }} size={17} color="#202124" />
+		<View style={{ width: 28, height: 28, borderRadius: 7, backgroundColor: item.own ? "#ffffff" : logoBacking(item.svg), alignItems: "center", justifyContent: "center" }}>
+			<Icon icon={{ svg: item.svg }} size={19} color="#202124" />
 		</View>
 	</Pressable>;
 });
@@ -230,7 +241,7 @@ function IconPicker({
 	theme: Theme;
 	onClose: () => void;
 }) {
-	const { t, term, locale } = useLabels();
+	const { t, term } = useLabels();
 	const paseo = usePaseo();
 	const toast = useToast();
 	const [icon, setIcon] = useState<string | null>(initial.icon);
@@ -238,11 +249,26 @@ function IconPicker({
 	const [brand, setBrand] = useState<string[]>(initial.brand);
 	const [page, setPage] = useState<"icon" | "category" | "service">("icon");
 	const [search, setSearch] = useState("");
-	const [filter, setFilter] = useState("");
+	const [tab, setTab] = useState(() => tabOf(initial.icon, SERVICE_GROUPS));
 	const [hint, setHint] = useState("");
 	const query = search.trim();
 	const matchingTasks = CATEGORY_NAMES.filter(name => matchesTask(name, query));
-	const logos = useMemo(() => findMarks(SERVICE_GROUPS, BRANDS, filter, query, term), [filter, query, t]);
+	const tabs = page === "icon" ? [WORK_TAB, ...Object.keys(LOGO_TABS)] : Object.keys(LOGO_TABS);
+	// A search looks through every capsule.
+	const sections = useMemo(() => {
+		const marks = new Set(query ? findMarks(SERVICE_GROUPS, BRANDS, "", query, term) : []);
+		const logos = (query ? Object.keys(SERVICE_GROUPS) : LOGO_TABS[tab] ?? [])
+			.map((name) => ({ id: "logo:" + name, name, keys: SERVICE_GROUPS[name].filter((slug) => !query || marks.has(slug)).map((slug) => "brand:" + slug) }));
+		const work = page !== "icon" || (!query && tab !== WORK_TAB) ? [] : Object.entries(WORK_GROUPS).map(([name, keys]) => ({
+			id: "work:" + name, name,
+			keys: onePerDrawing(keys.filter((key) => {
+				const label = key.slice(key.indexOf(":") + 1);
+				return !query || matchesTask(label, query) || term(label).toLowerCase().includes(query.toLowerCase());
+			}), workDrawing, initial.icon),
+		}));
+		return [...work, ...logos].filter(({ keys }) => keys.length);
+	}, [tab, query, page, t, initial.icon]);
+	const found = sections.flatMap(({ keys }) => keys);
 	const choose = useCallback((slug: string) => {
 		if (page === "icon") setIcon((old) => old === "brand:" + slug ? null : "brand:" + slug);
 		else setBrand((list) => list.some((b) => b.toLowerCase() === slug) ? list.filter((b) => b.toLowerCase() !== slug) : [...list, slug]);
@@ -305,9 +331,9 @@ function IconPicker({
 				accessibilityLabel={`${term(name)} ${t("icon")}`}
 				accessibilityState={{ selected: on }}
 				onHoverIn={() => setHint(name)} onHoverOut={() => setHint("")} onPress={() => setIcon(on ? null : key)}
-				style={{ width: 33, height: 33, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: on ? theme.colors.accent : "transparent" }}
+				style={{ width: 40, height: 40, borderRadius: 9, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: on ? theme.colors.accent : "transparent" }}
 			>
-				<IconTile choice={choice} size={24} theme={theme} />
+				<IconTile choice={choice} size={28} theme={theme} />
 			</Pressable>
 		);
 	};
@@ -342,7 +368,7 @@ function IconPicker({
 				{!chat && <View style={{ flexDirection: "row", gap: 4, padding: 3, borderRadius: 9, backgroundColor: theme.colors.surface1 }}>
 					{(["icon", "category", "service"] as const).map((id, i) => (
 						<Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: page === id }}
-							onPress={() => { setPage(id); setSearch(""); setFilter(""); setHint(""); }}
+							onPress={() => { setPage(id); setSearch(""); setHint(""); setTab(id === "service" ? serviceTab(brand) : tabOf(icon, SERVICE_GROUPS)); }}
 							style={{ flex: 1, paddingVertical: 9, alignItems: "center", borderRadius: 7, backgroundColor: page === id ? theme.colors.surface2 : "transparent" }}>
 							<Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: page === id ? theme.colors.foreground : theme.colors.foregroundMuted }}>
 								{[t("primary"), `${t("categories")} ${category.length}`, `${t("services")} ${brand.length}`][i]}
@@ -351,7 +377,7 @@ function IconPicker({
 					))}
 				</View>}
 					<View style={{ flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: theme.colors.border, borderRadius: 7 }}>
-					<TextInput value={search} onChangeText={(text) => { setSearch(text); setFilter(""); }} placeholder={page === "category" ? t("categories") + " · " + t("search") : t("search") + "   C++, PyTorch, CUDA, Claude…"} accessibilityLabel={t("search")}
+					<TextInput value={search} onChangeText={setSearch} placeholder={page === "category" ? t("categories") + " · " + t("search") : t("search") + "   C++, PyTorch, CUDA, Claude…"} accessibilityLabel={t("search")}
 						placeholderTextColor={theme.colors.foregroundMuted} style={{ flex: 1, minWidth: 0, minHeight: 32, paddingHorizontal: 10, borderWidth: 0, color: theme.colors.foreground, fontSize: 13 }} />
 					{search.length > 0 && <Pressable accessibilityRole="button" accessibilityLabel={t("clear")} onPress={() => { setSearch(""); setHint(""); }}
 						style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}>
@@ -364,12 +390,15 @@ function IconPicker({
 					</Chip>)}
 				{!matchingTasks.length && <Text style={label}>{t("empty")}</Text>}
 				</View></ScrollView> : <>
-					<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
-						{["", ...Object.keys(SERVICE_GROUPS)].map((name) => <Pressable key={name} accessibilityRole="button"
-							accessibilityState={{ selected: filter === name }} onPress={() => { setFilter(filter === name ? "" : name); setHint(""); }}
-							style={{ borderRadius: 12, minHeight: 24, justifyContent: "center", paddingHorizontal: locale === "zh-CN" ? 4 : 6, backgroundColor: filter === name ? theme.colors.accent : theme.colors.surface2 }}>
-							<Text style={{ fontSize: 11, color: filter === name ? theme.colors.accentForeground : theme.colors.foreground }}>{term(name) || t("all")}</Text>
-						</Pressable>)}
+					<View accessibilityRole="tablist" style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+						{tabs.map((name) => {
+							const on = !query && tab === name;
+							return <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: on }}
+								onPress={() => { setTab(name); setSearch(""); setHint(""); }}
+								style={{ height: 30, justifyContent: "center", paddingHorizontal: 12, borderRadius: 15, backgroundColor: on ? theme.colors.accent : theme.colors.surface2 }}>
+								<Text style={{ fontSize: 12, fontWeight: "600", color: on ? theme.colors.accentForeground : theme.colors.foreground }}>{term(name)}</Text>
+							</Pressable>;
+						})}
 					</View>
 					{page === "service" && brand.length > 0 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
 						{brand.map((slug) => <Chip key={slug} on label={brandOf(slug)?.label ?? slug} theme={theme} onPress={() => setBrand((list) => toggle(list, slug))}>
@@ -377,24 +406,26 @@ function IconPicker({
 						</Chip>)}
 					</View>}
 					<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-						<Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.colors.foreground }}>{term(hint) || (query && logos.length === 1 ? BRANDS[logos[0]].label : "") ||
+						<Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: theme.colors.foreground }}>{term(hint) || (query && found.length === 1 ? BRANDS[found[0].slice(6)]?.label ?? "" : "") ||
 							(page === "icon" ? t("primary") + " · " + (icon?.startsWith("brand:") ? brandOf(icon.slice(6))?.label : term(icon?.split(":")[1] ?? "") || t("auto")) : t("multiple"))}</Text>
-						<Text style={{ fontSize: 11, color: theme.colors.foregroundMuted }}>{term(filter) || t("all")} · {logos.length}</Text>
+						{page === "icon" && <Pressable accessibilityRole="button" accessibilityLabel={t("chooseAuto")} accessibilityState={{ selected: icon === null }} onPress={() => setIcon(null)}
+							style={{ height: 28, justifyContent: "center", paddingHorizontal: 11, borderRadius: 14, borderWidth: 1, borderColor: icon === null ? theme.colors.accent : theme.colors.border, backgroundColor: icon === null ? theme.colors.surface2 : "transparent" }}>
+							<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("auto")}</Text>
+						</Pressable>}
 					</View>
-					<ScrollView key={filter + ":" + query + page} style={{ height: 278, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingRight: 5 }}>
-						{page === "icon" && !query && !filter && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2, paddingBottom: 7, borderBottomWidth: 1, borderColor: theme.colors.border }}>
-							<Pressable accessibilityRole="button" accessibilityLabel={t("chooseAuto")} accessibilityState={{ selected: icon === null }} onPress={() => setIcon(null)}
-								style={{ height: 33, paddingHorizontal: 8, borderRadius: 8, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: icon === null ? theme.colors.accent : theme.colors.border }}>
-								<Text style={{ fontSize: 12, color: theme.colors.foreground }}>{t("auto")}</Text>
-							</Pressable>
-							{topics.map(({ name }) => tileButton(`topic:${name}`, { kind: "topic", name }, term(name)))}
-							{CATEGORY_NAMES.map((name) => tileButton(`cat:${name}`, { kind: "cat", name }, term(name)))}
-						</View>}
-						{logos.length === 0 && <Text style={label}>{t("empty")}</Text>}
-						<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
-							{logos.map((slug) => <ServiceMark key={slug} slug={slug} theme={theme} hint={setHint} choose={choose}
-								selected={page === "icon" ? icon === "brand:" + slug : brand.some((b) => b.toLowerCase() === slug)} />)}
-						</View>
+					<ScrollView key={tab + ":" + query + page} style={{ height: 278, flexGrow: 0 }} contentContainerStyle={{ gap: 12, paddingRight: 5 }}>
+						{!sections.length && <Text style={label}>{t("empty")}</Text>}
+						{sections.map(({ id: section, name, keys }) => <View key={section} style={{ gap: 4 }}>
+							<Text accessibilityRole="header" style={{ fontSize: 11, fontWeight: "600", color: theme.colors.foregroundMuted }}>{term(name)}</Text>
+							<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 2 }}>
+								{keys.map((key) => {
+									const [kind, id] = key.split(":", 2);
+									if (kind !== "brand") return tileButton(key, { kind: kind as "topic" | "cat", name: id }, id);
+									return <ServiceMark key={key} slug={id} theme={theme} hint={setHint} choose={choose}
+										selected={page === "icon" ? icon === key : brand.some((b) => b.toLowerCase() === id)} />;
+								})}
+							</View>
+						</View>)}
 					</ScrollView>
 				</>}
 				<View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>

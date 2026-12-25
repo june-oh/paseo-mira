@@ -12,7 +12,7 @@ Two workspaces can both say **Research**. The arXiv badge tells you where you le
 
 Select a workspace to expand its chats. Mira shows the only open chat by title and opens it directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
 
-Select a workspace icon to choose a topic, category or service logo. Search 306 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
+Select a workspace icon to choose a topic, category or service logo. The icons are in seven capsule tabs. Tap a tab to see its groups, or search all tabs at once. There are 306 logos. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
 
 ## Swipe right for actions on iOS and Android
 

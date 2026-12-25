@@ -12,6 +12,8 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 
 ## 1.7.2 · 2026-12-25
 
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **The icon picker has capsule tabs.** Before, it showed all icons at once. Now you tap Basics, AI, Dev, Apps & cloud, Work, Design & media or Everyday, and each tab shows its icons under short titles. The picker opens on the tab of the icon in use. The icons are larger, and work icons with the same drawing show once.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The search in the picker now finds topic and category icons too, not only logos. **Auto** stays in view on each tab.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **The Sass, Vue and Tauri logos are back, in their original colors.** Mira shows the files of the owners on a white tile and does not change their colors. The Dify logo now works the same way.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The Sass, Vue and Tauri logos are not for commercial use. The [list of logos](licenses/LOGOS.md) explains it.
 

@@ -41,6 +41,13 @@ export function rankedModels(providers: Provider[]) {
 
 // Quickest replies in an open chat, measured December 2026. The lightest model is not the quickest.
 const QUICK = [["claude", "claude-sonnet-5-6", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "off"]];
+const effortOf = (model: string) => QUICK.find(row => row[1] === model)?.[2] ?? null;
+
+/** The lightest model, for a chat that starts over. */
+export function lightModel(ranked: ReturnType<typeof rankedModels>) {
+	return ranked[0] ? { model: ranked[0].model, thinking: effortOf(ranked[0].model) } : null;
+}
+
 export function quickModel(ranked: ReturnType<typeof rankedModels>) {
 	for (const [provider, model, thinking] of QUICK) {
 		const found = ranked.find(m => m.provider === provider && m.model === model);
@@ -51,9 +58,16 @@ export function quickModel(ranked: ReturnType<typeof rankedModels>) {
 
 type Setting = { model: string; thinking: string | null };
 // What the open side chat should run for the next question, and what to return to when the rabbit is off.
-export function planModel({ fast, now, quick, back, picked }: {
-	fast: boolean; now: Setting; quick: Setting | null; back: Setting | null; picked: string;
+// `cold` means the model has forgotten the chat. It is read again at full price then, so the chat starts over on the
+// light model. While the chat goes on, a model and an effort that the user picked there stay.
+export function planModel({ fast, now, quick, back, picked, light = null, cold = false }: {
+	fast: boolean; now: Setting; quick: Setting | null; back: Setting | null; picked: string; light?: Setting | null; cold?: boolean;
 }): { to: Setting | null; back: Setting | null } {
+	if (cold) {
+		const to = fast ? quick : picked ? { model: picked, thinking: effortOf(picked) } : light;
+		// The way back is for a chat that goes on, so it ends here.
+		if (to) return { to: to.model === now.model && (!to.thinking || to.thinking === now.thinking) ? null : to, back: null };
+	}
 	if (fast) {
 		if (!quick || now.model === quick.model) return { to: null, back };
 		return { to: { model: quick.model, thinking: quick.thinking }, back: { model: now.model, thinking: now.thinking } };
@@ -137,4 +151,10 @@ export function chatChoices<T extends {provider:string; model:string; label:stri
 		seen.add(item.provider);
 	}
 	return first.concat(rest);
+}
+
+/** The answer as plain running text, for the few lines that show before the user opens it. */
+export function gist(text: string) {
+	return text.replace(/```\w*\n?/g, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, "")
+		.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
 }

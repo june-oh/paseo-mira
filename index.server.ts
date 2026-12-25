@@ -291,7 +291,7 @@ export default function contribute(server: PluginServerContext) {
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));
-	server.handle(btwOpen, async ({ fresh, title }, { paseo }) => btwChat(paseo, await read(), title, fresh));
+	server.handle(btwOpen, async ({ fresh, title, busy }, { paseo }) => btwChat(paseo, await read(), title, fresh, busy));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
 		if (!title) throw new Error("RADAR_noTitle");

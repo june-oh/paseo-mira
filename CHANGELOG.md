@@ -10,6 +10,14 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.7.0 · 2026-12-25
+
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Ask again while an answer is on its way.** A side question moves up into its own line, and the box is free at once. The mark on the line hops until the answer is there. Then you see the first three lines. Tap to read the rest, or X to remove it. Before, the box stayed open and locked until the answer came.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **A side chat that rested starts on the light model again.** When the prompt cache is gone, the whole chat is read again anyway. The next question then uses the quick model at low effort, or the side question model from the settings. While the chat goes on, the model and effort that you picked stay. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) The effort of the quick model no longer stays on high forever after you raise it once.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Questions that overlap use more than one side chat. Mira uses those chats again later.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Tested in the phone layout of the web app. Not tested on an iPhone.
+
 ## 1.6.1 · 2026-12-24
 
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Reply** has a corner arrow now. The old arrow looked almost the same as the one of **Undo**.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick, planModel, quickModel } from "../shared/routing.ts";
+import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick, planModel, lightModel, quickModel, gist } from "../shared/routing.ts";
 
 test("explicit sizes and light tiers outrank unknowns, ignoring 1M context", () => {
   const models = ["opus[1m]", "test-70B", "haiku", "unknown", "test-1.5B", "nano", "test-7B", "test-0.5B"].map(id=>({id,label:id}));
@@ -103,4 +103,20 @@ test("the rabbit changes the model per question and finds its way back", () => {
   assert.deepEqual(plan({now:{model:"haiku",thinking:null},back:opus}),{to:null,back:null});
   assert.deepEqual(plan({fast:true,quick:null}),{to:null,back:null});
   assert.deepEqual(plan({now:quick,picked:"opus"}),{to:{model:"opus",thinking:null},back:null});
+});
+
+test("after the cache is gone the side chat starts over on the light model", () => {
+  const quick={model:"claude-sonnet-5-6",thinking:"low"}, high={model:"claude-sonnet-5-6",thinking:"high"}, light={model:"claude-haiku-5-5",thinking:"off"}, opus={model:"opus",thinking:"medium"};
+  const plan=(over)=>planModel({fast:true,now:high,quick,back:null,picked:"",light,cold:true,...over});
+  assert.deepEqual(plan({}),{to:quick,back:null});
+  assert.deepEqual(plan({cold:false}),{to:null,back:null});
+  assert.deepEqual(plan({now:quick,back:opus}),{to:null,back:null});
+  assert.deepEqual(plan({fast:false,now:quick,back:opus}),{to:light,back:null});
+  assert.deepEqual(plan({fast:false,picked:"claude-sonnet-5-6"}),{to:quick,back:null});
+  assert.deepEqual(plan({fast:false,now:opus,picked:"opus"}),{to:null,back:null});
+  assert.deepEqual(lightModel([{provider:"claude",model:"claude-haiku-5-5",label:"H"}]),light);
+});
+
+test("the short view of an answer is plain text", () => {
+  assert.equal(gist("## 답\n\n- **하나** 와 `둘`\n- [셋](https://a.b/c)\n\n2 * 3 = 6, snake_case"), "답 하나 와 둘 셋 2 * 3 = 6, snake_case");
 });

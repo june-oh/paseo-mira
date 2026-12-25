@@ -80,6 +80,7 @@ export const retitleRaw = defineRpc({
 
 export const btwOpen = defineRpc({
 	name: "btw.open",
-	input: z.object({ fresh: z.boolean().default(false), title: z.string().trim().min(1).max(60) }),
-	output: z.object({ agentId: z.string(), createdAt: z.string(), provider: z.string(), previousId: z.string().nullable() }),
+	// `busy` names the side chats that this box still waits for.
+	input: z.object({ fresh: z.boolean().default(false), title: z.string().trim().min(1).max(60), busy: z.array(z.string().max(100)).max(50).default([]) }),
+	output: z.object({ agentId: z.string(), createdAt: z.string(), provider: z.string(), previousId: z.string().nullable(), cold: z.boolean() }),
 });

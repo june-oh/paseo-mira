@@ -37,13 +37,13 @@ test("a growing field stays above the keyboard on every new line", async () => {
   for (const height of [60, 78, 96, 114]) {
     box.height = height;
     hook.onLayout();
-    await wait(60);
+    await wait(480);
     assert.ok(box.y + box.height <= 492, `${height} stays above the keyboard`);
   }
 
   // The suggestion bar opens, then the keyboard closes.
   heard.keyboardDidChangeFrame({ endCoordinates: { screenY: 456 } });
-  await wait(340);
+  await wait(480);
   assert.equal(box.y + box.height, 428);
   heard.keyboardDidChangeFrame({ endCoordinates: { screenY: 800 } });
   hook.onLayout();
@@ -54,4 +54,18 @@ test("a growing field stays above the keyboard on every new line", async () => {
 test("a slightly taller first line fits the resting height of the field", () => {
   const style = inputStyle(true, true);
   for (const line of [17, 18, 20, 22]) assert.ok(style.paddingTop + line + style.paddingBottom <= style.minHeight);
+});
+
+test("a row that arrives while the list glides does not move it twice", async () => {
+  const moves = [];
+  let y = 600;
+  const hook = useReveal(by => { moves.push(by); setTimeout(() => { y -= by; }, 250); });
+  hook.field.current = { measureInWindow: done => done(0, y, 300, 42) };
+  hook.typing.current = true;
+  heard.keyboardDidShow({ endCoordinates: { screenY: 500 } });
+  await wait(330);
+  hook.onLayout();
+  await wait(600);
+  assert.equal(moves.length, 1);
+  assert.equal(y + 42, 472);
 });

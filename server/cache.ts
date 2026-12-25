@@ -7,6 +7,8 @@ const MINUTE = 60_000;
 // model costs nothing extra. Claude Code writes the real time into its log, so that wins over this list.
 const KEPT: Record<string, number> = { claude: 60 * MINUTE, codex: 30 * MINUTE };
 const UNKNOWN = 60 * MINUTE;
+// A question needs a moment to reach the model, so a cache about to end counts as gone.
+const MARGIN = 30_000;
 const TAIL = 512 * 1024;
 
 type Entry = {
@@ -48,7 +50,7 @@ async function tail(session: string, root = join(process.env.CLAUDE_CONFIG_DIR?.
 	return null;
 }
 
-type Chat = { provider: string; status: string; updatedAt?: string | null; persistence?: { provider: string; sessionId: string } | null };
+type Chat = { provider: string; status: string; lastUserMessageAt?: string | null; persistence?: { provider: string; sessionId: string } | null };
 
 /** True when the model has forgotten the chat, so a lighter model can take over at no extra cost. */
 export async function isCold(chat: Chat, now = Date.now(), read: (session: string) => Promise<string[] | null> = tail) {
@@ -56,7 +58,7 @@ export async function isCold(chat: Chat, now = Date.now(), read: (session: strin
 	const session = chat.persistence;
 	const log = session?.provider === "claude" && /^[0-9a-f-]{36}$/i.test(session.sessionId)
 		? lastCache(await read(session.sessionId).catch(() => null) ?? []) : null;
-	const at = log?.at ?? Date.parse(chat.updatedAt ?? "");
+	const at = log?.at ?? Date.parse(chat.lastUserMessageAt ?? "");
 	if (!Number.isFinite(at)) return false;
-	return now - at > (log?.kept ?? KEPT[session?.provider ?? chat.provider] ?? UNKNOWN);
+	return now - at > (log?.kept ?? KEPT[session?.provider ?? chat.provider] ?? UNKNOWN) - MARGIN;
 }

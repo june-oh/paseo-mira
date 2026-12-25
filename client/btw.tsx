@@ -14,7 +14,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	phone: boolean;
 	onTyping?: (typing: boolean) => void;
 	// Phones only. Reports how far the keyboard hides the field, so the list moves just that much.
-	onCovered?: (by: number) => void;
+	onCovered?: (by: number, top: number) => void;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 }) {
 	const { t } = useLabels();

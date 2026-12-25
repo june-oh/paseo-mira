@@ -108,12 +108,14 @@ test("the rabbit changes the model per question and finds its way back", () => {
 test("after the cache is gone the side chat starts over on the light model", () => {
   const quick={model:"claude-sonnet-5-6",thinking:"low"}, high={model:"claude-sonnet-5-6",thinking:"high"}, light={model:"claude-haiku-5-5",thinking:"off"}, opus={model:"opus",thinking:"medium"};
   const plan=(over)=>planModel({fast:true,now:high,quick,back:null,picked:"",light,cold:true,...over});
-  assert.deepEqual(plan({}),{to:quick,back:null});
+  assert.deepEqual(plan({}),{to:quick,back:light});
   assert.deepEqual(plan({cold:false}),{to:null,back:null});
-  assert.deepEqual(plan({now:quick,back:opus}),{to:null,back:null});
+  assert.deepEqual(plan({now:quick,back:opus}),{to:null,back:light});
   assert.deepEqual(plan({fast:false,now:quick,back:opus}),{to:light,back:null});
   assert.deepEqual(plan({fast:false,picked:"claude-sonnet-5-6"}),{to:quick,back:null});
   assert.deepEqual(plan({fast:false,now:opus,picked:"opus"}),{to:null,back:null});
+  // The rabbit goes off in the next question, while the chat is still warm.
+  assert.deepEqual(plan({fast:false,cold:false,now:quick,back:light}),{to:light,back:null});
   assert.deepEqual(lightModel([{provider:"claude",model:"claude-haiku-5-5",label:"H"}]),light);
 });
 

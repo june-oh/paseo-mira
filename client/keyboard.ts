@@ -6,11 +6,13 @@ import { Dimensions, Keyboard, Platform, type View } from "react-native";
 const NEAR = 8;
 const SPARE = 28;
 
-// The phone drawer does not move for the keyboard. Report how far the keyboard hides a field.
-export function useReveal(onCovered?: (by: number) => void) {
+// The phone drawer does not move for the keyboard. Report how far the keyboard hides a field, and where the field starts.
+export function useReveal(onCovered?: (by: number, top: number) => void) {
 	const field = useRef<View>(null);
 	const typing = useRef(false);
 	const top = useRef<number | null>(null);
+	// The list glides for a moment. A measure on the way would move it a second time.
+	const still = useRef(0);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	// Measure after the keyboard and layout settle. Move only when the field is under the keyboard.
 	const check = (wait: number) => {
@@ -22,9 +24,9 @@ export function useReveal(onCovered?: (by: number) => void) {
 				// Without a keyboard event, assume an iPhone keyboard covers a bit over a third.
 				const limit = top.current ?? (Dimensions?.get("window").height ?? 0) * 0.62;
 				const room = limit - y - height;
-				if (limit > 0 && room < NEAR) onCovered(SPARE - room);
+				if (limit > 0 && room < NEAR) { still.current = Date.now() + 450; onCovered(SPARE - room, y); }
 			});
-		}, wait);
+		}, Math.max(wait, still.current - Date.now()));
 	};
 	const reveal = () => check(300);
 	// A new line makes the field taller while the keyboard stays open. Its layout is final here,

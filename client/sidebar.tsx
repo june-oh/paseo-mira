@@ -1259,7 +1259,12 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	// The drawer does not move for the keyboard. While typing, leave room to scroll the field up.
 	const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
 	const scrolled = useRef(0);
-	const onCovered = useCallback((by: number) => scroller.current?.scrollTo({ y: scrolled.current + by, animated: true }), []);
+	const frame = useRef<View>(null);
+	// Never move the field past the top of the list. A long header leaves only a little room above the keyboard.
+	const onCovered = useCallback((by: number, top: number) => frame.current?.measureInWindow((_x, start) => {
+		const move = Math.min(by, top - start - 4);
+		if (move > 0) scroller.current?.scrollTo({ y: scrolled.current + move, animated: true });
+	}), []);
 	const inline = useMemo(() => isInline(focus) ? {
 		kind: focus, open: openRow, toggle: setOpenRow, handled: data.handled,
 		// A long form leaves the list scrolled down. Go back up to the next row.
@@ -1341,7 +1346,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
 	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={setTyping} onCovered={nativePhone ? onCovered : undefined} /> : null;
 	return (
-		<PhoneActions.Provider value={nativePhone ? tray : null}><View testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
+		<PhoneActions.Provider value={nativePhone ? tray : null}><View ref={frame} collapsable={false} testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
 			{!phone && btw}

@@ -64,9 +64,11 @@ export function planModel({ fast, now, quick, back, picked, light = null, cold =
 	fast: boolean; now: Setting; quick: Setting | null; back: Setting | null; picked: string; light?: Setting | null; cold?: boolean;
 }): { to: Setting | null; back: Setting | null } {
 	if (cold) {
-		const to = fast ? quick : picked ? { model: picked, thinking: effortOf(picked) } : light;
-		// The way back is for a chat that goes on, so it ends here.
-		if (to) return { to: to.model === now.model && (!to.thinking || to.thinking === now.thinking) ? null : to, back: null };
+		const plain = picked ? { model: picked, thinking: effortOf(picked) } : light;
+		const to = fast ? quick : plain;
+		// The old way back ends here. Without the rabbit, the chat now goes to its plain model.
+		if (to) return { to: to.model === now.model && (!to.thinking || to.thinking === now.thinking) ? null : to,
+			back: fast && plain && plain.model !== to.model ? plain : null };
 	}
 	if (fast) {
 		if (!quick || now.model === quick.model) return { to: null, back };

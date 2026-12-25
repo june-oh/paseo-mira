@@ -16,7 +16,7 @@ export const Inline = createContext<{
 	handled: Handled | null; finish: (done: Handled) => void;
 	// Keeps a row in its tab while an answer is on its way. The chat may leave the tab before the host replies.
 	hold: (row: { key: string; kind: InlineKind } | null) => void;
-	onTyping?: (typing: boolean) => void; onCovered?: (by: number) => void;
+	onTyping?: (typing: boolean) => void; onCovered?: (by: number, top: number) => void;
 } | null>(null);
 
 type Peek = { requests: Pending[] } | { answer: string } | { failed: true };

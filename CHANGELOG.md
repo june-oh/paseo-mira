@@ -10,6 +10,12 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.7.1 · 2026-12-25
+
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Mira has a license now: Apache-2.0.** You can use, change and share it. The [list of logos](licenses/LOGOS.md) shows the license of each logo that has its own.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **The Sass, Vue and Tauri logos are gone.** Their licenses do not allow commercial use, and the one of Tauri does not allow changes. A workspace that used one of them now shows its topic or category icon. You can pick another logo.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The README is short now. The details moved to the [guide](OVERVIEW.md).
+
 ## 1.7.0 · 2026-12-25
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Ask again while an answer is on its way.** A side question moves up into its own line, and the box is free at once. The mark on the line hops until the answer is there, and then a green dot shows. Tap the line to read the answer, or X to remove it. Before, the box stayed open and locked until the answer came.

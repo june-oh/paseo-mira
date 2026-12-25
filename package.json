@@ -1,7 +1,8 @@
 {
   "name": "paseo-mira",
   "private": true,
-  "version": "1.7.0",
+  "version": "1.7.1",
+  "license": "Apache-2.0",
   "files": [
     "paseo-plugin.json",
     "OVERVIEW.md",
@@ -13,7 +14,9 @@
     "client/",
     "server/",
     "shared/",
-    "assets/"
+    "assets/",
+    "LICENSE",
+    "licenses/"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

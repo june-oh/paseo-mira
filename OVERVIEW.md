@@ -1,14 +1,18 @@
-Mira adds icons and service badges to the Paseo sidebar. Two workspaces can both say **Research**. The arXiv badge tells you where you left your papers. Python and NVIDIA CUDA mark the training run.
+**Act where you look.** Mira puts each button next to the thing you read. You approve in the list, reply under the answer and ask on the side.
 
-*¡Mira!* is Spanish for "Look!". Mira shows you which chat needs you, and which one is done.
+*Mira* is Spanish for "look". Mira shows you which chat needs you, and which one is done.
 
 Mira follows one rule: it looks and works like a part of Paseo. We build each feature to be as easy on a phone as on a computer, and to do the same thing on both.
 
 ## Find a workspace by its tools
 
+Two workspaces can both say **Research**. The arXiv badge tells you where you left your papers. Python and NVIDIA CUDA mark the training run.
+
+![The service badges distinguish paper review from model training](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/icons.png)
+
 Select a workspace to expand its chats. Mira shows the only open chat by title and opens it directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
 
-Select a workspace icon to choose a topic, category or service logo. Search 305 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
+Select a workspace icon to choose a topic, category or service logo. Search 303 logos across 16 groups. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
 
 ## Swipe right for actions on iOS and Android
 
@@ -23,9 +27,11 @@ Swipe left on an open row to close its menu first. Tap the trash icon above the 
 
 On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
 
-We checked scrolling on an iPhone. We tested the new menus with simulated touches. Plugin pinning requires the desktop app.
+On an iPhone, we confirmed scrolling and answering a question. We tested the menus on an Android emulator. Plugin pinning requires the desktop app.
 
 ## Review completed chats in order
+
+![Recent lists the chats you wrote in last. Approval shows the command with Deny and Accept. Needs reply shows the question with its options](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/activity.png)
 
 **Recent** shows the five chats you wrote in most recently, including closed chats. Select **Show more** for another five or **Collapse** to return to five. Finishing a task leaves the order alone. A chat can also appear under its current status.
 
@@ -51,9 +57,13 @@ We tested these buttons on an Android emulator, and dictation with Live Dictatio
 
 ## Find the right chat before you send
 
+![Find chat offers to copy the draft or open a chat that already has one](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/chat.png)
+
 You start typing about GPU memory and realize you're still in a design chat. Select **Find chat** above the input. Mira compares your draft with open chat titles on the same host. Pick a match to copy the text into an empty draft. If the destination already has a draft, Mira opens it without overwriting it. The original stays where you wrote it. You decide when to send.
 
 ## Keep favorite plugins visible
+
+![Six plugins expanded and the same list collapsed with two pins](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/plugins.png)
 
 On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins stay visible. To find a conversation that needs permission, select **Approval** at the top of the sidebar.
 
@@ -62,6 +72,10 @@ On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins s
 Choose **Icon sidebar** in Paseo 0.21.5 or later. The interface follows the app language in English, Korean, Japanese and Simplified Chinese. The screenshots use English sample data. We tested the Windows desktop app. We have not verified macOS or Linux.
 
 Drag items within a group to reorder them. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
+
+![Previous chats in standard and compact views](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/sessions.png)
+
+If you switch back to the default sidebar, Paseo can still show the tags saved on each workspace.
 
 ## Keep the names you chose
 
@@ -80,3 +94,13 @@ Icons and tags live in workspace metadata. This device remembers the order, disp
 Automatic classification starts off. Under **Shared AI model and automation**, choose a provider and model before enabling it or running a batch. The automatic model option picks a lightweight model from available providers. After a completed turn, automatic classification fills missing categories and skips manual selections.
 
 **Ask AI** previews suggestions before you save. Each classification sends the workspace title, workspace name, project name and recognized service tags to the model provider. Charges may apply. The plugin uses a temporary background agent and tries to delete it with the Paseo CLI. If deletion fails, it tries to archive the agent.
+
+## Credits
+
+| Work | Author and license | What Mira uses |
+| --- | --- | --- |
+| [Tidy Voice Prompt](https://github.com/YoungCatChen/paseo-tidy-voice-prompt) | YoungCat CHEN, MIT | The way to find the audio module of the app, in `client/microphone.ts`. |
+| [Message Edit](https://github.com/UESTC-Simon/paseo-message-edit) | Shiteng Lu, MIT | The way to find the port of the host and connect, in `server/host.ts`. |
+| [Simple Icons](https://simpleicons.org/), [SVG Logos](https://github.com/gilbarbara/logos), [selfh.st icons](https://selfh.st/icons/) | See the [list of logos](https://github.com/june-oh/paseo-mira/blob/main/licenses/LOGOS.md) | The service logos. |
+
+The license texts are in [licenses](https://github.com/june-oh/paseo-mira/tree/main/licenses). Mira itself is under Apache-2.0. Trademarks belong to their owners.

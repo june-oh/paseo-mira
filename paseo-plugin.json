@@ -2,6 +2,7 @@
   "id": "mira",
   "media": [
     "https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4",
+    "assets/hero.png",
     "assets/workspaces.png",
     "assets/activity.png",
     "assets/side-questions.png",
@@ -12,16 +13,16 @@
     "paseo": ">=0.21.5"
   },
   "name": "Mira for Paseo",
-  "description": "Identify workspaces by icon, find chats and check pending approvals. On iOS and Android, swipe right for row actions.",
+  "description": "Act where you look. Approve and answer in the list, reply or undo under each answer, and ask on the side. On your phone and on your desktop.",
   "translations": {
     "ko": {
-      "description": "아이콘으로 워크스페이스를 구분하고 대화와 승인 요청을 찾으세요. iOS와 Android에서는 행을 오른쪽으로 밀어 메뉴를 열 수 있습니다."
+      "description": "보는 자리에서 바로 처리하세요. 목록에서 승인하고 답하고, 답변 밑에서 답장하거나 되돌리고, 옆에서 다른 것을 물어봅니다. 휴대폰과 PC에서 모두 됩니다."
     },
     "ja": {
-      "description": "アイコンでワークスペースを見分け、会話や承認待ちの項目を探せます。iOS と Android では行を右にスワイプするとメニューが開きます。"
+      "description": "見ているその場で操作できます。一覧で承認や回答、回答の下で返信や取り消し、横で別の質問。スマートフォンでも PC でも使えます。"
     },
     "zh-CN": {
-      "description": "通过图标区分工作区，查找会话和待审批请求。在 iOS 和 Android 上向右滑动即可打开行菜单。"
+      "description": "看到哪里，就在哪里操作。在列表中批准和回答，在回答下方回复或撤回，在旁边提问。手机和电脑都能用。"
     }
   },
   "icon": "assets/icon.png"

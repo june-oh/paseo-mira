@@ -3,11 +3,13 @@ import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native
 import { type AgentRef, type PluginSidebarViewProps, useComposers, usePaseo, useRpc, type useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, type classifySettings, listModels, routeChat } from "../shared/classify";
-import { gist, lightModel, matches, planModel, quickModel } from "../shared/routing";
+import { lightModel, matches, planModel, quickModel } from "../shared/routing";
 import { suggestionError, useLabels } from "./i18n";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
 const CLEAR = 4;
+/** A finished chat or answer that you have not read. */
+export const GREEN = "#56ae83";
 const OLD = 2 * 24 * 60 * 60 * 1000;
 export type Models = Parameters<typeof quickModel>[0];
 export type Asked = { key: number; text: string; fast: boolean };
@@ -20,7 +22,7 @@ type State =
 	| { step: "answering"; agentId: string }
 	| { step: "answer"; agentId: string; text: string };
 
-/** One side question: a single line while the answer is on its way, then the start of the answer. A tap opens the rest. */
+/** One side question: a single line while the answer is on its way, then a dot. A tap opens the answer. */
 export function Question({ item, line, theme, hostId, openAgent, phone, models, stored, drop, giveBack }: {
 	item: Asked; line: Line; phone: boolean; models: Models;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
@@ -36,6 +38,7 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 	const fetchModels = useRpc(listModels);
 	const [state, setState] = useState<State>({ step: "finding" });
 	const [expanded, setExpanded] = useState(false);
+	const [seen, setSeen] = useState(false);
 	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	// A chat the model found while the answer was on its way.
 	const [hint, setHint] = useState<Target | null>(null);
@@ -209,16 +212,14 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 			{waiting && <View pointerEvents="none" style={{ position: "absolute", inset: 0, backgroundColor: c.accent, opacity: 0.1 }} />}
 			<View style={{ flexDirection: "row", alignItems: "flex-start" }}>
 				<Pressable accessibilityRole="button" accessibilityState={{ expanded, busy: waiting }} accessibilityLabel={`${asked}, ${status}`}
-					onPress={() => state.step === "answering" ? openAgent(ref(state.agentId)) : state.step === "answer" && setExpanded(!expanded)}
+					onPress={() => state.step === "answering" ? openAgent(ref(state.agentId)) : state.step === "answer" && (setSeen(true), setExpanded(!expanded))}
 					style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: 8, paddingLeft: 11, paddingVertical: phone ? 11 : 8 }}>
 					<Animated.View style={{ paddingTop: 1, transform: [{ translateY: hop }] }}>
 						<Icon name={fast ? "Rabbit" : "MessageCircleQuestion"} size={phone ? 17 : 15} color={c.accent} />
 					</Animated.View>
-					<View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-						<Text testID="mira-btw-asked" numberOfLines={expanded || state.step === "choose" ? 4 : 1} style={{ color: state.step === "answer" ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
-						{state.step === "answer" && !expanded && <Text testID="mira-btw-gist" numberOfLines={3} style={{ color: c.foreground, fontSize: size, lineHeight: size + 6 }}>{gist(state.text)}</Text>}
-					</View>
+					<Text testID="mira-btw-asked" numberOfLines={expanded || state.step === "choose" ? 4 : 1} style={{ flex: 1, minWidth: 0, color: seen ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
 					{waiting && <ActivityIndicator size="small" color={c.accent} />}
+					{state.step === "answer" && !seen && <View testID="mira-btw-new" style={{ width: 7, height: 7, marginTop: phone ? 6 : 5, borderRadius: 4, backgroundColor: GREEN }} />}
 					{state.step === "answer" && <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={16} color={c.foregroundMuted} />}
 				</Pressable>
 				<Pressable accessibilityRole="button" accessibilityLabel={t("btwClose")} hitSlop={4} onPress={close}

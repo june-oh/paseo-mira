@@ -16,6 +16,12 @@ Mira follows one rule: it looks and works like a part of Paseo. We build each fe
 
 [Watch with sound · 26 seconds](https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4) · [Before and after](assets/workspaces.png) · [한국어](OVERVIEW.ko.md) · [日本語](OVERVIEW.ja.md) · [简体中文](OVERVIEW.zh-CN.md)
 
+## What's new in 1.7
+
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Ask again while an answer is on its way.** Each side question gets its own line above the box. A green dot tells you that the answer is there.
+- **Start light after a break.** When a side chat rested too long, the next question starts on the light model again.
+- **Recent shows only your own chats.** Side questions no longer take a place there.
+
 ## What's new in 1.6
 
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Reply and Undo under every answer.** Before, only the last answer had them.
@@ -57,7 +63,7 @@ Paseo can still display the tags saved on each workspace. Switching views keeps 
 
 You ask about GPU memory, then a staging check finishes in another chat. **Recent** keeps your GPU question first. It shows the five chats you wrote in most recently, including closed chats. Select **Show more** for five more or **Collapse** to return to the first five. Reading a reply or switching tabs leaves the order alone.
 
-[<img src="assets/recent.gif" width="386" alt="The staging check finishes in fifth place. The GPU question stays first. Approval opens the microphone request.">](assets/activity.png)
+![Recent lists the chats you wrote in last. Approval shows the command with Deny and Accept. Needs reply shows the question with its options](assets/activity.png)
 
 Open **Approval** for permission requests or **Needs reply** for questions. Tap a row to accept, deny or answer without opening the chat. A **Completed** row shows the last answer in one line. To read results one by one, choose **Completed**. Mira remembers your selection when you come back. A completed chat stays in the list while you read it and leaves when you switch to another chat. The tab disappears after the last one.
 
@@ -88,7 +94,7 @@ Switch to **Compact** to hide tags and fit more rows on screen. Drag a row withi
 Swipe **from left to right (→)** or hold a row to reveal actions on its left edge.
 
 - **Workspace** · Tap **+** and choose a model to start an empty chat. You can also pin or unpin the workspace, change its icon or archive it.
-- **Chat** · Copy the title, copy the agent ID or archive the chat.
+- **Chat** · Rename the chat from its content, change its icon, copy the title, copy the agent ID or archive the chat.
 
 On a computer, right-click the row. The menu of Paseo opens with **Rename from chat** added. To change an icon, click it.
 
@@ -104,17 +110,21 @@ Pasted the wrong text on your phone? Tap the trash icon above the input and conf
 
 **Reply** and **Undo** sit under each answer. **Context** sits above the message box.
 
+![Reply and Undo under an answer, and the attached answer in the message box](assets/reply.png)
+
 - **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
 - **Undo** takes back the message before that answer, and everything after it. It tells you how many messages go. It also works while an answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 
-To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
-
-Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. The answer appears under its question. Tap it to read all of it. If the chat rested so long that the provider dropped its prompt cache, the next question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
-
 Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
 
-We tested these buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
+## Ask a side question
+
+To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. Turn on the rabbit for a quick model. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
+
+Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. A green dot tells you that the answer is there. Tap the line to read it. If the chat rested so long that the provider dropped its prompt cache, the next question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
+
+![Two questions run while you type a third. Then green dots mark the answers. A tap opens one](assets/side-questions.png)
 
 ## Find the right chat for a draft
 
@@ -123,14 +133,6 @@ You wrote a question about GPU memory in a design chat. Select **Find chat** abo
 ![Find chat offers to copy the draft or open a chat that already has one](assets/chat.png)
 
 Choose a match to copy your text into an empty draft. If the destination already has a draft, Mira opens the chat and leaves both drafts untouched. You decide when to send.
-
-## What's new in 1.3
-
-- **Recent** shows the last five chats you wrote in. The time beside each chat is when you sent your last message.
-- **Mobile menus** close with a swipe back across the open row.
-- **Clear draft** asks before deleting text. If you keep typing while the confirmation is open, Mira keeps the updated draft.
-
-[Release notes and earlier versions](https://github.com/june-oh/paseo-mira/releases)
 
 ## Activity reference
 
@@ -169,7 +171,7 @@ On phones, Mira temporarily switches to the default sidebar when a long plugin l
 
 We tested Mira on Windows. We haven't verified macOS or Linux. Mira follows Paseo's language setting for English, Korean, Japanese and Simplified Chinese. Plugin pinning, right-click menus and drag sorting depend on Paseo's desktop layout and may break after an update.
 
-The images and video use English sample data. The video animates interactions for the tour. The mobile menu, activity and chat examples render Mira components with a simulated host. We tested phone gestures in a component harness. We have not confirmed them on a physical device.
+The images and video use English sample data. The video animates interactions for the tour. The activity, side question, reply and phone pictures show Mira in Paseo 0.22.4 on a test host. The chat example renders Mira components with a simulated host. We tested the phone gestures, the buttons under each answer and the side question box on an Android emulator. We have not confirmed them on an iPhone.
 
 ## Development
 

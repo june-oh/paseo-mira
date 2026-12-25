@@ -11,6 +11,7 @@ import { agentTabMenu, workspaceMenu } from "./workspaceMenu";
 import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { usePluginHeader } from "./pluginHeader";
 import { questions } from "../shared/questions";
+import { GREEN } from "./asked";
 import { Btw } from "./btw";
 import { Inline, InlineBody, isInline, usePeek, type Handled } from "./inline";
 import { activityOf, stableRows, keepViewed, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
@@ -47,7 +48,6 @@ function fs(theme: Theme) {
 }
 const BLUE = "#699bd1";
 const BACKGROUND = "#a095cd";
-const GREEN = "#56ae83";
 
 
 function recency(item: Snapshot): string {
@@ -1050,6 +1050,9 @@ function useSidebarData(days: number, viewing: string | null) {
 	const openChats = useAgents({
 		where: agent => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId && agent.status !== "closed",
 	});
+	// Side questions have their own rows above the box. In Recent, they would push out the chats you work in.
+	const sideChats = useAgents({ where: agent => agent.labels?.mira === "btw" });
+	const side = useMemo(() => new Set(sideChats.map(ref => ref.id)), [sideChats]);
 	const [recentLimit, setRecentLimit] = useState(RECENT_PAGE);
 	// A row answered in the list stays for a moment, so the user sees that it worked.
 	const [handled, setHandled] = useState<Handled | null>(null);
@@ -1068,7 +1071,7 @@ function useSidebarData(days: number, viewing: string | null) {
 		question: useActivity("question", visible, asking, lingering("question")),
 		waiting: useActivity("waiting", visible, asking),
 		finished: useActivity("finished", visible, asking, lingering("finished") ?? viewing),
-		recent: useMemo(() => recentByMessage(sessionGroups, sent, recentLimit), [sessionGroups, sent, recentLimit]),
+		recent: useMemo(() => recentByMessage(sessionGroups.map(group => ({ ...group, items: group.items.filter(ref => !side.has(ref.id)) })), sent, recentLimit), [sessionGroups, side, sent, recentLimit]),
 	};
 	return { handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
 }

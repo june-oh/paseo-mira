@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick, planModel, lightModel, quickModel, gist } from "../shared/routing.ts";
+import { chatChoices, chatProviders, availableProviders, preferredModel, matches, rankedModels, parsePick, planModel, lightModel, quickModel } from "../shared/routing.ts";
 
 test("explicit sizes and light tiers outrank unknowns, ignoring 1M context", () => {
   const models = ["opus[1m]", "test-70B", "haiku", "unknown", "test-1.5B", "nano", "test-7B", "test-0.5B"].map(id=>({id,label:id}));
@@ -117,8 +117,4 @@ test("after the cache is gone the side chat starts over on the light model", () 
   // The rabbit goes off in the next question, while the chat is still warm.
   assert.deepEqual(plan({fast:false,cold:false,now:quick,back:light}),{to:light,back:null});
   assert.deepEqual(lightModel([{provider:"claude",model:"claude-haiku-5-5",label:"H"}]),light);
-});
-
-test("the short view of an answer is plain text", () => {
-  assert.equal(gist("## 답\n\n- **하나** 와 `둘`\n- [셋](https://a.b/c)\n\n2 * 3 = 6, snake_case"), "답 하나 와 둘 셋 2 * 3 = 6, snake_case");
 });

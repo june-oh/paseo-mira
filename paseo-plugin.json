@@ -4,9 +4,9 @@
     "https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4",
     "assets/workspaces.png",
     "assets/activity.png",
-    "assets/mobile.png",
-    "assets/chat.png",
-    "assets/plugins.png"
+    "assets/side-questions.png",
+    "assets/reply.png",
+    "assets/mobile.png"
   ],
   "requirements": {
     "paseo": ">=0.21.5"

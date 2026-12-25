@@ -15,7 +15,7 @@ Select a workspace icon to choose a topic, category or service logo. Search 305 
 Swipe **from left to right (→)** or hold a row to reveal actions on its left edge.
 
 - **Workspace** · Tap **+** and choose a model to start an empty chat. You can also pin or unpin the workspace, change its icon or archive it.
-- **Chat** · Copy the title, copy the agent ID or archive the chat.
+- **Chat** · Rename the chat from its content, change its icon, copy the title, copy the agent ID or archive the chat.
 
 Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
 
@@ -43,7 +43,7 @@ Select **Completed** to review unread results one by one. A chat stays in the li
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
-Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. The answer appears under its question. Tap it to read all of it. If the chat rested so long that the provider dropped its prompt cache, the next question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
+Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. A green dot tells you that the answer is there. Tap the line to read it. If the chat rested so long that the provider dropped its prompt cache, the next question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
 
 Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
 

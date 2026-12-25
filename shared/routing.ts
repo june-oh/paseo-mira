@@ -154,9 +154,3 @@ export function chatChoices<T extends {provider:string; model:string; label:stri
 	}
 	return first.concat(rest);
 }
-
-/** The answer as plain running text, for the few lines that show before the user opens it. */
-export function gist(text: string) {
-	return text.replace(/```\w*\n?/g, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*(#{1,6}|>|[-*+])\s+/gm, "")
-		.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
-}

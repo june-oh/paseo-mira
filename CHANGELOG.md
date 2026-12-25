@@ -12,10 +12,11 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 
 ## 1.7.0 · 2026-12-25
 
-- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Ask again while an answer is on its way.** A side question moves up into its own line, and the box is free at once. The mark on the line hops until the answer is there. Then you see the first three lines. Tap to read the rest, or X to remove it. Before, the box stayed open and locked until the answer came.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) **Ask again while an answer is on its way.** A side question moves up into its own line, and the box is free at once. The mark on the line hops until the answer is there, and then a green dot shows. Tap the line to read the answer, or X to remove it. Before, the box stayed open and locked until the answer came.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **A side chat that rested starts on the light model again.** When the prompt cache is gone, the whole chat is read again anyway. The next question then uses the quick model at low effort, or the side question model from the settings. While the chat goes on, the model and effort that you picked stay. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) The effort of the quick model no longer stays on high forever after you raise it once.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On a phone, the box no longer slides above the list while you type.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Recent** leaves out side chats, so they do not push out the chats you work in.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Questions that overlap use more than one side chat. Mira uses those chats again later.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Tested on an Android emulator and in the phone and desktop layouts, in the light and Midnight themes. Not tested on an iPhone.
 

@@ -20,7 +20,7 @@ export function BrandBadges({ workspaceId }: PluginWorkspaceRowBadgeItemProps) {
 			{brands.map((item) => {
 				const found = brandOf(item);
 				return found ? (
-					<WorkspaceRowBadge key={`b:${item}`} icon={found.svg ? { svg: themeSvg(found.svg) } : undefined} label={found.label} />
+					<WorkspaceRowBadge key={`b:${item}`} icon={found.svg ? { svg: found.own ? found.svg : themeSvg(found.svg) } : undefined} label={found.label} />
 				) : (
 					<WorkspaceRowBadge key={`b:${item}`} icon="Tag" label={item} />
 				);

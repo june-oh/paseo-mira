@@ -10,6 +10,11 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.7.2 · 2026-12-25
+
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **The Sass, Vue and Tauri logos are back, in their original colors.** Mira shows the files of the owners on a white tile and does not change their colors. The Dify logo now works the same way.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The Sass, Vue and Tauri logos are not for commercial use. The [list of logos](licenses/LOGOS.md) explains it.
+
 ## 1.7.1 · 2026-12-25
 
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Mira has a license now: Apache-2.0.** You can use, change and share it. The [list of logos](licenses/LOGOS.md) shows the license of each logo that has its own.

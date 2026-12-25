@@ -41,3 +41,7 @@ test("Logo search supports common tool names, Korean aliases and category filter
   }
   assert.ok(!findMarks(SERVICE_GROUPS,BRANDS,"언어","CUDA").includes("nvidia"));
 });
+test("Logos that forbid other colors keep the original file", () => {
+  assert.deepEqual(Object.keys(BRANDS).filter(k=>BRANDS[k].own).sort(), ["dify","sass","tauri","vuedotjs"]);
+  for (const k of ["dify","sass","tauri","vuedotjs"]) assert.ok(!BRANDS[k].svg.includes("currentColor") && /viewBox=/.test(BRANDS[k].svg), k);
+});

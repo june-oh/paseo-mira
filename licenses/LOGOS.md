@@ -2,7 +2,13 @@
 
 The Apache-2.0 license of Mira does not cover the service logos in `shared/brands.ts`. Each logo keeps its own license, and each trademark belongs to its owner. A logo here only marks a workspace. It does not mean that the owner supports Mira.
 
-Mira resizes the logos and changes their colors.
+Mira resizes the logos. It also changes their colors to fit the theme, except for the four below.
+
+## Logos in their original colors
+
+Mira shows the files of the owners for **Dify**, **Sass**, **Tauri** and **Vue.js**, and does not change their colors. Dify and Sass do not allow other colors. The license of Tauri does not allow changes.
+
+**The Sass, Tauri and Vue.js logos are not for commercial use.** Mira is free. If you use Mira in a commercial product, remove these three from `shared/brands.ts` or ask their owners. Vue.js also has [its own conditions](https://github.com/vuejs/art).
 
 ## Sources
 
@@ -10,6 +16,7 @@ Mira resizes the logos and changes their colors.
 | --- | --- | --- |
 | [Simple Icons](https://simpleicons.org/) | All logos not named below, some from older versions | CC0 1.0. Some logos have their own license. |
 | [SVG Logos](https://github.com/gilbarbara/logos) through [Iconify](https://iconify.design/) | Codex, Cohere, Grok, Java | CC0 1.0 |
+| The owners: [Dify](https://github.com/langgenius/dify), [Sass](https://sass-lang.com/styleguide/brand), [Tauri](https://github.com/tauri-apps/tauri-docs), [Vue.js](https://github.com/vuejs/art) by Evan You | Dify, Sass, Tauri, Vue.js | See the next list |
 | [selfh.st icons](https://selfh.st/icons/) through Iconify | Fastmail | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Paseo](https://github.com/getpaseo/paseo) | Paseo | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
@@ -43,6 +50,9 @@ This list follows the license data of Simple Icons on 2026-12-25. Simple Icons s
 | R | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Source](https://www.r-project.org/logo/) |
 | Ruby | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) | [Source](https://www.ruby-lang.org/en/about/logo/) |
 | Rust | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Source](https://www.rust-lang.org) |
+| Sass | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) | [Source](https://sass-lang.com/styleguide/brand) |
+| Tauri | [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) | [Source](https://github.com/tauri-apps/tauri-docs/blob/b1cdfa9d7c6d0b17dae60a90266ddced40a7b384/static/img/tauri.svg) |
+| Vue.js | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | [Source](https://github.com/vuejs/art/blob/a1c78b74569b70a25300925b4eacfefcc143b8f6/logo.svg) |
 | Webpack | [Own terms](https://github.com/webpack/media/blob/master/LICENSE) | [Source](https://webpack.js.org/branding) |
 | Yarn | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [Source](https://github.com/yarnpkg/assets/blob/76d30ca2aebed5b73ea8131d972218fb860bd32d/yarn-kitten-circle.svg) |
 | Zig | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Source](https://github.com/ziglang/logo/blob/6446ba8e37a0651da720d8869e1ce9264fa0c0b9/zig-mark.svg) |

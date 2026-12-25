@@ -25,7 +25,7 @@ Then open **Settings → Sidebar → View** and choose **Icon sidebar**.
 
 - **Approve and answer.** Tap a row in **Approval** or **Needs reply**. It opens in the list, and the chat stays closed.
 - **Go back to your chat.** **Recent** puts the chats you wrote in last on top. A finished agent does not move them.
-- **Know each workspace.** Choose from 58 categories and 303 service logos.
+- **Know each workspace.** Choose from 58 categories and 306 service logos.
 
 ## In the chat
 
@@ -60,6 +60,6 @@ With Node.js 22.19 or later, run `npm ci`, `npm run typecheck` and `npm test`.
 
 ## License
 
-[Apache-2.0](LICENSE). The service logos keep [their own licenses](licenses/LOGOS.md). See the [credits](OVERVIEW.md#credits).
+[Apache-2.0](LICENSE). The service logos keep [their own licenses](licenses/LOGOS.md), and three of them are not for commercial use. See the [credits](OVERVIEW.md#credits).
 
 [Support Mira on GitHub Sponsors](https://github.com/sponsors/june-oh)

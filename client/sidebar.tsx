@@ -81,10 +81,21 @@ function useNow(ms: number) {
 }
 
 // ---------- 아이콘 ----------
+/** A logo that keeps its own colors. White is the only ground that works for all of them. */
+function OwnMark({ svg, size }: { svg: string; size: number }) {
+	return (
+		<View style={{ width: size, height: size, borderRadius: Math.round(size / 4), backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
+			<Icon icon={{ svg }} size={Math.round(size * 0.82)} />
+		</View>
+	);
+}
+
 function IconTile({ choice, size, theme }: { choice: WorkspaceIconChoice; size: number; theme: Theme }) {
 	const spec = choice.kind === "cat" ? CATEGORIES[choice.name] : choice.kind === "topic" ? topics.find((t) => t.name === choice.name) : undefined;
 	const slug = choice.kind === "brand" ? choice.slug.toLowerCase() : "";
-	const svg = slug && brandOf(slug)?.svg;
+	const brand = slug ? brandOf(slug) : undefined;
+	const svg = brand?.svg;
+	if (svg && brand.own) return <OwnMark svg={svg} size={size} />;
 	const name = spec?.icon ?? (svg ? slug : "Folder");
 	const { tile, ink } = markPalette(theme.colors, name, spec?.color ?? (svg ? svg.match(/fill="(#[a-f0-9]{6})"/i)?.[1] : undefined));
 	const { width, x, y } = markBox(name, size, !!svg);
@@ -143,7 +154,7 @@ function BadgeLine({ cats, brands, iconChoice, theme }: { cats: string[]; brands
 				const brand = brandOf(slug);
 				return (
 					<View key={slug} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-						{brand?.svg ? <Icon icon={{ svg: themeSvg(brand.svg) }} size={fs(theme).meta} color={markPalette(theme.colors, slug.toLowerCase()).ink} /> : null}
+						{brand?.svg && brand.own ? <OwnMark svg={brand.svg} size={fs(theme).meta + 2} /> : brand?.svg ? <Icon icon={{ svg: themeSvg(brand.svg) }} size={fs(theme).meta} color={markPalette(theme.colors, slug.toLowerCase()).ink} /> : null}
 						<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, lineHeight: Math.round(fs(theme).meta * 1.3), color: muted }}>{brand?.label ?? slug}</Text>
 					</View>
 				);
@@ -197,7 +208,7 @@ const ServiceMark = memo(function ServiceMark({ slug, selected, choose, hint, th
 		onPress={() => choose(slug)}
 		style={{ width: 33, height: 33, alignItems: "center", justifyContent: "center", borderRadius: 8, borderWidth: 2,
 			borderColor: selected ? theme.colors.accent : "transparent", backgroundColor: selected ? theme.colors.surface2 : "transparent" }}>
-		<View style={{ width: 25, height: 25, borderRadius: 6, backgroundColor: logoBacking(item.svg), alignItems: "center", justifyContent: "center" }}>
+		<View style={{ width: 25, height: 25, borderRadius: 6, backgroundColor: item.own ? "#ffffff" : logoBacking(item.svg), alignItems: "center", justifyContent: "center" }}>
 			<Icon icon={{ svg: item.svg }} size={17} color="#202124" />
 		</View>
 	</Pressable>;

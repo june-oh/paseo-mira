@@ -4,6 +4,7 @@ import { useLabels, suggestionError, type Translate } from "./i18n";
 import { findMarks } from "./findMarks";
 import { LOGO_TABS, WORK_GROUPS, WORK_TAB, onePerDrawing, tabOf } from "../shared/iconTabs";
 import { OrderedList } from "./order";
+import { PinOrderButton, usePinOrder } from "./pins";
 import { markBox, markPalette, themeSvg, markPaletteForLogo } from "./marks";
 import { topics } from "../shared/topics";
 import { useRecentDays } from "./appearance";
@@ -933,7 +934,7 @@ function WorkspaceBody({
 	);
 }
 
-function Section({ title, count, collapsed, onToggle, theme, mode }: { mode?: { simple: boolean; toggle: () => void }; title: string; count: number; collapsed: boolean; onToggle: () => void; theme: Theme }) {
+function Section({ title, count, collapsed, onToggle, theme, mode, extra }: { extra?: React.ReactNode; mode?: { simple: boolean; toggle: () => void }; title: string; count: number; collapsed: boolean; onToggle: () => void; theme: Theme }) {
 	const { t } = useLabels();
 	return (
 		<View style={{ flexDirection: "row", alignItems: "center", marginTop: 6, marginBottom: 2, paddingRight: 12 }}>
@@ -945,6 +946,7 @@ function Section({ title, count, collapsed, onToggle, theme, mode }: { mode?: { 
 				<Text style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{count}</Text>
 				<Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={16} color={theme.colors.accent} />
 			</Pressable>
+			{extra}
 			{mode && <Pressable accessibilityRole="switch" accessibilityLabel={t("compactMode")} accessibilityState={{ checked: mode.simple }}
 				onPress={mode.toggle} style={{ flexDirection: "row", alignItems: "center", gap: 5, minHeight: 28, paddingHorizontal: 4 }}>
 				<Text style={{ fontSize: fs(theme).meta, color: mode.simple ? theme.colors.foreground : theme.colors.foregroundMuted }}>{t("compact")}</Text>
@@ -988,10 +990,10 @@ const activityLabels = {
 } as const;
 type Activity = keyof typeof activityLabels;
 
-function useActivity(kind: Activity, visible: Set<string>, asking: Requests, keep: string | null = null) {
+function useActivity(kind: Activity, visible: Set<string>, asking: Requests, keep: string | null = null, sides = true) {
 	const live = useAgents({
 		groupBy: (agent) => agent.workspace.key,
-		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent, asking.get(agent.id)) === kind,
+		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent, asking.get(agent.id)) === kind && (sides || agent.labels?.mira !== "btw"),
 		orderBy: agentRecent,
 	});
 	const previous = useRef<typeof live>([]);
@@ -1112,7 +1114,8 @@ function useSidebarData(days: number, viewing: string | null) {
 		running: useActivity("running", visible, asking),
 		question: useActivity("question", visible, asking, lingering("question")),
 		waiting: useActivity("waiting", visible, asking),
-		finished: useActivity("finished", visible, asking, lingering("finished") ?? viewing),
+		// A side question shows its own green dot above the box, so it does not count here too.
+		finished: useActivity("finished", visible, asking, lingering("finished") ?? viewing, false),
 		recent: useMemo(() => recentByMessage(sessionGroups.map(group => ({ ...group, items: group.items.filter(ref => !side.has(ref.id)) })), sent, recentLimit), [sessionGroups, side, sent, recentLimit]),
 	};
 	return { handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
@@ -1274,8 +1277,9 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	});
 	const expandedKeys = new Set(held);
 	if (auto) expandedKeys.add(auto);
+	const pins = usePinOrder(pinned);
 	const list = (refs: readonly WorkspaceRef[], group: string) =>
-		<OrderedList group={group} theme={theme} items={refs} render={(reference) => (
+		<OrderedList group={group} theme={theme} items={refs} fixed={group === "pinned" && pins.chosen} onOrder={group === "pinned" ? pins.save : undefined} render={(reference) => (
 			<WorkspaceRow
 				key={reference.key}
 				reference={reference}
@@ -1306,16 +1310,29 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const scrolled = useRef(0);
 	const frame = useRef<View>(null);
 	// Never move the field past the top of the list. A long header leaves only a little room above the keyboard.
+	const lifted = useRef<{ from: number; to: number } | null>(null);
 	const onCovered = useCallback((by: number, top: number) => frame.current?.measureInWindow((_x, start) => {
 		const move = Math.min(by, top - start - 4);
-		if (move > 0) scroller.current?.scrollTo({ y: scrolled.current + move, animated: true });
+		if (move <= 0) return;
+		const to = scrolled.current + move;
+		lifted.current = { from: lifted.current?.from ?? scrolled.current, to };
+		scroller.current?.scrollTo({ y: to, animated: true });
 	}), []);
+	// Go back down when the typing ends. Otherwise the answers above the box stay out of view.
+	const onTyping = useCallback((now: boolean) => {
+		setTyping(now);
+		const was = lifted.current;
+		if (now || !was) return;
+		lifted.current = null;
+		// Leave the list alone if the user scrolled it meanwhile.
+		if (Math.abs(scrolled.current - was.to) < 12) scroller.current?.scrollTo({ y: was.from, animated: true });
+	}, []);
 	const inline = useMemo(() => isInline(focus) ? {
 		kind: focus, open: openRow, toggle: setOpenRow, handled: data.handled,
 		// A long form leaves the list scrolled down. Go back up to the next row.
 		finish: (done: Handled) => { setOpenRow(null); data.setHandled(done); if (phone) scroller.current?.scrollTo({ y: 0, animated: true }); }, hold: data.hold,
-		onTyping: nativePhone ? setTyping : undefined, onCovered: nativePhone ? onCovered : undefined,
-	} : null, [focus, openRow, data.handled, data.setHandled, data.hold, phone, nativePhone, onCovered]);
+		onTyping: nativePhone ? onTyping : undefined, onCovered: nativePhone ? onCovered : undefined,
+	} : null, [focus, openRow, data.handled, data.setHandled, data.hold, phone, nativePhone, onCovered, onTyping]);
 	const c = theme.colors;
 	// Keep the short A-style strip, then balance rows without an orphan chip.
 	const rows: Activity[][] = [];
@@ -1389,7 +1406,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		</View>
 	);
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
-	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={setTyping} onCovered={nativePhone ? onCovered : undefined} /> : null;
+	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={onTyping} onCovered={nativePhone ? onCovered : undefined} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View ref={frame} collapsable={false} testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
@@ -1407,8 +1424,8 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				{phone && activity && <View style={{height:1,marginHorizontal:14,marginTop:8,marginBottom:2,backgroundColor:c.border}} />}
 				{pinned.length ? (
 					<>
-						<Section mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />
-						{closed.pinned ? null : list(pinned, "pinned")}
+						<Section extra={pinned.length > 1 && !closed.pinned && pins.ready ? <PinOrderButton refs={pins.refs} singles={data.singles} save={pins.save} theme={theme} phone={!!phone} /> : null} mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />
+						{closed.pinned ? null : list(pins.refs, "pinned")}
 					</>
 				) : null}
 				<Section mode={pinned.length ? undefined : mode} title={t("workspaces")} count={rest.length} collapsed={!!closed.rest} theme={theme} onToggle={() => setClosed((s) => ({ ...s, rest: !s.rest }))} />

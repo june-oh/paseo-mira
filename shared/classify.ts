@@ -21,6 +21,14 @@ export const classifySettings = defineSettings({
 	}),
 });
 
+/** The pinned workspaces, first one first. */
+export const pinSettings = defineSettings({
+	id: "pins",
+	scope: "host",
+	version: 1,
+	schema: z.object({ order: z.array(z.string().max(100)).max(500).default([]) }),
+});
+
 const choice = z.object({ id: z.string(), label: z.string() });
 export const listChatModels = defineRpc({
 	name: "chat.models",
@@ -80,7 +88,7 @@ export const retitleRaw = defineRpc({
 
 export const btwOpen = defineRpc({
 	name: "btw.open",
-	// `busy` names the side chats that this box still waits for.
-	input: z.object({ fresh: z.boolean().default(false), title: z.string().trim().min(1).max(60), busy: z.array(z.string().max(100)).max(50).default([]) }),
-	output: z.object({ agentId: z.string(), createdAt: z.string(), provider: z.string(), previousId: z.string().nullable(), cold: z.boolean() }),
+	// Each question gets a chat of its own. `follow` names the chat of an answer that the question goes on from.
+	input: z.object({ title: z.string().trim().min(1).max(60), question: z.string().max(2000).default(""), fast: z.boolean().default(false), follow: z.string().max(100).nullable().default(null) }),
+	output: z.object({ agentId: z.string(), provider: z.string(), cold: z.boolean(), fresh: z.boolean(), label: z.string() }),
 });

@@ -25,6 +25,7 @@ Then open **Settings → Sidebar → View** and choose **Icon sidebar**.
 
 - **Approve and answer.** Tap a row in **Approval** or **Needs reply**. It opens in the list, and the chat stays closed.
 - **Go back to your chat.** **Recent** puts the chats you wrote in last on top. A finished agent does not move them.
+- **Order your pins.** Tap the arrows next to **Compact**. The phone and the desktop show the same order.
 - **Know each workspace.** Choose from 58 categories and 306 service logos.
 
 ## In the chat
@@ -40,9 +41,9 @@ Then open **Settings → Sidebar → View** and choose **Icon sidebar**.
 
 ## On the side
 
-Ask a quick question while your agents work. Ask the next one before the first answer is there. A green dot marks a new answer.
+Ask a quick question while your agents work. Ask the next one before the first answer is there. A green dot marks a new answer. Each question gets its own chat, so old questions do not fill the context. Tap **Ask more about this** to go on from an answer.
 
-![Two questions run while you type a third. Then green dots mark the answers. A tap opens one](assets/side-questions.png)
+![Two questions run while you type a third. Then green dots mark the answers. Under an open answer, Ask more about this goes on in the same chat](assets/side-questions.png)
 
 ## On your phone
 

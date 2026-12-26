@@ -13,7 +13,14 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 ## 1.8.0 · 2026-12-27
 
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Open the files that an answer names.** An answer that names HTML files or pictures now has an **Open** button next to **Reply** and **Undo**. One file opens at once, and more files show in a list. It works on the phone and on the desktop, also for older answers that have buttons.
-- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Better Paseo can turn a file link into "copy" on a phone. Mira cannot change that link, so use the button. We tested the button in a browser at phone size, not in the phone app.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Each side question gets its own chat.** Before, all questions went to one chat, so every new question sent the old ones again. Now a question starts clean. To go on from an answer, tap **Ask more about this**.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) Mira archives a side chat when you tap X on its answer. It also archives side chats after one day without a new message, or one week if you asked more. Your older side chat stays as it is. The offer to summarize or compact it is gone.
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Order your pinned workspaces.** Tap the arrows next to **Compact**, on the phone too. The host keeps the order, so all your devices show the same.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Icons and categories come sooner.** Automatic classification now works while the first answer is still on its way. It also covers chats and workspaces that an agent made. Before, some of them stayed without an icon.
+- ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On a phone, the list goes back to its place when you finish typing. Before, the lines with your answers could stay out of view.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) Side questions no longer count under **Completed**. They have their own green dot.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Better Paseo can turn a file link into "copy" on a phone. Mira cannot change that link, so use **Open**.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Tested in the Android app on an emulator and in the desktop layout. Not tested on an iPhone.
 
 ## 1.7.2 · 2026-12-25
 

@@ -50,7 +50,11 @@ Select **Completed** to review unread results one by one. A chat stays in the li
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
-Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. A green dot tells you that the answer is there. Tap the line to read it. If the chat rested so long that the provider dropped its prompt cache, the next question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
+Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. A green dot tells you that the answer is there. Tap the line to read it. 
+
+Each question gets its own chat, so it does not carry the questions before it. To go on from an answer, tap **Ask more about this**. The next question then goes to the same chat. When you tap X on an answer, Mira archives its chat, unless you opened it or asked more. Mira also archives a side chat after one day without a new message, or after one week if you asked more in it. This happens when you ask the next question. You can find these chats in the archive of Paseo.
+
+If you go on after a long rest and the provider dropped its prompt cache, the question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
 
 Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply, Undo and Open under every answer** in the Mira settings.
 
@@ -72,7 +76,9 @@ On desktop, pin the plugins you use most, then collapse **Plugins**. Your pins s
 
 Choose **Icon sidebar** in Paseo 0.21.5 or later. The interface follows the app language in English, Korean, Japanese and Simplified Chinese. The screenshots use English sample data. We tested the Windows desktop app. We have not verified macOS or Linux.
 
-Drag items within a group to reorder them. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
+To order the pinned workspaces, tap the arrows next to **Compact**. It works on the phone too, and all your devices show the same order. On desktop, you can also drag items within a group. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
+
+![The arrows next to Compact open a list. Move each pinned workspace to the top, up or down](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/pins.png)
 
 ![Previous chats in standard and compact views](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/sessions.png)
 
@@ -90,9 +96,9 @@ Local matching and basic titles need no model call. **Ask AI to match** sends th
 
 To read the parts of the context, Mira runs `claude -p "/context"` on a copy of the chat. It uses no tokens and does not save the copy. Dictation sends the sound to the speech service that you set in Paseo, or to Live Dictation on your host. To pick a chat icon, automatic classification sends the chat title and up to 800 characters of the first request.
 
-Icons and tags live in workspace metadata. This device remembers the order, display preferences and plugin pins. Desktop right-click menus, drag controls and plugin pinning depend on Paseo's sidebar layout. An update may affect them.
+Icons and tags live in workspace metadata. This device remembers the order, display preferences and plugin pins. Desktop right-click menus, drag controls and plugin pinning depend on Paseo's sidebar layout. An update may affect them. The order of the pinned workspaces is on the host.
 
-Automatic classification starts off. Under **Shared AI model and automation**, choose a provider and model before enabling it or running a batch. The automatic model option picks a lightweight model from available providers. After a completed turn, automatic classification fills missing categories and skips manual selections.
+Automatic classification starts off. Under **Shared AI model and automation**, choose a provider and model before enabling it or running a batch. The automatic model option picks a lightweight model from available providers. When a request goes out, automatic classification fills missing categories and chat icons, also for chats and workspaces that an agent made. It skips manual selections.
 
 **Ask AI** previews suggestions before you save. Each classification sends the workspace title, workspace name, project name and recognized service tags to the model provider. Charges may apply. The plugin uses a temporary background agent and tries to delete it with the Paseo CLI. If deletion fails, it tries to archive the agent.
 

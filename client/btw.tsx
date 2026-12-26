@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { classifySettings, listModels } from "../shared/classify";
-import { type Asked, type Line, type Models, Question } from "./asked";
+import { type Asked, type Models, Question } from "./asked";
 import { useLabels } from "./i18n";
 import { useDictation } from "./dictate";
 import { inputStyle, useReveal } from "./keyboard";
@@ -39,12 +39,16 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const [asked, setAsked] = useState<Asked[]>([]);
 	const count = useRef(0);
 	const drop = useCallback((key: number) => setAsked(list => list.filter(item => item.key !== key)), []);
-	const line = useRef<Line>({ busy: new Set(), last: Promise.resolve() });
+	// The answer that the next question goes on from. One question uses it, and then the box is plain again.
+	const [follow, setFollow] = useState<{ agentId: string; text: string } | null>(null);
+	const goOn = (chat: { agentId: string; text: string }) => { setFollow(chat); input.current?.focus(); };
+	const input = useRef<ComponentRef<typeof TextInput>>(null);
 	const find = (value: string) => {
 		const text = value.trim();
 		if (!text) return;
 		setDraft("");
-		setAsked(list => [...list, { key: ++count.current, text, fast }]);
+		setAsked(list => [...list, { key: ++count.current, text, fast, follow: follow?.agentId ?? null }]);
+		setFollow(null);
 	};
 	// Give a question back that could not go out, unless the user already typed another.
 	const giveBack = (text: string) => { if (!words.current.trim()) setDraft(text); };
@@ -81,9 +85,17 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, gap: 6 }}>
-			{asked.map(item => <Question key={item.key} item={item} line={line.current} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack }} />)}
+			{asked.map(item => <Question key={item.key} item={item} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }} />)}
+			{follow && <View testID="mira-btw-follow" style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: phone ? 14 : 11, minHeight: phone ? 36 : 28 }}>
+				<Icon name="CornerDownRight" size={14} color={c.accent} />
+				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: c.foregroundMuted, fontSize: 13 }}>{follow.text}</Text>
+				<Pressable accessibilityRole="button" accessibilityLabel={t("btwMoreStop")} hitSlop={4} onPress={() => setFollow(null)}
+					style={{ width: phone ? 38 : 30, minHeight: phone ? 36 : 28, alignItems: "center", justifyContent: "center" }}>
+					<Icon name="X" size={15} color={c.foregroundMuted} />
+				</Pressable>
+			</View>}
 			<View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
-				<TextInput value={draft} onChangeText={(value: string) => {
+				<TextInput ref={input} value={draft} onChangeText={(value: string) => {
 					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
 					const entered = !!onCovered && value.includes("\n");
 					const next = entered ? value.replace(/\n/g, " ") : value;
@@ -98,7 +110,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					// On phones the field grows with a long question. Return still sends.
 					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined}
 					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
-					placeholder={t(voice.phase === "listening" ? "btwListening" : voice.phase === "starting" ? "btwMic" : voice.phase === "finishing" ? "btwWriting" : fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
+					placeholder={t(voice.phase === "listening" ? "btwListening" : voice.phase === "starting" ? "btwMic" : voice.phase === "finishing" ? "btwWriting" : follow ? "btwMore" : fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ ...inputStyle(phone, !!onCovered), color: c.foreground }} />
 				{voice.available && <Pressable testID="mira-btw-mic" accessibilityRole="button" accessibilityState={{ selected: talking, busy: voice.phase === "starting" || voice.phase === "finishing" }}
 					accessibilityLabel={t(talking ? "btwDictateStop" : "btwDictate")} disabled={voice.phase === "finishing"} hitSlop={4}

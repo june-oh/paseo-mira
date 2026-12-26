@@ -10,11 +10,11 @@ import { suggestionError, useLabels } from "./i18n";
 const CLEAR = 4;
 /** A finished chat or answer that you have not read. */
 export const GREEN = "#56ae83";
-const OLD = 2 * 24 * 60 * 60 * 1000;
 export type Models = Parameters<typeof quickModel>[0];
-export type Asked = { key: number; text: string; fast: boolean };
-/** The side chats in use, and the line in which questions take one. Two questions never get the same chat. */
-export type Line = { busy: Set<string>; last: Promise<unknown> };
+/** `follow` is the chat of the answer that this question goes on from. */
+export type Asked = { key: number; text: string; fast: boolean; follow: string | null };
+/** Two questions about one answer go to its chat one after the other. */
+const lines = new Map<string, Promise<unknown>>();
 type Target = { id: string; title: string; running: boolean; workspaceId: string };
 type State =
 	| { step: "finding" }
@@ -23,12 +23,14 @@ type State =
 	| { step: "answer"; agentId: string; text: string };
 
 /** One side question: a single line while the answer is on its way, then a dot. A tap opens the answer. */
-export function Question({ item, line, theme, hostId, openAgent, phone, models, stored, drop, giveBack }: {
-	item: Asked; line: Line; phone: boolean; models: Models;
+export function Question({ item, theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }: {
+	item: Asked; phone: boolean; models: Models;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 	// The newest settings. Another question can save them while this one waits.
 	stored: RefObject<ReturnType<typeof useSettings<(typeof classifySettings)["schema"]>>>;
 	drop: (key: number) => void; giveBack: (text: string) => void;
+	/** Points the box at this answer, so the next question goes to the same chat. */
+	goOn: (chat: { agentId: string; text: string }) => void;
 }) {
 	const { t } = useLabels();
 	const toast = useToast();
@@ -39,7 +41,6 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 	const [state, setState] = useState<State>({ step: "finding" });
 	const [expanded, setExpanded] = useState(false);
 	const [seen, setSeen] = useState(false);
-	const [age, setAge] = useState<{ agentId: string; days: number; compacts: boolean } | null>(null);
 	// A chat the model found while the answer was on its way.
 	const [hint, setHint] = useState<Target | null>(null);
 	// The model that is answering, by name.
@@ -53,6 +54,13 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 	const c = theme.colors;
 	const ref = (id: string): AgentRef => ({ kind: "agent", hostId, id, key: JSON.stringify([hostId, id]) });
 	const close = () => drop(item.key);
+	// Its chat goes to the archive with the row, unless the user opened it or asked more in it.
+	const kept = useRef(!!item.follow);
+	const dismiss = () => {
+		if (state.step === "answer" && !kept.current) void paseo.agents.ref(state.agentId).archive().catch(() => {});
+		close();
+	};
+	const visit = (id: string) => { kept.current = true; openAgent(ref(id)); };
 	const saved = () => stored.current.status === "ready" ? stored.current.values : null;
 	const run = async (work: () => Promise<void>, lost?: () => void) => {
 		if (lock.current) return;
@@ -65,7 +73,7 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 	};
 	const lost = () => { close(); giveBack(asked); };
 
-	// Puts a side chat on the right model just before a question. It never starts another chat.
+	// Puts the chat of an answer on the right model just before the next question in it.
 	const prepare = async (chat: { agentId: string; provider: string; cold: boolean }) => {
 		const values = saved();
 		if (!values) return;
@@ -91,20 +99,6 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 		if (fast) setUsing(own.find(m => m.model === model)?.label ?? model);
 	};
 
-	// Questions take a side chat one after another. A chat that still answers is left alone, so the next question
-	// gets another one and both answers come at the same time.
-	const take = (fresh: boolean) => {
-		const next = line.last.catch(() => {}).then(async () => {
-			const chat = await open({ fresh, title: t("btwTitle"), busy: [...line.busy] });
-			line.busy.add(chat.agentId);
-			// A failed switch must not lose the question. The chat answers with the model it has.
-			if (!fresh) await prepare(chat).catch(() => {});
-			return chat;
-		});
-		line.last = next;
-		return next;
-	};
-
 	const ask = async (agentId: string, text: string) => {
 		setState({ step: "answering", agentId });
 		const result = await paseo.agents.ref(agentId).run(text, { timeoutMs: 180_000 });
@@ -112,13 +106,19 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 	};
 
 	const answer = async () => {
+		const before = item.follow ? lines.get(item.follow) : undefined;
+		const mine = (before ?? Promise.resolve()).catch(() => {}).then(reply);
+		if (item.follow) lines.set(item.follow, mine);
+		await mine;
+	};
+	const reply = async () => {
 		setState({ step: "finding" });
-		const chat = await take(false);
-		try {
-			const old = Date.now() - Date.parse(chat.createdAt);
-			setAge(old > OLD ? { agentId: chat.agentId, days: Math.floor(old / 86_400_000), compacts: /^(claude|codex)/.test(chat.provider) } : null);
-			await ask(chat.agentId, asked);
-		} finally { line.busy.delete(chat.agentId); }
+		// Its own chat for each question: a shared one would send every older question along again.
+		const chat = await open({ title: t("btwTitle"), question: asked.slice(0, 2000), fast, follow: item.follow });
+		if (chat.fresh) { if (fast) setUsing(chat.label); }
+		// A failed switch must not lose the question. The chat answers with the model it has.
+		else await prepare(chat).catch(() => {});
+		await ask(chat.agentId, asked);
 	};
 
 	const suggest = async (chats: Target[]) => {
@@ -138,6 +138,7 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 
 	useEffect(() => {
 		void run(async () => {
+			if (item.follow) return answer();
 			const { entries } = await paseo.agents.list();
 			const recent = [...entries].sort((a, b) => Date.parse(b.agent.lastUserMessageAt ?? "") - Date.parse(a.agent.lastUserMessageAt ?? "") || 0);
 			const chats: Target[] = recent.flatMap(({ agent: a }) =>
@@ -157,30 +158,6 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 		close();
 		toast.show(t("btwSent"));
 		openAgent(ref(target.id));
-	});
-
-	const handoff = (oldId: string) => {
-		const before = state;
-		return run(async () => {
-			setState({ step: "answering", agentId: oldId });
-			line.busy.add(oldId);
-			try {
-				const summary = await paseo.agents.ref(oldId).run(
-					"Summarize this conversation for a new chat: open questions, decisions and facts worth keeping. Under 200 words.", { timeoutMs: 180_000 });
-				if (!summary.lastMessage) throw new Error("RADAR_incomplete");
-				const chat = await take(true);
-				try { await ask(chat.agentId, "Context carried over from the previous BTW chat. Reply with one short line.\n\n" + summary.lastMessage); }
-				finally { line.busy.delete(chat.agentId); }
-				await paseo.agents.ref(oldId).archive();
-				setAge(null);
-			} finally { line.busy.delete(oldId); }
-		}, () => setState(before));
-	};
-
-	const compact = (agentId: string) => run(async () => {
-		await paseo.agents.ref(agentId).send("/compact");
-		setAge(null);
-		toast.show(t("btwSent"));
 	});
 
 	// The mark of a side question hops until the answer is there.
@@ -212,7 +189,7 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 			{waiting && <View pointerEvents="none" style={{ position: "absolute", inset: 0, backgroundColor: c.accent, opacity: 0.1 }} />}
 			<View style={{ flexDirection: "row", alignItems: "flex-start" }}>
 				<Pressable accessibilityRole="button" accessibilityState={{ expanded, busy: waiting }} accessibilityLabel={`${asked}, ${status}`}
-					onPress={() => state.step === "answering" ? openAgent(ref(state.agentId)) : state.step === "answer" && (setSeen(true), setExpanded(!expanded))}
+					onPress={() => state.step === "answering" ? visit(state.agentId) : state.step === "answer" && (setSeen(true), setExpanded(!expanded))}
 					style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: 8, paddingLeft: 11, paddingVertical: phone ? 11 : 8 }}>
 					<Animated.View style={{ paddingTop: 1, transform: [{ translateY: hop }] }}>
 						<Icon name={fast ? "Rabbit" : "MessageCircleQuestion"} size={phone ? 17 : 15} color={c.accent} />
@@ -222,7 +199,7 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 					{state.step === "answer" && !seen && <View testID="mira-btw-new" style={{ width: 7, height: 7, marginTop: phone ? 6 : 5, borderRadius: 4, backgroundColor: GREEN }} />}
 					{state.step === "answer" && <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={16} color={c.foregroundMuted} />}
 				</Pressable>
-				<Pressable accessibilityRole="button" accessibilityLabel={t("btwClose")} hitSlop={4} onPress={close}
+				<Pressable accessibilityRole="button" accessibilityLabel={t("btwClose")} hitSlop={4} onPress={dismiss}
 					style={{ width: phone ? 38 : 30, minHeight: phone ? 40 : 34, alignItems: "center", justifyContent: "center" }}>
 					<Icon name="X" size={15} color={c.foregroundMuted} />
 				</Pressable>
@@ -241,12 +218,8 @@ export function Question({ item, line, theme, hostId, openAgent, phone, models, 
 					<Text numberOfLines={1} style={{ color: c.foregroundMuted, fontSize: 12 }}>{using}</Text>
 				</View>}
 				{hint && button(t("btwSend", { title: hint.title }), () => void send(hint), "ArrowRight")}
-				{button(t("btwOpen"), () => openAgent(ref(state.agentId)), "ExternalLink")}
-				{age && <>
-					<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 11 }}>{t("btwOld", { days: age.days })}</Text>
-					{button(t("btwHandoff"), () => void handoff(age.agentId), "Forward")}
-					{age.compacts && button(t("btwCompact"), () => void compact(age.agentId), "Minimize2")}
-				</>}
+				{button(t("btwMore"), () => { kept.current = true; goOn({ agentId: state.agentId, text: asked }); }, "CornerDownRight")}
+				{button(t("btwOpen"), () => visit(state.agentId), "ExternalLink")}
 			</View>}
 		</View>
 	);

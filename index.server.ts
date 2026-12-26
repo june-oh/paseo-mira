@@ -9,6 +9,7 @@ import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
+import { pinSettings } from "./shared/classify";
 import { lastAnswer } from "./shared/reply";
 import { answerItem, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, rowFor } from "./shared/answerRow";
@@ -24,6 +25,7 @@ import { type PaseoApi, chooseChat, classify, suggestIcon, suggestTitle, suggest
 
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
+	server.registerSettings(pinSettings);
 	const read = async () => {
 		const state = await settings.read();
 		return state.status === "ready" ? state.values : { auto: false, answerButtons: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFast: false };
@@ -182,6 +184,8 @@ export default function contribute(server: PluginServerContext) {
 	// Name a chat while its title is still the raw first line. No in-memory claim, so a reload
 	// or a busy turn only delays naming. Automatic naming looks only at chats from the last day.
 	const checked = new Set<string>();
+	// Chats that got their early look since the plugin started.
+	const early = new Set<string>();
 	async function firstRequest(paseo: PaseoApi, id: string) {
 		const page = await paseo.agents.ref(id).timeline.refetch({ direction: "tail", limit: 0, projection: "canonical" });
 		const item = page.entries.find(entry => entry.item.type === "user_message")?.item;
@@ -305,7 +309,7 @@ export default function contribute(server: PluginServerContext) {
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));
-	server.handle(btwOpen, async ({ fresh, title, busy }, { paseo }) => btwChat(paseo, await read(), title, fresh, busy));
+	server.handle(btwOpen, async (input, { paseo }) => btwChat(paseo, await read(), input));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
 		if (!title) throw new Error("RADAR_noTitle");
@@ -335,6 +339,27 @@ export default function contribute(server: PluginServerContext) {
 		await Promise.all([next(), next(), next(), next()]);
 		return { done, failed, skipped };
 	});
+	// A chat that an agent starts can work for an hour. Its icon must not wait for the end of the first turn.
+	async function markEarly(paseo: PaseoApi, id: string, workspaceId: string) {
+		await classifyWorkspace(paseo, workspaceId, "auto").catch(() => { /* The end of the turn tries again. */ });
+		await markChats(paseo, id, workspaceId);
+	}
+	// The only chat of a workspace has no icon of its own. When a second one comes, the first needs one too.
+	async function markChats(paseo: PaseoApi, id: string, workspaceId: string) {
+		const since = Date.now() - 14 * DAY;
+		const mates = (await paseo.agents.list()).entries.map(entry => entry.agent).filter(agent => agent.workspaceId === workspaceId && agent.id !== id
+			&& !agent.archivedAt && !agent.background && !(agent as {parentAgentId?: string | null}).parentAgentId && !agent.metadata?.miraIcon && !agent.labels?.mira
+			&& Date.parse(agent.updatedAt ?? "") >= since).slice(0, 5);
+		for (const chat of [id, ...mates.map(agent => agent.id)])
+			await markChat(paseo, chat, false).catch(() => console.warn("[mira] Skipped the chat icon. Could not reach the model or host."));
+	}
+	const stopEarly = server.addHook("agent.turn.before", async ({ agent }, { paseo }) => {
+		if (agent.background || !agent.workspaceId || early.has(agent.id)) return;
+		early.add(agent.id);
+		const { id, workspaceId, parentAgentId } = agent;
+		// The turn must not wait for this. A helper can be the only chat in the workspace that it got.
+		void (parentAgentId ? classifyWorkspace(paseo, workspaceId, "auto") : markEarly(paseo, id, workspaceId)).catch(() => {});
+	});
 	const stop = server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
 		watchHelpers(paseo);
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
@@ -360,12 +385,12 @@ export default function contribute(server: PluginServerContext) {
 			}
 		}
 		// After the chat has its own title. A failure waits for the next turn.
-		await markChat(paseo, agent.id, false).catch(() => console.warn("[mira] Skipped the chat icon. Could not reach the model or host."));
+		await markChats(paseo, agent.id, agent.workspaceId).catch(() => {});
 		// After the chat has its own title, so the workspace title can take it into account.
 		await nameWorkspace(paseo, agent.workspaceId, false)
 			.catch(() => console.warn("[mira] Skipped the workspace title. Could not reach the model or host."));
 	});
-	return () => { stop(); speech.close(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
+	return () => { stop(); stopEarly(); speech.close(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
 }
 
 type Metadata = Readonly<Record<string, unknown>> | null | undefined;

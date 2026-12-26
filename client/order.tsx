@@ -12,14 +12,16 @@ function read(key: string): string[] {
 }
 
 // Keep each section's first visible order. Activity updates never move a row.
-export function OrderedList<T extends { key: string }>({ group, items, theme, render }: {
+export function OrderedList<T extends { key: string }>({ group, items, theme, render, fixed = false, onOrder }: {
+	// The items come in the order that the user chose, and a drag reports the new one.
+	fixed?: boolean; onOrder?: (items: T[]) => void;
 	group: string; items: readonly T[]; theme: Theme; render: (item: T, index: number) => ReactNode;
 }) {
 	const key = "radar.order." + group;
 	const [saved, setSaved] = useState(() => read(key));
 	const byKey = new Map(items.map((item) => [item.key, item]));
 	const known = new Set(saved);
-	const ids = [...saved.filter((id) => byKey.has(id)), ...items.map((i) => i.key).filter((id) => !known.has(id))];
+	const ids = fixed ? items.map((i) => i.key) : [...saved.filter((id) => byKey.has(id)), ...items.map((i) => i.key).filter((id) => !known.has(id))];
 	const sequence = JSON.stringify(ids);
 	useEffect(() => {
 		if (!ids.length) return;
@@ -35,6 +37,7 @@ export function OrderedList<T extends { key: string }>({ group, items, theme, re
 		return installDrag(root, accent, surface2, foreground, (from, to) => {
 			const next = ids.slice();
 			next.splice(to, 0, ...next.splice(from, 1));
+			if (onOrder) onOrder(next.map((id) => byKey.get(id)!));
 			setSaved(next);
 		});
 	}, [testID, sequence, accent, surface2, foreground]);

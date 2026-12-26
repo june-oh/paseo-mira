@@ -14,6 +14,8 @@ import { answerItem, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, rowFor } from "./shared/answerRow";
 import { undoer } from "./server/undo";
 import { undoPeek, undoRun } from "./shared/undo";
+import { answerText, existing } from "./server/files";
+import { answerFiles } from "./shared/files";
 import { contextReader } from "./server/context";
 import { contextDetail } from "./shared/context";
 import { dictation } from "./server/dictate";
@@ -288,6 +290,18 @@ export default function contribute(server: PluginServerContext) {
 	});
 	server.handle(undoPeek, ({ agentId, seq }) => undo.peek(agentId, seq));
 	server.handle(undoRun, ({ agentId, messageId, mode, seq, later }) => undo.run(agentId, messageId, mode, later, seq));
+	server.handle(answerFiles, async ({ agentId, at }, { paseo }) => {
+		const ref = paseo.agents.ref(agentId);
+		const agent = (await ref.refresh())?.agent;
+		if (!agent?.workspaceId) return [];
+		const page = await ref.timeline.refetch({ ...(at ? { direction: "before" as const, cursor: { epoch: at.epoch, seq: at.end + 1 } } : { direction: "tail" as const }), limit: 40, projection: "projected" });
+		// The host answers with the end of the chat when it no longer knows the place.
+		if (at && page.epoch !== at.epoch) return [];
+		const text = answerText(page.entries);
+		if (!text) return [];
+		const workspace = paseo.workspaces.ref(agent.workspaceId);
+		return existing(text, agent.cwd, (workspace.current() ?? await workspace.refresh())?.workspaceDirectory ?? null);
+	});
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));

@@ -41,17 +41,18 @@ Select **Completed** to review unread results one by one. A chat stays in the li
 
 ## Reply, undo and check the context
 
-**Reply** and **Undo** sit under each answer. **Context** sits above the message box.
+**Reply**, **Undo** and **Open** sit under each answer. **Context** sits above the message box.
 
 - **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
 - **Undo** takes back the message before that answer, and everything after it. It tells you how many messages go. It also works while an answer is still running. Choose the chat only, or the chat and the files. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
+- **Open** shows the HTML files and pictures that the answer names. One file opens at once. For more files you get a list. You see the button only when a file exists. It opens the file tab of Paseo, also for files outside the workspace. Use it when a tap on a link in an answer only copies the link.
 - **Context** shows how full the context window is. Tap it for the parts: messages, tools, skills, memory files and more. Agents other than Claude show only the total.
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
 Each question moves up into its own line, and the box is free for the next one. You can ask again while an answer is on its way. A green dot tells you that the answer is there. Tap the line to read it. If the chat rested so long that the provider dropped its prompt cache, the next question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
 
-Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply and Undo under every answer** in the Mira settings.
+Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply, Undo and Open under every answer** in the Mira settings.
 
 We tested these buttons on an Android emulator, and dictation with Live Dictation on the desktop layout. We have not tested them on an iPhone.
 

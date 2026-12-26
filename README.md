@@ -31,9 +31,12 @@ Then open **Settings → Sidebar → View** and choose **Icon sidebar**.
 
 - **Reply to one answer.** Mira attaches it to your message, like a file.
 - **Undo.** Go back to before the message of that answer. Everything after it goes too. You can also restore the files.
+- **Open the files an answer names.** Tap **Open** to see an HTML file or a picture, on the phone too.
 - **Move a message to the right chat.** Did you type it in the wrong one? **Find chat** finds the match and copies your text there. You decide when to send.
 
 ![Tap Reply under an answer. Mira attaches the answer to your next message](assets/reply.png)
+
+![Open under an answer lists the HTML file and the picture that the answer names](assets/open.png)
 
 ## On the side
 

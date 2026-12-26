@@ -10,6 +10,11 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.8.0 · 2026-12-27
+
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Open the files that an answer names.** An answer that names HTML files or pictures now has an **Open** button next to **Reply** and **Undo**. One file opens at once, and more files show in a list. It works on the phone and on the desktop, also for older answers that have buttons.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Better Paseo can turn a file link into "copy" on a phone. Mira cannot change that link, so use the button. We tested the button in a browser at phone size, not in the phone app.
+
 ## 1.7.2 · 2026-12-25
 
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **The icon picker has capsule tabs.** Before, it showed all icons at once. Now you tap Basics, AI, Dev, Apps & cloud, Work, Design & media or Everyday, and each tab shows its icons under short titles. The picker opens on the tab of the icon in use. The icons are larger, and work icons with the same drawing show once.

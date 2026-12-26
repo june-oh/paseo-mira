@@ -13,6 +13,7 @@ const side = (id, days, labels = {}, status = "idle") => ({ id, provider: "claud
 function host(chats) {
   const log = { made: [], archived: [] };
   return { log, paseo: {
+    providers: { snapshot: async () => ({ entries: [{ provider: "claude", modes: [{ id: "default" }, { id: "bypassPermissions", isUnattended: true }] }] }) },
     agents: { list: async () => ({ entries: chats.map(agent => ({ agent })) }), ref: id => ({ archive: async () => { log.archived.push(id); } }) },
     workspaces: { list: async () => ({ entries: [{ id: "w", metadata: { mira: "btw" } }] }), ref: () => ({ setMetadata: async () => {}, agents: { create: async input => { log.made.push(input); return { id: "new" }; } } }) },
   } };
@@ -39,6 +40,12 @@ test("One question leaves the list after a day, and a side chat that went on aft
   await new Promise(done => setTimeout(done, 5));
   assert.deepEqual(log.archived.sort(), ["done", "old"]);
   assert.equal(isOld(side("x", 2, one)), true);
+});
+test("A side question never asks only when the user chose that", async () => {
+  const { paseo, log } = host([]);
+  await ask(paseo);
+  await btwChat(paseo, { btwModel: "", btwFree: true }, { title: "T", question: "Q", fast: false, follow: null });
+  assert.deepEqual(log.made.map(chat => chat.config.modeId), [undefined, "bypassPermissions"]);
 });
 test("The title is the start of the question", () => {
   assert.equal(chatTitle(" a\n b ", "T"), "[BTW] a b");

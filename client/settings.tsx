@@ -106,6 +106,14 @@ export function ClassifySettingsScreen({ theme, host }: PluginSurfaceProps) {
 					options={[{ value: "", label: autoLabel }, ...ranked.map(m => ({ value: m.provider + "/" + m.model, label: m.label }))]}
 					onValueChange={(btwModel) => save({ btwModel })}
 				/>}
+				<SettingsSelect
+					label={t("btwMode")}
+					hint={t(values.btwFree ? "btwModeFreeHint" : "btwModeAskHint")}
+					disabled={state.saving}
+					value={values.btwFree ? "free" : "ask"}
+					options={[{ value: "ask", label: t("btwModeAsk") }, { value: "free", label: t("btwModeFree") }]}
+					onValueChange={(mode) => save({ btwFree: mode === "free" })}
+				/>
 				{(missing || models.error) && <SettingsAction label={t("provider")} hint={models.error ? t("modelsError") : t("noModel")} actionLabel={t("retry")}
 					disabled={models.isFetching} onPress={() => void models.refetch()} />}
 				<SettingsAction

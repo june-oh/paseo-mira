@@ -10,6 +10,11 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.8.1 · Unreleased
+
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Choose if side questions ask for approval.** Open the Mira settings, then **Side question permissions**. **Ask for approval** is the default. **Never ask (bypass)** lets a side question run commands and change files without asking. The choice applies to new questions.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) In 1.8.0 each side question got its own chat, and a new chat always asked. If your old side chat did not ask, choose **Never ask (bypass)** to get that back.
+
 ## 1.8.0 · 2026-12-27
 
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Open the files that an answer names.** An answer that names HTML files or pictures now has an **Open** button next to **Reply** and **Undo**. One file opens at once, and more files show in a list. It works on the phone and on the desktop, also for older answers that have buttons.

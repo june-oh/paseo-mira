@@ -15,6 +15,8 @@ export const classifySettings = defineSettings({
 		model: z.string().trim().max(200).default(""),
 		// "provider/model" for side questions. Empty picks the lightest model.
 		btwModel: z.string().trim().max(300).default(""),
+		// Side questions run without asking for approval, in the mode of the provider that never asks.
+		btwFree: z.boolean().default(false),
 		// The "faster" switch in the side question box, and the model and thinking level to go back to.
 		btwFast: z.boolean().default(false),
 		btwBack: z.object({ model: z.string().max(300), thinking: z.string().max(60).nullable() }).nullable().default(null),

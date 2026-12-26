@@ -20,7 +20,7 @@ export async function btwChoice(paseo: PaseoApi, picked: string) {
 	return resolveModel(paseo, { provider: "", model: "" });
 }
 
-type Picked = { btwModel: string };
+type Picked = { btwModel: string; btwFree?: boolean };
 type Input = { title: string; question: string; fast: boolean; follow: string | null };
 export function btwChat(paseo: PaseoApi, picked: Picked, input: Input) {
 	const next = pending.catch(() => {}).then(() => ensure(paseo, picked, input));
@@ -34,7 +34,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Marks a chat that holds one question, so the tidying never touches an older side chat or one of the user's. */
 const ONE = "miraOne";
 
-async function ensure(paseo: PaseoApi, { btwModel: picked }: Picked, { title, question, fast, follow }: Input) {
+async function ensure(paseo: PaseoApi, { btwModel: picked, btwFree }: Picked, { title, question, fast, follow }: Input) {
 	const chats = (await paseo.agents.list()).entries.map(entry => entry.agent)
 		.filter(agent => agent.labels?.mira === "btw" && !agent.archivedAt)
 		.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
@@ -45,6 +45,8 @@ async function ensure(paseo: PaseoApi, { btwModel: picked }: Picked, { title, qu
 	// A new chat has nothing to go back to, so it starts on the model it keeps.
 	const { to } = planModel({ fast, now: { model: "", thinking: null }, quick: quickModel(own), light: lightModel(own), back: null, cold: true, picked: picked ? choice.model : "" });
 	const start = to ?? { model: choice.model, thinking: null };
+	// Each question is a new chat, so a mode picked in an earlier one does not carry over.
+	const mode = btwFree ? await freeMode(paseo, choice.provider) : undefined;
 	await mkdir(folder, { recursive: true });
 	const spaces = await paseo.workspaces.list();
 	const found = spaces.entries.find(ws => ws.metadata?.mira === "btw" || ws.id === chats[0]?.workspaceId || ws.workspaceDirectory === folder);
@@ -52,11 +54,17 @@ async function ensure(paseo: PaseoApi, { btwModel: picked }: Picked, { title, qu
 		: await paseo.workspaces.create({ source: { kind: "directory", path: folder }, title });
 	await workspace.setMetadata({ mira: "btw" }).catch(() => { /* Older hosts: the open chat still finds the workspace. */ });
 	const chat = await workspace.agents.create({
-		config: { provider: choice.provider + "/" + start.model, ...(start.thinking ? { thinkingOptionId: start.thinking } : {}), systemPrompt: BRIEF },
+		config: { provider: choice.provider + "/" + start.model, ...(start.thinking ? { thinkingOptionId: start.thinking } : {}), ...(mode ? { modeId: mode } : {}), systemPrompt: BRIEF },
 		title: chatTitle(question, title), labels: { mira: "btw", [ONE]: "1" },
 	});
 	void tidy(paseo, chats.filter(agent => isOld(agent))).catch(() => {});
 	return { agentId: chat.id, provider: choice.provider, cold: false, fresh: true, label: own.find(model => model.model === start.model)?.label ?? start.model };
+}
+
+/** The mode of a provider that never asks, such as Bypass in Claude. Without one, the chat keeps its normal mode. */
+async function freeMode(paseo: PaseoApi, provider: string) {
+	const { entries } = await paseo.providers.snapshot();
+	return entries.find(entry => entry.provider === provider)?.modes?.find(mode => mode.isUnattended)?.id;
 }
 
 export function chatTitle(question: string, title: string) {

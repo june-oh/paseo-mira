@@ -54,6 +54,8 @@ Each question moves up into its own line, and the box is free for the next one. 
 
 Each question gets its own chat, so it does not carry the questions before it. To go on from an answer, tap **Ask more about this**. The next question then goes to the same chat. When you tap X on an answer, Mira archives its chat, unless you opened it or asked more. Mira also archives a side chat after one day without a new message, or after one week if you asked more in it. This happens when you ask the next question. You can find these chats in the archive of Paseo.
 
+A side question asks for approval before it runs a command or changes a file. To change this, open the Mira settings and set **Side question permissions** to **Never ask (bypass)**. Then it does both without asking.
+
 If you go on after a long rest and the provider dropped its prompt cache, the question starts on the light model again. Mira reads the cache time from the Claude Code log (5 minutes or 1 hour). For Codex it assumes 30 minutes, and for others 1 hour.
 
 Mira adds a row with the buttons to the chat when an answer ends. The model does not get this row. Answers from before 1.6.0 have no row, so only the last one has buttons. If you remove Mira, Paseo shows "Plugin timeline item unavailable." in place of each row. To stop new rows, turn off **Reply, Undo and Open under every answer** in the Mira settings.

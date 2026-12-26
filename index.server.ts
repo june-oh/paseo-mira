@@ -28,7 +28,7 @@ export default function contribute(server: PluginServerContext) {
 	server.registerSettings(pinSettings);
 	const read = async () => {
 		const state = await settings.read();
-		return state.status === "ready" ? state.values : { auto: false, answerButtons: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFast: false };
+		return state.status === "ready" ? state.values : { auto: false, answerButtons: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFree: false, btwFast: false };
 	};
 	const running = new Set<string>();
 

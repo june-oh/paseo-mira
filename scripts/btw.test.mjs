@@ -6,7 +6,7 @@ registerHooks({ resolve(name, context, next) {
   return next(name === "./cache" ? "./cache.ts" : name === "../shared/routing" ? "../shared/routing.ts" : name, context);
 } });
 process.env.PASEO_HOME = (await import("node:fs")).mkdtempSync((await import("node:path")).join((await import("node:os")).tmpdir(), "mira-btw-"));
-const { btwChat, chatTitle, isOld } = await import("../server/btw.ts");
+const { BRIEF, btwChat, chatTitle, isOld } = await import("../server/btw.ts");
 
 const DAY = 86_400_000, ago = days => new Date(Date.now() - days * DAY).toISOString();
 const side = (id, days, labels = {}, status = "idle") => ({ id, provider: "claude", status, createdAt: ago(days), updatedAt: ago(days), lastUserMessageAt: ago(days), workspaceId: "w", labels: { mira: "btw", ...labels } });
@@ -22,9 +22,9 @@ const ask = (paseo, more = {}) => btwChat(paseo, { btwModel: "" }, { title: "Sid
 test("Each question gets a chat of its own, on the right model from the start", async () => {
   const { paseo, log } = host([side("a", 0)]);
   assert.equal((await ask(paseo)).agentId, "new");
-  assert.deepEqual(log.made[0], { config: { provider: "claude/claude-haiku-5-5", thinkingOptionId: "off" }, title: "[BTW] Why is the sky blue?", labels: { mira: "btw", miraOne: "1" } });
+  assert.deepEqual(log.made[0], { config: { provider: "claude/claude-haiku-5-5", thinkingOptionId: "off", systemPrompt: BRIEF }, title: "[BTW] Why is the sky blue?", labels: { mira: "btw", miraOne: "1" } });
   await ask(paseo, { fast: true });
-  assert.deepEqual(log.made[1].config, { provider: "claude/claude-sonnet-5-6", thinkingOptionId: "low" });
+  assert.deepEqual(log.made[1].config, { provider: "claude/claude-sonnet-5-6", thinkingOptionId: "low", systemPrompt: BRIEF });
 });
 test("A follow-up stays in the chat of its answer, and a chat that is gone gets a new one", async () => {
   const { paseo, log } = host([side("a", 0)]);

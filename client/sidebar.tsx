@@ -990,10 +990,10 @@ const activityLabels = {
 } as const;
 type Activity = keyof typeof activityLabels;
 
-function useActivity(kind: Activity, visible: Set<string>, asking: Requests, keep: string | null = null, sides = true) {
+function useActivity(kind: Activity, visible: Set<string>, asking: Requests, keep: string | null = null) {
 	const live = useAgents({
 		groupBy: (agent) => agent.workspace.key,
-		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent, asking.get(agent.id)) === kind && (sides || agent.labels?.mira !== "btw"),
+		where: (agent) => visible.has(agent.workspace.key) && activityOf(agent, asking.get(agent.id)) === kind,
 		orderBy: agentRecent,
 	});
 	const previous = useRef<typeof live>([]);
@@ -1114,8 +1114,7 @@ function useSidebarData(days: number, viewing: string | null) {
 		running: useActivity("running", visible, asking),
 		question: useActivity("question", visible, asking, lingering("question")),
 		waiting: useActivity("waiting", visible, asking),
-		// A side question shows its own green dot above the box, so it does not count here too.
-		finished: useActivity("finished", visible, asking, lingering("finished") ?? viewing, false),
+		finished: useActivity("finished", visible, asking, lingering("finished") ?? viewing),
 		recent: useMemo(() => recentByMessage(sessionGroups.map(group => ({ ...group, items: group.items.filter(ref => !side.has(ref.id)) })), sent, recentLimit), [sessionGroups, side, sent, recentLimit]),
 	};
 	return { handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };

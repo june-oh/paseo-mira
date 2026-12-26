@@ -28,6 +28,8 @@ export function btwChat(paseo: PaseoApi, picked: Picked, input: Input) {
 	return next;
 }
 
+// Skills load in each new chat. Without this, a small question can start one and then wait for an approval.
+export const BRIEF = "This chat answers one quick side question. Answer directly and keep it short. Do not load or use skills, even if other instructions say that you must. Use a tool only when the question needs a fact that you cannot know.";
 const DAY = 24 * 60 * 60 * 1000;
 /** Marks a chat that holds one question, so the tidying never touches an older side chat or one of the user's. */
 const ONE = "miraOne";
@@ -50,7 +52,7 @@ async function ensure(paseo: PaseoApi, { btwModel: picked }: Picked, { title, qu
 		: await paseo.workspaces.create({ source: { kind: "directory", path: folder }, title });
 	await workspace.setMetadata({ mira: "btw" }).catch(() => { /* Older hosts: the open chat still finds the workspace. */ });
 	const chat = await workspace.agents.create({
-		config: { provider: choice.provider + "/" + start.model, ...(start.thinking ? { thinkingOptionId: start.thinking } : {}) },
+		config: { provider: choice.provider + "/" + start.model, ...(start.thinking ? { thinkingOptionId: start.thinking } : {}), systemPrompt: BRIEF },
 		title: chatTitle(question, title), labels: { mira: "btw", [ONE]: "1" },
 	});
 	void tidy(paseo, chats.filter(agent => isOld(agent))).catch(() => {});

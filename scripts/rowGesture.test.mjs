@@ -39,25 +39,22 @@ test("a hold opens the menu but a cancelled or reversed swipe does not", () => {
   }
 });
 
-test("the tray follows horizontal movement, caps at three actions and resets", () => {
+test("the tray follows horizontal movement, caps at its width and resets", () => {
   const row = new RowGesture();
   row.start(40, 80, 1);
   row.move(73, 84, 1);
   assert.equal(row.distance, 33);
   row.move(350, 84, 1);
-  assert.equal(row.distance, 132);
+  assert.equal(row.distance, RowGesture.limit);
   row.move(61, 80, 1);
   assert.equal(row.finish(), false);
   assert.equal(row.distance, 0);
 });
 
-test("workspace tray has a fourth button without widening chat trays", () => {
-  for (const row of [new RowGesture(), new RowGesture(RowGesture.workspaceLimit)]) {
-    row.start(0, 20, 1);
-    row.move(300, 21, 1);
-    assert.equal(row.distance, row.limit);
-    assert.equal(row.finish(), true);
-  }
-  assert.equal(RowGesture.workspaceLimit, 176);
-  assert.equal(RowGesture.limit, 132);
+test("the tray holds two buttons", () => {
+  const row = new RowGesture();
+  row.start(0, 20, 1);
+  row.move(300, 21, 1);
+  assert.equal(row.distance, 2 * RowGesture.button);
+  assert.equal(row.finish(), true);
 });

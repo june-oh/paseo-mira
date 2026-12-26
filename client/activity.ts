@@ -3,15 +3,15 @@ import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 type AgentState = Pick<PluginAgentSnapshot, "backgroundWork" | "status" | "background" | "parentAgentId" | "requiresAttention" | "attentionReason">
 	& { labels?: PluginAgentSnapshot["labels"] };
 
-export function activityOf(agent: AgentState, pending?: "question" | "permission" | "helpers") {
+export function activityOf(agent: AgentState, pending?: "question" | "permission" | "helpers" | "seen") {
 	if (agent.background || agent.parentAgentId || agent.status === "closed") return null;
 	const reason = agent.requiresAttention ? agent.attentionReason : null;
 	if (agent.status === "error" || reason === "error") return "error";
-	if (pending && pending !== "helpers") return pending;
+	if (pending && pending !== "helpers" && pending !== "seen") return pending;
 	if (reason === "permission") return "permission";
 	if (agent.status === "running" || agent.status === "initializing") return "running";
 	if (pending === "helpers" || agent.backgroundWork?.count > 0) return "waiting";
-	return reason === "finished" && agent.labels?.mira !== "btw" ? "finished" : null;
+	return reason === "finished" && agent.labels?.mira !== "btw" && pending !== "seen" ? "finished" : null;
 }
 
 // Preserve survivors in their previous positions and append new arrivals.
@@ -93,4 +93,10 @@ export function keepViewed<T extends {key: string}, G extends {key: string; item
 	const index = items.findIndex(entry => at(entry.key) > at(keep));
 	items.splice(index < 0 ? items.length : index, 0, item);
 	return next.map(group => group === target ? {...group, items} : group);
+}
+
+// Chats that the user wrote in come first. Tabs that an agent opened and nobody wrote in go to `made`.
+export function splitMade<T extends {id: string}>(groups: readonly {key: string; items: readonly T[]}[], wrote: (id: string) => boolean) {
+	const pick = (own: boolean) => groups.map(group => ({...group, items: group.items.filter(item => wrote(item.id) === own)})).filter(group => group.items.length);
+	return {own: pick(true), made: pick(false)};
 }

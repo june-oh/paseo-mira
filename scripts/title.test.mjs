@@ -39,7 +39,7 @@ function load(mode, extra = {}) {
     renameNewAgent:async(_,name)=>writes.push(name),questionTracker:()=>({}),helperTracker, undoer: () => ({}), contextReader: () => async () => null, dictation:()=>({close(){}}),
     retitleChat:{name:"title.retitle"},retitleRaw:{name:"title.fill"},...extra};
   new Function("exports","require",js)(mod,()=>api);
-  const dispose=mod.default({registerSettings:()=>({read:async()=>({status:"ready",values:{autoTitle:mode!=="disabled",aiTitle:mode==="ai",auto:false}})}),
+  const dispose=mod.default({registerSettings:()=>({subscribe(){return ()=>{}},read:async()=>({status:"ready",values:{autoTitle:mode!=="disabled",aiTitle:mode==="ai",auto:false}})}),
     handle(def,fn){if(def) handlers[def.name]=fn},addHook(name,cb){hooks[name]=cb;return ()=>{}}});
   return {hooks,handlers,writes,dispose};
 }

@@ -10,6 +10,8 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
 import { btwChat, btwChoice } from "./server/btw";
 import { pinSettings } from "./shared/classify";
+import { seenMarks, seenSettings } from "./shared/seen";
+import { checkOff, noticeOf, noticeTracker } from "./server/seen";
 import { lastAnswer } from "./shared/reply";
 import { answerItem, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, rowFor } from "./shared/answerRow";
@@ -26,6 +28,16 @@ import { type PaseoApi, chooseChat, classify, suggestIcon, suggestTitle, suggest
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
 	server.registerSettings(pinSettings);
+	const seenStore = server.registerSettings(seenSettings);
+	// Paseo has no public call that clears its own notice, and metadata on a chat would move that chat up the list.
+	let marks: Record<string, string> = {};
+	const seenListeners = new Set<() => void>();
+	const marksReady = seenStore.read().then(state => { if (state.status === "ready") marks = state.values.chats; }).catch(() => {});
+	seenStore.subscribe(state => {
+		if (state.status !== "ready") return;
+		marks = state.values.chats;
+		for (const listener of seenListeners) listener();
+	});
 	const read = async () => {
 		const state = await settings.read();
 		return state.status === "ready" ? state.values : { auto: false, answerButtons: false, aiTitle: false, autoTitle: false, provider: "", model: "", btwModel: "", btwFree: false, btwFast: false };
@@ -154,32 +166,42 @@ export default function contribute(server: PluginServerContext) {
 		watch.ready.catch(failed);
 	}
 
+	server.handle(seenMarks, async ({ ids }, { paseo }) => {
+		await marksReady;
+		return { chats: checkOff(marks, (await paseo.agents.list()).entries.map(entry => entry.agent), ids) };
+	});
+
 	server.handle(questions, async (_, { paseo, push, signal }) => {
+		await marksReady;
 		const pending = questionTracker();
 		const list = await paseo.agents.list({ subscribe: {} });
 		const release = () => { void list.subscription.release().catch(() => {}); };
 		if (signal.aborted) { release(); return; }
 		const sent = messageTimes();
+		const notices = noticeTracker();
 		const track = (agent: (typeof list.entries)[number]["agent"]) => {
 			const requestsChanged = pending.update(agent.id, agent.pendingPermissions);
 			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt ? null : agent.lastUserMessageAt);
-			return requestsChanged || timeChanged;
+			const noticeChanged = notices.update(agent.id, agent.background || agent.archivedAt ? null : noticeOf(agent));
+			return requestsChanged || timeChanged || noticeChanged;
 		};
 		for (const { agent } of list.entries) track(agent);
-		const send = () => { void push({pending: pending.snapshot(), helping: helpers.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
+		const send = () => { void push({pending: pending.snapshot(), helping: helpers.snapshot(), seen: notices.seen(marks), sent: sent.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
 			if (update.kind === "upsert") {
 				if (track(update.agent)) send();
 			} else {
 				const removed = sent.update(update.agentId, null);
+				notices.update(update.agentId, null);
 				if (pending.update(update.agentId, []) || removed) send();
 			}
 		});
 		helperListeners.add(send);
+		seenListeners.add(send);
 		watchHelpers(paseo);
 		send();
-		return () => { helperListeners.delete(send); stop(); release(); };
+		return () => { helperListeners.delete(send); seenListeners.delete(send); stop(); release(); };
 	});
 	// Name a chat while its title is still the raw first line. No in-memory claim, so a reload
 	// or a busy turn only delays naming. Automatic naming looks only at chats from the last day.

@@ -29,7 +29,7 @@ function fixture(auto = true) {
   };
   new Function("exports","require",js)(mod,()=>api);
   mod.default({
-    registerSettings:()=>({read:async()=>({status:"ready",values:{auto:f.auto,provider:"",model:""}})}),
+    registerSettings:()=>({subscribe(){return ()=>{}},read:async()=>({status:"ready",values:{auto:f.auto,provider:"",model:""}})}),
     handle:(key,cb)=>handlers[key]=(input={})=>cb(input,context),
     addHook:(name,cb)=>{
       if(name==="agent.turn.after") f.turn=()=>cb({agent:{workspaceId:"sample"},outcome:{kind:"completed"}},context);

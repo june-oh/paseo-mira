@@ -10,10 +10,15 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
-## 1.8.1 · Unreleased
+## 1.9.0 · 2026-12-27
 
+- ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Check off completed chats.** Each row in **Completed** has a check mark, and **Check all off** is below the list. You do not need to open the chat. The host remembers it for all your devices, and the green dots in Mira go too. When a chat completes again, it comes back.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Completed counts the chats you wrote in.** Tabs that an agent opened, and that you never wrote in, are now in one line, **Agent tabs**. Approvals, questions and errors of these tabs show as before.
+- ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **A swipe shows two buttons with names.** Before, a chat showed five icons without names. Now you see **Archive** and **More** on a chat, and **New chat** and **More** on a workspace. The row moves 42% less for a chat and 27% less for a workspace. **More** opens all actions as a list. If you press and hold a row, the same list opens.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Choose if side questions ask for approval.** Open the Mira settings, then **Side question permissions**. **Ask for approval** is the default. **Never ask (bypass)** lets a side question run commands and change files without asking. The choice applies to new questions.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) In 1.8.0 each side question got its own chat, and a new chat always asked. If your old side chat did not ask, choose **Never ask (bypass)** to get that back.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) The dot in the default sidebar of Paseo stays until you open the chat, because Paseo has no public call to clear it.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Tested in the Android app on an emulator and in the desktop layout. Not tested on an iPhone.
 
 ## 1.8.0 · 2026-12-27
 

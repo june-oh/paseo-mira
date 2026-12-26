@@ -24,9 +24,12 @@ Then open **Settings → Sidebar → View** and choose **Icon sidebar**.
 ## In the list
 
 - **Approve and answer.** Tap a row in **Approval** or **Needs reply**. It opens in the list, and the chat stays closed.
+- **Check off what is done.** Tap the check mark in **Completed**, or check all off. Tabs that an agent opened stay in one line.
 - **Go back to your chat.** **Recent** puts the chats you wrote in last on top. A finished agent does not move them.
 - **Order your pins.** Tap the arrows next to **Compact**. The phone and the desktop show the same order.
 - **Know each workspace.** Choose from 58 categories and 306 service logos.
+
+![Completed has a check mark on each chat and Check all off below. Agent tabs are folded into one line](assets/completed.png)
 
 ## In the chat
 
@@ -47,9 +50,9 @@ Ask a quick question while your agents work. Ask the next one before the first a
 
 ## On your phone
 
-Everything above works on a phone and on a desktop. On a phone, swipe a row to the right for more actions.
+Everything above works on a phone and on a desktop. On a phone, swipe a row to the right for two buttons. Tap **More**, or press and hold the row, for all actions by name.
 
-![Swipe a workspace or a chat to the right to see its actions](assets/mobile.png)
+![A swipe shows New chat or Archive, and More. More opens a list with the name of each action](assets/mobile.png)
 
 The [guide](OVERVIEW.md) explains each feature. The [changelog](CHANGELOG.md) lists what is new.
 

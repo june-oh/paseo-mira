@@ -16,14 +16,14 @@ Select a workspace icon to choose a topic, category or service logo. The icons a
 
 ## Swipe right for actions on iOS and Android
 
-Swipe **from left to right (→)** or hold a row to reveal actions on its left edge.
+Swipe a row **from left to right (→)** to see two buttons. Tap **More**, or press and hold the row, to see all actions as a list.
 
-- **Workspace** · Tap **+** and choose a model to start an empty chat. You can also pin or unpin the workspace, change its icon or archive it.
-- **Chat** · Rename the chat from its content, change its icon, copy the title, copy the agent ID or archive the chat.
+- **Workspace** · The buttons are **New chat** and **More**. For a new chat, choose a model. **More** also lets you pin or unpin the workspace, change its icon or archive it.
+- **Chat** · The buttons are **Archive** and **More**. **More** also lets you rename the chat from its content, change its icon, copy the title or copy the agent ID.
 
-Swiping never archives anything. Tap the orange archive icon, check the name and confirm.
+Swiping never archives anything. Tap **Archive**, check the name and confirm.
 
-Swipe left on an open row to close its menu first. Tap the trash icon above the mobile input and confirm to clear unsent text. Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
+Swipe left on an open row to close its buttons first. Tap the trash icon above the mobile input and confirm to clear unsent text. Swipe **from right to left (←)** to close the sidebar. Scroll vertically through activity and workspaces in one list. When you reopen the drawer, Mira remembers which activity you selected.
 
 On phones, Mira temporarily switches to the default sidebar when a long plugin list leaves too little space to scroll. Collapse **Plugins** to return to Mira.
 
@@ -35,7 +35,15 @@ On an iPhone, we confirmed scrolling and answering a question. We tested the men
 
 **Recent** shows the five chats you wrote in most recently, including closed chats. Select **Show more** for another five or **Collapse** to return to five. Finishing a task leaves the order alone. A chat can also appear under its current status.
 
-Select **Completed** to review unread results one by one. A chat stays in the list while you read it and leaves when you switch away. Mira keeps your selection when you return. **Approval** lists permission requests. **Needs reply** lists questions. Tap a row in either tab to respond without opening the chat.
+Select **Completed** to review unread results one by one. A chat stays in the list while you read it and leaves when you switch away. Mira keeps your selection when you return.
+
+To clear a chat without opening it, tap its check mark. **Check all off** clears the whole list. The host remembers this, so your other devices show the same. When the chat completes again, it comes back. Paseo keeps its own dot in the default sidebar until you open the chat.
+
+Tabs that an agent opened, and that you never wrote in, stay together in one line, **Agent tabs**. Tap it to see them. They do not count in the number on **Completed**.
+
+![Completed has a check mark on each chat and Check all off below. Agent tabs are folded into one line](https://raw.githubusercontent.com/june-oh/paseo-mira/main/assets/completed.png)
+
+**Approval** lists permission requests. **Needs reply** lists questions. Tap a row in either tab to respond without opening the chat.
 
 **Running** shows agents working on a reply. **Background** shows sessions with a command, monitor or subagent still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session counts toward one status. Child agents and hidden helpers stay out of the list.
 

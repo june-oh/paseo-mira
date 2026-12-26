@@ -698,10 +698,13 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				{status && activity === "running" && <Icon name={status[2]} color={status[1]} size={13} />}
 				{inline?.kind !== "finished" && <StatusDot activity={activity} waiting={!!inline} />}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
-				{inline?.kind === "finished" && <Pressable testID="mira-seen" accessibilityRole="button" accessibilityLabel={`${t("seen")} · ${displayTitle(data.title, locale)}`} hitSlop={{ top: 6, bottom: 6, right: 6 }}
+				{inline?.kind === "finished" && <Pressable testID="mira-seen" accessibilityRole="button" accessibilityLabel={`${t("seen")} · ${displayTitle(data.title, locale)}`} hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
 					onPress={() => menu.press(() => inline.check([reference]))}
-					style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ width: onPhone ? 32 : 22, height: onPhone ? 32 : 22, marginLeft: 2, marginRight: onPhone ? -3 : -2, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.colors.border, backgroundColor: pressed || hovered ? theme.colors.border : theme.colors.surface2 })}>
-					<Icon name="Check" size={onPhone ? 17 : 13} color={theme.colors.foreground} />
+					style={{ width: onPhone ? 28 : 22, height: onPhone ? 28 : 22, marginLeft: 2, marginRight: -1, alignItems: "center", justifyContent: "center" }}>
+					{({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => <>
+						<View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: 14, backgroundColor: GREEN, opacity: pressed ? 0.4 : hovered ? 0.26 : 0.13 }} />
+						<Icon name="Check" size={onPhone ? 15 : 12} color={GREEN} />
+					</>}
 				</Pressable>}
 			</Pressable>
 			</RowTrack>
@@ -1473,7 +1476,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.check(allFinished)}
 								style={({ pressed }) => ({ minHeight: phone ? 44 : 32, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: pressed ? c.surface2 : "transparent" })}>
 								<Icon name="CheckCheck" size={15} color={GREEN} />
-								<Text style={{ color: c.foreground, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {allFinished.length}</Text>
+								<Text style={{ color: c.foregroundMuted, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {allFinished.length}</Text>
 							</Pressable>
 						</>}
 						{focus === "recent" && (groups.recent.hasMore || groups.recent.count > RECENT_PAGE) && <>

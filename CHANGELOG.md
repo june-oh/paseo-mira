@@ -10,6 +10,10 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.9.1 · Unreleased
+
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The check mark on a completed chat is now green, so it looks less like a disabled button.
+
 ## 1.9.0 · 2026-12-27
 
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Check off completed chats.** Each row in **Completed** has a check mark, and **Check all off** is below the list. You do not need to open the chat. The host remembers it for all your devices, and the green dots in Mira go too. When a chat completes again, it comes back.

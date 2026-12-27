@@ -46,6 +46,20 @@ export function plainLine(markdown: string) {
 	return line.replace(/^(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").trim();
 }
 
+/** An answer for the sidebar. Blocks that only the chat can draw go out, because here they would show as code. */
+export function sideAnswer(markdown: string) {
+	const text = markdown.replace(/^[ \t]*```(?:ui|app)\b[\s\S]*?(?:^[ \t]*```[ \t]*$|(?![\s\S]))/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+	const lines = text.split("\n").filter(line => line.trim());
+	const short = text.length <= 200 && lines.length <= 4 && !/```|^\s*\|/m.test(text);
+	let lead = plainLine(text);
+	// "Here is what I found:" says nothing alone, so the next line comes along.
+	if (!short && /[:：]$/.test(lead)) {
+		const at = lines.findIndex(line => plainLine(line) === lead);
+		lead = [lead, plainLine(lines.slice(at + 1).join("\n"))].filter(Boolean).join(" ");
+	}
+	return { text, lead: lead || text, short, drawn: text !== markdown.trim() };
+}
+
 export function actionsOf(request: Pending): Action[] {
 	if (request.actions?.length) return request.actions.map(a => ({ id: a.id, label: a.label, behavior: a.behavior, primary: a.variant === "primary" }));
 	return [{ id: "reject", label: null, behavior: "deny", primary: false }, { id: "accept", label: null, behavior: "allow", primary: true }];

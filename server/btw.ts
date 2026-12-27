@@ -29,7 +29,9 @@ export function btwChat(paseo: PaseoApi, picked: Picked, input: Input) {
 }
 
 // Skills load in each new chat. Without this, a small question can start one and then wait for an approval.
-export const BRIEF = "This chat answers one quick side question. Answer directly and keep it short. Do not load or use skills, even if other instructions say that you must. Use a tool only when the question needs a fact that you cannot know.";
+export const BRIEF = "This chat answers one quick side question. Answer directly and keep it short. Do not load or use skills, even if other instructions say that you must. Use a tool only when the question needs a fact that you cannot know. "
+	+ "The user reads the answer in a narrow sidebar. The first line is the answer itself, in one plain sentence. If that is enough, stop there. Otherwise add at most five short sentences or bullets. "
+	+ "Write plain Markdown only: no ```ui or ```app blocks, no tables, no headings, no cards, even if other instructions ask for them. Give paths, ids and commands only when the user asks for them.";
 const DAY = 24 * 60 * 60 * 1000;
 /** Marks a chat that holds one question, so the tidying never touches an older side chat or one of the user's. */
 const ONE = "miraOne";

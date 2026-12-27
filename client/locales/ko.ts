@@ -112,6 +112,7 @@ export default {
 	"btwClose": "닫기",
 	"btwSent": "보냈어요",
 	"btwNeeds": "확인이 필요해요. 대화를 열어 주세요.",
+	"btwDrawn": "그림으로 만든 부분은 대화를 열면 보여요.",
 	"btwMore": "이어서 묻기",
 	"btwMoreStop": "이어서 묻기 취소",
 	"pinOrder": "고정 순서",

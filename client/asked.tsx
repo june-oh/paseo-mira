@@ -1,9 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Keyboard, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useComposers, usePaseo, useRpc, type useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, type classifySettings, listModels, routeChat } from "../shared/classify";
 import { lightModel, matches, planModel, quickModel } from "../shared/routing";
+import { sideAnswer } from "../shared/respond";
 import { suggestionError, useLabels } from "./i18n";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
@@ -22,7 +23,7 @@ type State =
 	| { step: "answering"; agentId: string }
 	| { step: "answer"; agentId: string; text: string };
 
-/** One side question: a single line while the answer is on its way, then a dot. A tap opens the answer. */
+/** One side question: a single line while the answer is on its way. Then the answer, or its first line when it is long. */
 export function Question({ item, theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }: {
 	item: Asked; phone: boolean; models: Models;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
@@ -40,7 +41,6 @@ export function Question({ item, theme, hostId, openAgent, phone, models, stored
 	const fetchModels = useRpc(listModels);
 	const [state, setState] = useState<State>({ step: "finding" });
 	const [expanded, setExpanded] = useState(false);
-	const [seen, setSeen] = useState(false);
 	// A chat the model found while the answer was on its way.
 	const [hint, setHint] = useState<Target | null>(null);
 	// The model that is answering, by name.
@@ -183,43 +183,57 @@ export function Question({ item, theme, hostId, openAgent, phone, models, stored
 		</Pressable>
 	);
 	const status = t(waiting ? "btwAnswering" : state.step === "choose" ? "btwChoose" : "finished");
+	const answered = state.step === "answer" ? sideAnswer(state.text) : null;
+	const chat = state.step === "answering" || state.step === "answer" ? state.agentId : null;
+	const more = !!answered && !answered.short;
+	// Reading, not typing. With the box still focused, the list would scroll past the start of the answer.
+	const toggle = () => { if (phone) Keyboard?.dismiss?.(); setExpanded(value => !value); };
+	const tool = (label: string, press: () => void, icon: string, id: string) => (
+		<Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 4, bottom: 4 }} onPress={press}
+			style={{ width: phone ? 36 : 28, height: phone ? 40 : 32, alignItems: "center", justifyContent: "center" }}>
+			{({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => <Icon name={icon} size={phone ? 17 : 14} color={pressed || hovered ? c.foreground : c.foregroundMuted} />}
+		</Pressable>
+	);
+	const pad = { paddingLeft: 11, paddingRight: 12 };
+	const note = { color: c.foregroundMuted, fontSize: 12 };
 
 	return (
 		<View testID="mira-btw-item" style={{ borderRadius: phone ? 13 : 10, overflow: "hidden", backgroundColor: c.surface1 }}>
 			{waiting && <View pointerEvents="none" style={{ position: "absolute", inset: 0, backgroundColor: c.accent, opacity: 0.1 }} />}
-			<View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+			<View style={{ flexDirection: "row", alignItems: "flex-start", paddingRight: 3 }}>
 				<Pressable accessibilityRole="button" accessibilityState={{ expanded, busy: waiting }} accessibilityLabel={`${asked}, ${status}`}
-					onPress={() => state.step === "answering" ? visit(state.agentId) : state.step === "answer" && (setSeen(true), setExpanded(!expanded))}
+					onPress={() => state.step === "answering" ? visit(state.agentId) : more && toggle()}
 					style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: 8, paddingLeft: 11, paddingVertical: phone ? 11 : 8 }}>
 					<Animated.View style={{ paddingTop: 1, transform: [{ translateY: hop }] }}>
 						<Icon name={fast ? "Rabbit" : "MessageCircleQuestion"} size={phone ? 17 : 15} color={c.accent} />
 					</Animated.View>
-					<Text testID="mira-btw-asked" numberOfLines={expanded || state.step === "choose" ? 4 : 1} style={{ flex: 1, minWidth: 0, color: seen ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
+					<Text testID="mira-btw-asked" numberOfLines={expanded || state.step === "choose" ? 4 : 1} style={{ flex: 1, minWidth: 0, color: answered ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
 					{waiting && <ActivityIndicator size="small" color={c.accent} />}
-					{state.step === "answer" && !seen && <View testID="mira-btw-new" style={{ width: 7, height: 7, marginTop: phone ? 6 : 5, borderRadius: 4, backgroundColor: GREEN }} />}
-					{state.step === "answer" && <Icon name={expanded ? "ChevronUp" : "ChevronDown"} size={16} color={c.foregroundMuted} />}
 				</Pressable>
-				<Pressable accessibilityRole="button" accessibilityLabel={t("btwClose")} hitSlop={4} onPress={dismiss}
-					style={{ width: phone ? 38 : 30, minHeight: phone ? 40 : 34, alignItems: "center", justifyContent: "center" }}>
-					<Icon name="X" size={15} color={c.foregroundMuted} />
-				</Pressable>
+				{answered && chat && tool(t("btwMore"), () => { kept.current = true; goOn({ agentId: chat, text: asked }); }, "CornerDownRight", "mira-btw-more")}
+				{chat && tool(t("btwOpen"), () => visit(chat), "ExternalLink", "mira-btw-open")}
+				{tool(t("btwClose"), dismiss, "X", "mira-btw-close")}
 			</View>
 			{state.step === "choose" && <View style={{ paddingBottom: 6 }}>
 				<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 11, paddingBottom: 3 }}>{t("btwChoose")}</Text>
 				{state.targets.map(target => button(t("btwSend", { title: target.title }), () => void send(target), "ArrowRight"))}
 				{button(t("btwHere"), () => void run(answer, lost), "MessageSquare")}
 			</View>}
-			{state.step === "answer" && expanded && <View style={{ paddingBottom: 6, gap: 2 }}>
-				<ScrollView style={{ maxHeight: 260, paddingHorizontal: 11 }} nestedScrollEnabled>
-					<Markdown>{state.text}</Markdown>
-				</ScrollView>
-				{!!using && <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11, paddingVertical: 2 }}>
-					<Icon name="Rabbit" size={13} color={c.accent} />
-					<Text numberOfLines={1} style={{ color: c.foregroundMuted, fontSize: 12 }}>{using}</Text>
-				</View>}
+			{answered && <View testID="mira-btw-answer" style={{ paddingBottom: 9, gap: 4 }}>
+				{!!answered.text && (more && !expanded
+					? <Pressable testID="mira-btw-lead" accessibilityRole="button" accessibilityLabel={`${answered.lead} · ${t("showMore")}`} onPress={toggle} style={{ ...pad, gap: 4 }}>
+						<Text numberOfLines={4} style={{ color: c.foreground, fontSize: size + 1, lineHeight: phone ? 22 : 20 }}>{answered.lead}</Text>
+						<View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Text style={note}>{t("showMore")}</Text><Icon name="ChevronDown" size={13} color={c.foregroundMuted} /></View>
+					</Pressable>
+					: <ScrollView style={{ maxHeight: phone ? 420 : 380 }} contentContainerStyle={pad} nestedScrollEnabled>
+						<Markdown>{answered.text}</Markdown>
+					</ScrollView>)}
+				{answered.drawn && (expanded || !more) && <Text style={{ ...note, ...pad }}>{t("btwDrawn")}</Text>}
+				{expanded && more && <Pressable testID="mira-btw-less" accessibilityRole="button" onPress={toggle} style={{ ...pad, minHeight: phone ? 32 : 22, flexDirection: "row", alignItems: "center", gap: 3 }}>
+					<Text style={note}>{t("collapse")}</Text><Icon name="ChevronUp" size={13} color={c.foregroundMuted} />
+					{!!using && <Text numberOfLines={1} style={{ ...note, flex: 1, textAlign: "right" }}>{using}</Text>}
+				</Pressable>}
 				{hint && button(t("btwSend", { title: hint.title }), () => void send(hint), "ArrowRight")}
-				{button(t("btwMore"), () => { kept.current = true; goOn({ agentId: state.agentId, text: asked }); }, "CornerDownRight")}
-				{button(t("btwOpen"), () => visit(state.agentId), "ExternalLink")}
 			</View>}
 		</View>
 	);

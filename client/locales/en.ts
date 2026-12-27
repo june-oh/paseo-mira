@@ -113,6 +113,7 @@ export default {
 	"btwSent": "Sent",
 	"btwNeeds": "This needs your input. Open the chat.",
 	"btwDrawn": "The answer has a visual part. Open the chat to see it.",
+	"btwEarlier": "Earlier questions: {{count}}",
 	"btwMore": "Ask more about this",
 	"btwMoreStop": "Stop asking about this",
 	"pinOrder": "Order of pinned",

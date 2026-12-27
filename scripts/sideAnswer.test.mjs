@@ -23,3 +23,15 @@ test("a long answer leads with its first line", () => {
   const got = sideAnswer("**Codex** used it.\n\n" + "- a point about the work\n".repeat(12));
   assert.deepEqual([got.short, got.lead], [false, "Codex used it."]);
 });
+
+test("short Markdown becomes lines, code and tables go to Paseo", async () => {
+  const { plainBlocks } = await import("../shared/respond.ts");
+  assert.deepEqual(plainBlocks("**Yes.** Use `npm`\nnow.\n\n- [docs](https://a.b)\n2. [file](C:/x)\n## End"), [
+    { mark: "", bold: false, spans: [{ text: "Yes.", bold: true }, { text: " Use " }, { text: "npm", code: true }, { text: " " }, { text: "now." }] },
+    { mark: "•", bold: false, spans: [{ text: "docs", url: "https://a.b" }] },
+    { mark: "2.", bold: false, spans: [{ text: "file" }] },
+    { mark: "", bold: true, spans: [{ text: "End" }] },
+  ]);
+  assert.equal(plainBlocks("a\n```\nx\n```"), null);
+  assert.equal(plainBlocks("| a |\n|--|"), null);
+});

@@ -113,6 +113,7 @@ export default {
 	"btwSent": "送信しました",
 	"btwNeeds": "確認が必要です。会話を開いてください。",
 	"btwDrawn": "図の部分は会話を開くと表示されます。",
+	"btwEarlier": "以前の質問 {{count}}件",
 	"btwMore": "続けて質問",
 	"btwMoreStop": "続けて質問をやめる",
 	"pinOrder": "ピン留めの順番",

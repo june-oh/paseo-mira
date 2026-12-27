@@ -46,6 +46,39 @@ export function plainLine(markdown: string) {
 	return line.replace(/^(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").trim();
 }
 
+export type Span = { text: string; bold?: boolean; code?: boolean; url?: string };
+export type Block = { mark: string; bold: boolean; spans: Span[] };
+/** Short Markdown as lines the sidebar can set in its own font size. Null for code blocks and tables, which need Paseo's. */
+export function plainBlocks(markdown: string): Block[] | null {
+	if (/^\s*(?:```|~~~|\|)/m.test(markdown)) return null;
+	const blocks: Block[] = [];
+	let open = false;
+	for (const raw of markdown.split("\n")) {
+		const line = raw.trim();
+		if (!line || /^(?:[-*_]\s*){3,}$/.test(line)) { open = false; continue; }
+		const [, bullet, number, head, body] = /^(?:([-*+])\s+|(\d+[.)])\s+|(#{1,6})\s+|>\s+)?(.*)$/.exec(line)!;
+		const last = blocks.at(-1);
+		// A line break inside a paragraph is a space, as in Markdown.
+		if (open && last && body === line) { last.spans.push({ text: " " }, ...spansOf(body)); continue; }
+		blocks.push({ mark: bullet ? "•" : number ?? "", bold: !!head, spans: spansOf(body) });
+		open = !head;
+	}
+	return blocks;
+}
+function spansOf(text: string): Span[] {
+	const spans: Span[] = [];
+	let at = 0;
+	for (const m of text.matchAll(/`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g)) {
+		if (m.index > at) spans.push({ text: text.slice(at, m.index) });
+		if (m[1]) spans.push({ text: m[1], code: true });
+		else if (m[2]) spans.push({ text: m[2].replace(/`/g, ""), bold: true });
+		else spans.push({ text: m[3], ...(/^https?:/.test(m[4]) ? { url: m[4] } : {}) });
+		at = m.index + m[0].length;
+	}
+	if (at < text.length) spans.push({ text: text.slice(at) });
+	return spans;
+}
+
 /** An answer for the sidebar. Blocks that only the chat can draw go out, because here they would show as code. */
 export function sideAnswer(markdown: string) {
 	const text = markdown.replace(/^[ \t]*```(?:ui|app)\b[\s\S]*?(?:^[ \t]*```[ \t]*$|(?![\s\S]))/gm, "").replace(/\n{3,}/g, "\n\n").trim();

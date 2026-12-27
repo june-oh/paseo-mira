@@ -113,6 +113,7 @@ export default {
 	"btwSent": "已发送",
 	"btwNeeds": "需要你确认。请打开对话。",
 	"btwDrawn": "图形部分请打开对话查看。",
+	"btwEarlier": "更早的问题：{{count}}",
 	"btwMore": "继续追问",
 	"btwMoreStop": "取消追问",
 	"pinOrder": "置顶顺序",

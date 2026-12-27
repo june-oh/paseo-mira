@@ -1,10 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Keyboard, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Keyboard, Linking, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useComposers, usePaseo, useRpc, type useSettings } from "@getpaseo/plugin/client";
-import { Icon, Markdown, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, Markdown, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, type classifySettings, listModels, routeChat } from "../shared/classify";
 import { lightModel, matches, planModel, quickModel } from "../shared/routing";
-import { sideAnswer } from "../shared/respond";
+import { plainBlocks, sideAnswer } from "../shared/respond";
 import { suggestionError, useLabels } from "./i18n";
 
 // Two short words or one long word in common with a title. Less than that is often a coincidence.
@@ -23,8 +23,30 @@ type State =
 	| { step: "answering"; agentId: string }
 	| { step: "answer"; agentId: string; text: string };
 
+// Mira's own mark. The rabbit only belongs to the switch in the question box.
+const MIRA = { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="1" y="2.3" width="18.8" height="4.4" rx="2.2" fill="currentColor"/><path d="M4 8.3h16a3 3 0 0 1 3 3v1.1a3 3 0 0 1-1.9 2.8v3l-3.7-2.9H4a3 3 0 0 1-3-3v-1a3 3 0 0 1 3-3z" fill="#f05a28"/><rect x="3.8" y="10.6" width="10.4" height="2.4" rx="1.2" fill="#fffdf6"/><rect x="1" y="17.1" width="15.9" height="4.4" rx="2.2" fill="currentColor"/></svg>' };
+
+/** The answer in the font size of the sidebar. Paseo's Markdown has the size of a chat, which is too big here. */
+function Answer({ text, size, line, theme }: { text: string; size: number; line: number; theme: PluginSidebarViewProps["theme"] }) {
+	const blocks = plainBlocks(text);
+	if (!blocks) return <Markdown>{text}</Markdown>;
+	const base = { color: theme.colors.foreground, fontSize: size, lineHeight: line };
+	return <View style={{ gap: 5 }}>
+		{blocks.map((block, index) => <View key={index} style={{ flexDirection: "row", gap: 6 }}>
+			{!!block.mark && <Text style={{ ...base, color: theme.colors.foregroundMuted }}>{block.mark}</Text>}
+			<Text selectable style={{ ...base, flex: 1, minWidth: 0, fontWeight: block.bold ? "600" : "400" }}>
+				{block.spans.map((span, n) => span.url
+					? <Text key={n} accessibilityRole="link" onPress={() => void Linking.openURL(span.url!)} style={{ color: theme.colors.accent }}>{span.text}</Text>
+					: span.bold || span.code ? <Text key={n} style={span.bold ? { fontWeight: "600" } : { fontFamily: "monospace", fontSize: size - 1 }}>{span.text}</Text> : span.text)}
+			</Text>
+		</View>)}
+	</View>;
+}
+
 /** One side question: a single line while the answer is on its way. Then the answer, or its first line when it is long. */
-export function Question({ item, theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }: {
+export function Question({ item, old, theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }: {
+	/** Newer questions came after it, so only its question shows until a tap. */
+	old: boolean;
 	item: Asked; phone: boolean; models: Models;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 	// The newest settings. Another question can save them while this one waits.
@@ -36,11 +58,15 @@ export function Question({ item, theme, hostId, openAgent, phone, models, stored
 	const { t } = useLabels();
 	const toast = useToast();
 	const paseo = usePaseo();
-	const open = useRpc(btwOpen);
+	const openChat = useRpc(btwOpen);
 	const choose = useRpc(routeChat);
 	const fetchModels = useRpc(listModels);
 	const [state, setState] = useState<State>({ step: "finding" });
 	const [expanded, setExpanded] = useState(false);
+	const [peek, setPeek] = useState(false);
+	useEffect(() => { setPeek(false); if (old) setExpanded(false); }, [old]);
+	const open = !old || peek;
+	const [seen, setSeen] = useState(false);
 	// A chat the model found while the answer was on its way.
 	const [hint, setHint] = useState<Target | null>(null);
 	// The model that is answering, by name.
@@ -114,7 +140,7 @@ export function Question({ item, theme, hostId, openAgent, phone, models, stored
 	const reply = async () => {
 		setState({ step: "finding" });
 		// Its own chat for each question: a shared one would send every older question along again.
-		const chat = await open({ title: t("btwTitle"), question: asked.slice(0, 2000), fast, follow: item.follow });
+		const chat = await openChat({ title: t("btwTitle"), question: asked.slice(0, 2000), fast, follow: item.follow });
 		if (chat.fresh) { if (fast) setUsing(chat.label); }
 		// A failed switch must not lose the question. The chat answers with the model it has.
 		else await prepare(chat).catch(() => {});
@@ -174,17 +200,19 @@ export function Question({ item, theme, hostId, openAgent, phone, models, stored
 		return () => { loop.stop(); hop.setValue(0); };
 	}, [waiting]);
 
-	const size = phone ? 14 : 13;
+	// The size of the chat rows below it.
+	const small = theme.fontSize?.sm ?? 11, size = small + 1, line = Math.round(size * 1.5);
 	const button = (label: string, press: () => void, icon: string) => (
 		<Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press}
 			style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 7, minHeight: phone ? 38 : 30, paddingHorizontal: 11, borderRadius: 6, backgroundColor: pressed ? c.surface2 : "transparent" })}>
 			<Icon name={icon} size={14} color={c.foregroundMuted} />
-			<Text numberOfLines={1} style={{ flex: 1, color: c.foreground, fontSize: 13 }}>{label}</Text>
+			<Text numberOfLines={1} style={{ flex: 1, color: c.foreground, fontSize: size }}>{label}</Text>
 		</Pressable>
 	);
 	const status = t(waiting ? "btwAnswering" : state.step === "choose" ? "btwChoose" : "finished");
 	const answered = state.step === "answer" ? sideAnswer(state.text) : null;
 	const chat = state.step === "answering" || state.step === "answer" ? state.agentId : null;
+	useEffect(() => { if (answered && open) setSeen(true); }, [!answered, open]);
 	const more = !!answered && !answered.short;
 	// Reading, not typing. With the box still focused, the list would scroll past the start of the answer.
 	const toggle = () => { if (phone) Keyboard?.dismiss?.(); setExpanded(value => !value); };
@@ -195,39 +223,41 @@ export function Question({ item, theme, hostId, openAgent, phone, models, stored
 		</Pressable>
 	);
 	const pad = { paddingLeft: 11, paddingRight: 12 };
-	const note = { color: c.foregroundMuted, fontSize: 12 };
+	const note = { color: c.foregroundMuted, fontSize: small };
 
 	return (
 		<View testID="mira-btw-item" style={{ borderRadius: phone ? 13 : 10, overflow: "hidden", backgroundColor: c.surface1 }}>
 			{waiting && <View pointerEvents="none" style={{ position: "absolute", inset: 0, backgroundColor: c.accent, opacity: 0.1 }} />}
 			<View style={{ flexDirection: "row", alignItems: "flex-start", paddingRight: 3 }}>
-				<Pressable accessibilityRole="button" accessibilityState={{ expanded, busy: waiting }} accessibilityLabel={`${asked}, ${status}`}
-					onPress={() => state.step === "answering" ? visit(state.agentId) : more && toggle()}
+				<Pressable accessibilityRole="button" accessibilityState={{ expanded: answered ? open && (expanded || !more) : false, busy: waiting }} accessibilityLabel={`${asked}, ${status}`}
+					onPress={() => state.step === "answering" ? visit(state.agentId) : !answered ? undefined : old ? setPeek(!peek) : more && toggle()}
 					style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start", gap: 8, paddingLeft: 11, paddingVertical: phone ? 11 : 8 }}>
 					<Animated.View style={{ paddingTop: 1, transform: [{ translateY: hop }] }}>
-						<Icon name={fast ? "Rabbit" : "MessageCircleQuestion"} size={phone ? 17 : 15} color={c.accent} />
+						<Icon icon={MIRA} size={phone ? 16 : 14} color={c.foreground} />
 					</Animated.View>
-					<Text testID="mira-btw-asked" numberOfLines={expanded || state.step === "choose" ? 4 : 1} style={{ flex: 1, minWidth: 0, color: answered ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
+					<Text testID="mira-btw-asked" numberOfLines={expanded || answered && old && peek || state.step === "choose" ? 4 : 1} style={{ flex: 1, minWidth: 0, color: answered ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
+					{answered && !open && !seen && <View testID="mira-btw-new" style={{ width: 7, height: 7, marginTop: 5, borderRadius: 4, backgroundColor: GREEN }} />}
+					{answered && old && <Icon name={peek ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} />}
 					{waiting && <ActivityIndicator size="small" color={c.accent} />}
 				</Pressable>
-				{answered && chat && tool(t("btwMore"), () => { kept.current = true; goOn({ agentId: chat, text: asked }); }, "CornerDownRight", "mira-btw-more")}
+				{answered && open && chat && tool(t("btwMore"), () => { kept.current = true; goOn({ agentId: chat, text: asked }); }, "CornerDownRight", "mira-btw-more")}
 				{chat && tool(t("btwOpen"), () => visit(chat), "ExternalLink", "mira-btw-open")}
 				{tool(t("btwClose"), dismiss, "X", "mira-btw-close")}
 			</View>
 			{state.step === "choose" && <View style={{ paddingBottom: 6 }}>
-				<Text style={{ color: c.foregroundMuted, fontSize: 12, paddingHorizontal: 11, paddingBottom: 3 }}>{t("btwChoose")}</Text>
+				<Text style={{ color: c.foregroundMuted, fontSize: small, paddingHorizontal: 11, paddingBottom: 3 }}>{t("btwChoose")}</Text>
 				{state.targets.map(target => button(t("btwSend", { title: target.title }), () => void send(target), "ArrowRight"))}
 				{button(t("btwHere"), () => void run(answer, lost), "MessageSquare")}
 			</View>}
-			{answered && <View testID="mira-btw-answer" style={{ paddingBottom: 9, gap: 4 }}>
+			{answered && open && <View testID="mira-btw-answer" style={{ paddingBottom: 9, gap: 4 }}>
 				{!!answered.text && (more && !expanded
 					? <Pressable testID="mira-btw-lead" accessibilityRole="button" accessibilityLabel={`${answered.lead} · ${t("showMore")}`} onPress={toggle} style={{ ...pad, gap: 4 }}>
-						<Text numberOfLines={4} style={{ color: c.foreground, fontSize: size + 1, lineHeight: phone ? 22 : 20 }}>{answered.lead}</Text>
+						<Text numberOfLines={4} style={{ color: c.foreground, fontSize: size, lineHeight: line }}>{answered.lead}</Text>
 						<View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}><Text style={note}>{t("showMore")}</Text><Icon name="ChevronDown" size={13} color={c.foregroundMuted} /></View>
 					</Pressable>
-					: <ScrollView style={{ maxHeight: phone ? 420 : 380 }} contentContainerStyle={pad} nestedScrollEnabled>
-						<Markdown>{answered.text}</Markdown>
-					</ScrollView>)}
+					: <View style={pad}>
+						<Answer text={answered.text} size={size} line={line} theme={theme} />
+					</View>)}
 				{answered.drawn && (expanded || !more) && <Text style={{ ...note, ...pad }}>{t("btwDrawn")}</Text>}
 				{expanded && more && <Pressable testID="mira-btw-less" accessibilityRole="button" onPress={toggle} style={{ ...pad, minHeight: phone ? 32 : 22, flexDirection: "row", alignItems: "center", gap: 3 }}>
 					<Text style={note}>{t("collapse")}</Text><Icon name="ChevronUp" size={13} color={c.foregroundMuted} />

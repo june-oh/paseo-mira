@@ -1,13 +1,17 @@
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useRpc, useSettings } from "@getpaseo/plugin/client";
-import { Icon, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { classifySettings, listModels } from "../shared/classify";
 import { type Asked, type Models, Question } from "./asked";
 import { useLabels } from "./i18n";
 import { useDictation } from "./dictate";
 import { inputStyle, useReveal } from "./keyboard";
 import { MicrophoneDenied, NoSpeech } from "./microphone";
+
+// The newest answers stay open. Older ones fold to their question, and the oldest go behind one line.
+const OPEN = 2;
+const LINES = 5;
 
 // A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
 export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
@@ -38,6 +42,12 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	// Each question leaves the field at once and goes on in its own row, so the next one can follow.
 	const [asked, setAsked] = useState<Asked[]>([]);
 	const count = useRef(0);
+	const [earlier, setEarlier] = useState(false);
+	// On desktop the box does not scroll with the chats, so its answers scroll on their own. A phone has one scroller for all.
+	const { height } = useWindowDimensions();
+	const list = useRef<ComponentRef<typeof ScrollView>>(null);
+	const fresh = useRef(false);
+	const hidden = Math.max(0, asked.length - LINES);
 	const drop = useCallback((key: number) => setAsked(list => list.filter(item => item.key !== key)), []);
 	// The answer that the next question goes on from. One question uses it, and then the box is plain again.
 	const [follow, setFollow] = useState<{ agentId: string; text: string } | null>(null);
@@ -47,6 +57,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		const text = value.trim();
 		if (!text) return;
 		setDraft("");
+		fresh.current = true;
 		setAsked(list => [...list, { key: ++count.current, text, fast, follow: follow?.agentId ?? null }]);
 		setFollow(null);
 	};
@@ -83,9 +94,20 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const ready = !!draft.trim() || voice.phase === "listening";
 	const tool = { width: phone ? 32 : 28, height: phone ? 32 : 28, marginBottom: phone ? 5 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
 
+	const rows = <View style={{ gap: 6 }}>
+			{hidden > 0 && <Pressable testID="mira-btw-earlier" accessibilityRole="button" accessibilityState={{ expanded: earlier }} onPress={() => setEarlier(!earlier)}
+				style={{ minHeight: phone ? 34 : 24, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11 }}>
+				<Text style={{ flex: 1, color: c.foregroundMuted, fontSize: theme.fontSize?.sm ?? 11 }}>{t("btwEarlier", { count: hidden })}</Text>
+				<Icon name={earlier ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} />
+			</Pressable>}
+			{/* Hidden rows stay mounted, because an answer can still be on its way to one. */}
+			{asked.map((item, index) => <View key={item.key} style={index < hidden && !earlier ? { display: "none" } : undefined}><Question item={item} old={index < asked.length - OPEN} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }} /></View>)}
+	</View>;
+
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, gap: 6 }}>
-			{asked.map(item => <Question key={item.key} item={item} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }} />)}
+			{!asked.length ? null : phone ? rows : <ScrollView ref={list} testID="mira-btw-list" style={{ flexGrow: 0, maxHeight: Math.round(height * 0.5) }}
+				onContentSizeChange={() => { if (fresh.current) { fresh.current = false; list.current?.scrollToEnd({ animated: false }); } }}>{rows}</ScrollView>}
 			{follow && <View testID="mira-btw-follow" style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: phone ? 14 : 11, minHeight: phone ? 36 : 28 }}>
 				<Icon name="CornerDownRight" size={14} color={c.accent} />
 				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: c.foregroundMuted, fontSize: 13 }}>{follow.text}</Text>

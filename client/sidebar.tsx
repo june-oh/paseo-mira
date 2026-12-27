@@ -34,7 +34,7 @@ import {
 } from "@getpaseo/plugin/client";
 import { copyText, Icon, Modal, ProjectIcon, ProviderIcon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Animated, Easing, Pressable, Text, View } from "react-native";
 import { BRANDS, SERVICE_GROUPS } from "../shared/brands";
 import { chatChoices } from "../shared/routing";
 import { classifyOne, listChatModels, retitleChat, retitleWorkspace } from "../shared/classify";
@@ -698,14 +698,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				{status && activity === "running" && <Icon name={status[2]} color={status[1]} size={13} />}
 				{inline?.kind !== "finished" && <StatusDot activity={activity} waiting={!!inline} />}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
-				{inline?.kind === "finished" && <Pressable testID="mira-seen" accessibilityRole="button" accessibilityLabel={`${t("seen")} · ${displayTitle(data.title, locale)}`} hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
-					onPress={() => menu.press(() => inline.check([reference]))}
-					style={{ width: onPhone ? 28 : 22, height: onPhone ? 28 : 22, marginLeft: 2, marginRight: -1, alignItems: "center", justifyContent: "center" }}>
-					{({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => <>
-						<View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: 14, backgroundColor: GREEN, opacity: pressed ? 0.4 : hovered ? 0.26 : 0.13 }} />
-						<Icon name="Check" size={onPhone ? 15 : 12} color={GREEN} />
-					</>}
-				</Pressable>}
+				{inline?.kind === "finished" && <SeenButton label={`${t("seen")} · ${displayTitle(data.title, locale)}`} muted={foregroundMuted} onPress={done => menu.press(() => done(() => inline.check([reference])))} />}
 			</Pressable>
 			</RowTrack>
 			{menu.panel && <RowMenu title={data.title} theme={theme} panel={menu.panel} setPanel={menu.setPanel} target={target} />}
@@ -720,6 +713,38 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 		<InlineBody reference={reference} theme={theme} peek={peek} onOpen={onOpen} />
 	</View>;
 });
+
+// An empty ring with a quiet check. A tap fills it with green from the middle, then the chat leaves the list.
+const FILL_MS = 170;
+
+function SeenButton({ label, muted, onPress }: { label: string; muted: string; onPress: (fill: (then: () => void) => void) => void }) {
+	const onPhone = useContext(OnPhone);
+	const box = onPhone ? 26 : 20, size = onPhone ? 14 : 11;
+	const filled = useRef(new Animated.Value(0)).current;
+	const busy = useRef(false);
+	const fill = (then: () => void) => {
+		if (busy.current) return;
+		busy.current = true;
+		Animated.timing(filled, { toValue: 1, duration: FILL_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+		// A timer, not the end of the animation: the check must count even if the row goes away meanwhile.
+		setTimeout(then, FILL_MS + 70);
+		// The row is gone by now. If it is still here, let the user tap again.
+		setTimeout(() => { busy.current = false; filled.setValue(0); }, 2000);
+	};
+	return <Pressable testID="mira-seen" accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 9, bottom: 9, left: 5, right: 9 }} onPress={() => onPress(fill)}
+		style={{ width: box, height: box, marginLeft: 2, alignItems: "center", justifyContent: "center" }}>
+		{({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => {
+			const color = pressed || hovered ? GREEN : muted;
+			const layer = { position: "absolute" as const, inset: 0, borderRadius: box / 2, alignItems: "center" as const, justifyContent: "center" as const };
+			return <>
+				<View pointerEvents="none" style={[layer, { borderWidth: 1.25, borderColor: color, opacity: pressed || hovered ? 1 : 0.7 }]}><Icon name="Check" size={size} color={color} /></View>
+				<Animated.View pointerEvents="none" style={[layer, { backgroundColor: GREEN, opacity: filled.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: filled.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }]}>
+					<Icon name="Check" size={size} color="#ffffff" />
+				</Animated.View>
+			</>;
+		}}
+	</Pressable>;
+}
 
 // One small dot per chat. Green done, orange waiting on you, red error. Running keeps its spinner by the time.
 function StatusDot({ activity, waiting }: { activity: Activity | null; waiting?: boolean }) {
@@ -1475,7 +1500,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 							<ActivityDivider theme={theme} />
 							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.check(allFinished)}
 								style={({ pressed }) => ({ minHeight: phone ? 44 : 32, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: pressed ? c.surface2 : "transparent" })}>
-								<Icon name="CheckCheck" size={15} color={GREEN} />
+								<Icon name="CheckCheck" size={15} color={c.foregroundMuted} />
 								<Text style={{ color: c.foregroundMuted, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {allFinished.length}</Text>
 							</Pressable>
 						</>}

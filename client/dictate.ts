@@ -29,7 +29,7 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 	const level = useRef(new Animated.Value(0)).current;
 	const latest = useRef({ read, write, fail });
 	latest.current = { read, write, fail };
-	const talk = useRef<{ stop(): Promise<void>; cancel(): void } | null>(null);
+	const talk = useRef<{ stop(): Promise<boolean>; cancel(): void } | null>(null);
 	const gone = useRef(false);
 	// Fast Refresh and StrictMode mount twice, so set it on each mount.
 	useEffect(() => { gone.current = false; return () => { gone.current = true; talk.current?.cancel(); }; }, []);
@@ -43,6 +43,7 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 
 	const withLive = async (other: LiveDictation) => {
 		const owner = {};
+		const original = latest.current.read();
 		const follow = other.subscribe(() => {
 			const now = other.getState().phase;
 			if (now === "idle") { follow(); done(); } else setPhase(now === "loading" ? "starting" : now);
@@ -50,9 +51,21 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 		talk.current = {
 			cancel: () => other.cancel(),
 			stop: async () => {
-				const ended = new Promise<void>(ok => { const off = other.subscribe(() => { if (other.getState().phase === "idle") { off(); ok(); } }); });
-				await other.stop();
-				await Promise.race([ended, new Promise(ok => setTimeout(ok, 15_000))]);
+				let off = () => {};
+				let timer: ReturnType<typeof setTimeout> | undefined;
+				try {
+					const ended = new Promise<void>(resolve => {
+						off = other.subscribe(() => { if (other.getState().phase === "idle") resolve(); });
+					});
+					const timeout = new Promise<never>((_, reject) => {
+						timer = setTimeout(() => reject(new Error("Dictation timed out")), 15_000);
+					});
+					await Promise.race([Promise.all([other.stop(), ended]), timeout]);
+					const { error, phase } = other.getState();
+					if (error || phase !== "idle") throw new Error(error || "Dictation interrupted");
+					if (latest.current.read().trim() === original.trim()) throw new NoSpeech();
+					return !gone.current;
+				} finally { off(); clearTimeout(timer); }
 			},
 		};
 		await other.start({
@@ -75,7 +88,7 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 			sent = sent.then(() => broken ? undefined : push({ id, seq: n, audio })).catch(error => { broken ??= error; });
 		};
 		const finish = async (keep: boolean) => {
-			if (over) return;
+			if (over) return false;
 			over = true;
 			setPhase("finishing");
 			try {
@@ -84,9 +97,10 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 				await sent;
 				if (broken && keep) throw broken;
 				const { text } = await end({ id, last: seq - 1, keep });
-				if (keep && !text) throw new NoSpeech();
-				if (keep) add(text);
-			} catch (error) { if (keep) latest.current.fail(error); }
+				if (keep && !text?.trim()) throw new NoSpeech();
+				if (keep && !gone.current) add(text);
+				return keep && !gone.current;
+			} catch (error) { if (keep && !gone.current) latest.current.fail(error); return false; }
 			finally { done(); }
 		};
 		let close = async () => {};
@@ -109,5 +123,8 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 		try { await (other && other.getState().phase === "idle" ? withLive(other) : withPaseo()); }
 		catch (error) { done(); if (!gone.current) latest.current.fail(error); }
 	};
-	return { phase, level, start, stop: async () => { await talk.current?.stop(); }, available: !!live() || hasMicrophone() };
+	return { phase, level, start, stop: async () => {
+		try { return await talk.current?.stop() ?? false; }
+		catch (error) { if (!gone.current) latest.current.fail(error); return false; }
+	}, available: !!live() || hasMicrophone() };
 }

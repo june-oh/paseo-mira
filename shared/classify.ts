@@ -64,7 +64,7 @@ export const routeChat = defineRpc({
 	name: "route.chat",
 	input: z.object({
 		workspaceId: z.string(), provider: z.string(), model: z.string(),
-		text: z.string().min(1).max(2000), current: z.string().max(140), light: z.boolean().optional(),
+		text: z.string().min(1).max(2000), current: z.string().max(140),
 		titles: z.array(z.string().max(140)).min(1).max(5),
 	}),
 	output: z.number().int().min(0).max(5),

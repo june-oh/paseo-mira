@@ -196,3 +196,16 @@ test("a joining chat widens the title once when AI titles are on", async () => {
   assert.equal(w.ws.title, "[개발] 도구 모음");
   assert.equal(w.sent.length, 1);
 });
+
+test("link-only automatic titles respect the AI toggle", async () => {
+  for (const mode of ["new", "ai"]) {
+    const calls = [];
+    const { hooks, dispose } = load(mode, { resolveModel: async () => ({}),
+      suggestTitle: async (_api, _id, _choice, text) => { calls.push(text); return "Sample"; } });
+    const title = "https://example.invalid/report";
+    const agent = { id: "a", workspaceId: "w", title, createdAt: new Date().toISOString() };
+    await hooks["agent.turn.after"]({ agent, turnId: "t", outcome: { kind: "completed" } }, context(agent, title, title));
+    assert.deepEqual(calls, mode === "ai" ? [title] : []);
+    dispose();
+  }
+});

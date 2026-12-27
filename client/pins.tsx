@@ -4,6 +4,7 @@ import { type AgentRef, type PluginSidebarViewProps, type WorkspaceRef, useAgent
 import { Icon, Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { sidebarTitle } from "../shared/tasks";
 import { pinSettings } from "../shared/classify";
+import { useLocalOrder } from "./order";
 import { inOrder, move } from "../shared/pins";
 import { useLabels } from "./i18n";
 
@@ -34,7 +35,10 @@ export function usePinOrder(pinned: readonly WorkspaceRef[]) {
 			await now.save({ order: next }, now.revision);
 		}).catch(() => { if (wanted.current === next) { setMine(null); toast.error(t("actionFailed")); } });
 	};
-	return { refs: inOrder(pinned, order), chosen: order.length > 0, ready: settings.status === "ready", save };
+	const { ids } = useLocalOrder("pinned", inOrder(pinned, order), order.length > 0);
+	const byKey = new Map(pinned.map(ref => [ref.key, ref]));
+	const refs = ids.map(key => byKey.get(key)!);
+	return { refs, ready: settings.status === "ready", save };
 }
 
 type RowProps = { reference: WorkspaceRef; index: number; last: boolean; theme: Theme; shift(to: number): void };

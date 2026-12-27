@@ -1,31 +1,24 @@
 {
   "id": "mira",
   "media": [
-    "https://github.com/june-oh/paseo-mira/releases/download/v1.4.0/Mira-1.4.0.mp4",
-    "assets/hero.png",
-    "assets/workspaces.png",
     "assets/activity.png",
-    "assets/completed.png",
-    "assets/side-questions.png",
-    "assets/reply.png",
-    "assets/open.png",
-    "assets/pins.png",
-    "assets/mobile.png"
+    "https://github.com/june-oh/paseo-mira/releases/download/v1.9.1/Mira-In-Stride-EN.mp4",
+    "assets/reply.png"
   ],
   "requirements": {
     "paseo": ">=0.21.5"
   },
   "name": "Mira for Paseo",
-  "description": "Act where you look. Approve and answer in the list, reply or undo under each answer, and ask on the side. On your phone and on your desktop.",
+  "description": "Check which agents need you. Review commands and answer questions in the Paseo sidebar on your phone or desktop.",
   "translations": {
     "ko": {
-      "description": "보는 자리에서 바로 처리하세요. 목록에서 승인하고 답하고, 답변 밑에서 답장하거나 되돌리고, 옆에서 다른 것을 물어봅니다. 휴대폰과 PC에서 모두 됩니다."
+      "description": "폰에서 어떤 에이전트가 기다리는지 확인하고, 대화를 옮겨 다니지 않고도 사이드바에서 명령을 승인하거나 질문에 답할 수 있습니다."
     },
     "ja": {
-      "description": "見ているその場で操作できます。一覧で承認や回答、回答の下で返信や取り消し、横で別の質問。スマートフォンでも PC でも使えます。"
+      "description": "スマートフォンのサイドバーで、どのエージェントが返事を待っているか確認し、その場でコマンドを承認したり質問に答えたりできます。"
     },
     "zh-CN": {
-      "description": "看到哪里，就在哪里操作。在列表中批准和回答，在回答下方回复或撤回，在旁边提问。手机和电脑都能用。"
+      "description": "在手机侧边栏查看哪些智能体正等你处理请求，直接批准命令或回答问题，无需切换会话。"
     }
   },
   "icon": "assets/icon.png"

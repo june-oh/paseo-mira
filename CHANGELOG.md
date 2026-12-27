@@ -10,14 +10,19 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
-## 1.9.1 · Unreleased
+## 1.9.1 · 2026-12-27
+
+- Approvals and questions appear together. Mark all covers the visible completion list and preserves newer results that arrive during a check.
+- Quick side questions match titles locally. Hidden replies show an unread count. A follow-up within 30 seconds also gets a week of retention. Failed dictation stops submission.
+- Reply rejects stale history after a rewind. Undo shows the original text and warns about drafts and images before you confirm.
+- The pin editor starts in sidebar order. Claude context reports are cached per session. Link-only requests respect the automatic AI title setting.
 
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The check mark on a completed chat is now in an empty ring, so it does not look done before you tap it. When you tap it, green fills the ring and the chat leaves the list. **Check all off** clears the rows one after another.
 - ![important](https://img.shields.io/badge/!-important-C83E12?style=flat-square) ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Side answers show at once.** A short answer is fully visible under your question. A long one shows its first line, and a tap opens the rest. Icons on the line go on from the answer, open its chat or close it.
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) Older side answers fold. The newest two stay open, older ones show only the question, and from the sixth on they go behind **Earlier questions**. A green dot marks a folded answer you have not seen.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) Side answers use the font size of the chat rows, and each one has the Mira mark. The rabbit is only on the switch for fast answers.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Side questions now ask for a short, plain answer. Before, an answer with drawn cards could show as code in the sidebar.
-- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Open** under an answer shows HTML files in Lobi when that plugin is installed. Without Lobi, the file opens in Paseo as before. Pictures always open in Paseo. Lobi then lists only localhost addresses under the answer, so a file does not show twice.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) Tap HTML and image links in the answer. Mira no longer adds an **Open** button or lists files mentioned in plain text. **Reply** and **Undo** stay in place.
 
 ## 1.9.0 · 2026-12-27
 
@@ -37,7 +42,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) **Order your pinned workspaces.** Tap the arrows next to **Compact**, on the phone too. The host keeps the order, so all your devices show the same.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Icons and categories come sooner.** Automatic classification now works while the first answer is still on its way. It also covers chats and workspaces that an agent made. Before, some of them stayed without an icon.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) On a phone, the list goes back to its place when you finish typing. Before, the lines with your answers could stay out of view.
-- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Better Paseo can turn a file link into "copy" on a phone. Mira cannot change that link, so use **Open**.
+- ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) In this version, **Open** worked around a Better Paseo setting that made a tap copy a file path on phones. From 1.9.1, turn off **Plugin markdown for replies** in Better Paseo if this happens.
 - ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) Tested in the Android app on an emulator and in the desktop layout. Not tested on an iPhone.
 
 ## 1.7.2 · 2026-12-25

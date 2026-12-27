@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View
 import { type AgentRef, type PluginSidebarViewProps, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { classifySettings, listModels } from "../shared/classify";
-import { type Asked, type Models, Question } from "./asked";
+import { type Asked, type Models, GREEN, Question } from "./asked";
 import { useLabels } from "./i18n";
 import { useDictation } from "./dictate";
 import { inputStyle, useReveal } from "./keyboard";
@@ -47,6 +47,13 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const { height } = useWindowDimensions();
 	const list = useRef<ComponentRef<typeof ScrollView>>(null);
 	const fresh = useRef(false);
+	const [unread, setUnread] = useState(new Set<number>());
+	const onUnread = useCallback((key: number, value: boolean) => setUnread(old => {
+		if (old.has(key) === value) return old;
+		const next = new Set(old);
+		if (value) next.add(key); else next.delete(key);
+		return next;
+	}), []);
 	const hidden = Math.max(0, asked.length - LINES);
 	const drop = useCallback((key: number) => setAsked(list => list.filter(item => item.key !== key)), []);
 	// The answer that the next question goes on from. One question uses it, and then the box is plain again.
@@ -86,22 +93,29 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	};
 
 	// Sending while the microphone is open first waits for the last words.
+	const unreadCount = asked.slice(0, hidden).filter(item => unread.has(item.key)).length;
+	const sending = useRef(false);
 	const submit = async () => {
-		if (talking) await voice.stop();
-		find(words.current);
+		if (sending.current || (talking && voice.phase !== "listening")) return;
+		sending.current = true;
+		try {
+			if (talking && !await voice.stop()) return;
+			find(words.current);
+		} finally { sending.current = false; }
 	};
 
-	const ready = !!draft.trim() || voice.phase === "listening";
+	const ready = (!talking && !!draft.trim()) || voice.phase === "listening";
 	const tool = { width: phone ? 32 : 28, height: phone ? 32 : 28, marginBottom: phone ? 5 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
 
 	const rows = <View style={{ gap: 6 }}>
 			{hidden > 0 && <Pressable testID="mira-btw-earlier" accessibilityRole="button" accessibilityState={{ expanded: earlier }} onPress={() => setEarlier(!earlier)}
 				style={{ minHeight: phone ? 34 : 24, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11 }}>
 				<Text style={{ flex: 1, color: c.foregroundMuted, fontSize: theme.fontSize?.sm ?? 11 }}>{t("btwEarlier", { count: hidden })}</Text>
+				{!earlier && unreadCount > 0 && <Text style={{ color: GREEN }}>{t("btwUnread", { count: unreadCount })}</Text>}
 				<Icon name={earlier ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} />
 			</Pressable>}
 			{/* Hidden rows stay mounted, because an answer can still be on its way to one. */}
-			{asked.map((item, index) => <View key={item.key} style={index < hidden && !earlier ? { display: "none" } : undefined}><Question item={item} old={index < asked.length - OPEN} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }} /></View>)}
+			{asked.map((item, index) => <View key={item.key} style={index < hidden && !earlier ? { display: "none" } : undefined}><Question onUnread={onUnread} item={item} old={index < asked.length - OPEN} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }} /></View>)}
 	</View>;
 
 	return (

@@ -1,3 +1,4 @@
+import { matchesCursor } from "../shared/answerRow";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/ui";
@@ -35,6 +36,7 @@ export function ReplySheet({ agentId, host, theme, layout, row, close }: SheetPr
 				const result: Page = await paseo.agents.ref(agentId).timeline.refetch({
 					...(cursor ? { direction: "before" as const, cursor } : { direction: "tail" as const }), limit: PAGE, projection: "projected",
 				});
+				if (cursor && !matchesCursor(cursor, result)) throw new Error("Expired answer");
 				for (const entry of [...result.entries].reverse()) {
 					const item = entry.item;
 					if (item.type !== "user_message" && item.type !== "assistant_message") continue;
@@ -55,7 +57,7 @@ export function ReplySheet({ agentId, host, theme, layout, row, close }: SheetPr
 		live.current = true;
 		void load(row ? { epoch: row.epoch, seq: row.end + 1 } : null);
 		return () => { live.current = false; };
-	}, [agentId]);
+	}, [agentId, row?.epoch, row?.end]);
 
 	const quote = (part: string, mine: boolean) => {
 		if (!composer) return;
@@ -90,7 +92,7 @@ export function ReplySheet({ agentId, host, theme, layout, row, close }: SheetPr
 			})}
 			{state === "busy" && <View style={{ minHeight: 56, justifyContent: "center" }}><ActivityIndicator color={c.foregroundMuted} /></View>}
 			{state === "ready" && !list.length && !older && <Text style={{ color: c.foregroundMuted, padding: 12 }}>{t("replyNone")}</Text>}
-			{(state === "failed" || (state === "ready" && older)) && <Pressable accessibilityRole="button" onPress={() => void load(older)}
+			{(state === "failed" || (state === "ready" && older)) && <Pressable accessibilityRole="button" onPress={() => void load(older ?? (row ? { epoch: row.epoch, seq: row.end + 1 } : null))}
 				style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.55 : 1 })}>
 				<Text style={{ color: c.foregroundMuted, fontSize: 14 }}>{t(state === "failed" ? "replyRetry" : "replyOlder")}</Text>
 			</Pressable>}

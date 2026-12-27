@@ -74,13 +74,13 @@ export function chatTitle(question: string, title: string) {
 	return "[BTW] " + (line.length > 40 ? line.slice(0, 39).join("") + "…" : line.join("") || title);
 }
 
-type Side = { id: string; status: string; createdAt: string; updatedAt: string; lastUserMessageAt?: string | null; labels?: Record<string, string> | null };
+type Side = { metadata?: Record<string, unknown> | null; id: string; status: string; createdAt: string; updatedAt: string; lastUserMessageAt?: string | null; labels?: Record<string, string> | null };
 /** One question from yesterday, or a side chat that went on and then rested for a week. */
 export function isOld(agent: Side, now = Date.now()) {
 	return agent.labels?.[ONE] === "1" && agent.status !== "running" && agent.status !== "initializing" && now - Date.parse(agent.updatedAt) > (wentOn(agent) ? 7 * DAY : DAY);
 }
 
-const wentOn = (agent: Side) => Date.parse(agent.lastUserMessageAt ?? agent.createdAt) - Date.parse(agent.createdAt) > 30_000;
+const wentOn = (agent: Side) => agent.metadata?.miraFollowed === true || Date.parse(agent.lastUserMessageAt ?? agent.createdAt) - Date.parse(agent.createdAt) > 30_000;
 
 async function tidy(paseo: PaseoApi, chats: readonly Side[]) {
 	for (const chat of chats.slice(0, 10)) await paseo.agents.ref(chat.id).archive();

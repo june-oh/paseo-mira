@@ -1107,7 +1107,7 @@ export function BrandSidebar({ layout, theme, active, navigation, controller }: 
 }
 
 /** Checking off a completed chat. The row goes at once, and the host remembers it for all devices. */
-function useCheck(viewing: string | null) {
+function useCheck(viewing: string | null, notices: ReadonlyMap<string, string>) {
 	const { t } = useLabels();
 	const toast = useToast();
 	const marks = useRpc(seenMarks);
@@ -1115,24 +1115,38 @@ function useCheck(viewing: string | null) {
 	const latest = useRef(settings);
 	latest.current = settings;
 	const line = useRef<Promise<unknown>>(Promise.resolve());
-	const onTheWay = useRef(new Set<string>());
-	const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+	const onTheWay = useRef(new Map<string, string>());
+	const [hidden, setGone] = useState<ReadonlyMap<string, string>>(new Map());
+	const gone = useMemo(() => new Set([...hidden].filter(([id, at]) => notices.get(id) === at).map(([id]) => id)), [hidden, notices]);
 	// Paseo clears the notice of the chat on screen itself. Mira only keeps its row, so let that row go.
 	const [leftKey, setLeft] = useState<string | null>(null);
 	useEffect(() => { setLeft(null); }, [viewing]);
 	const check = useCallback((refs: readonly AgentRef[]) => {
-		const ids = refs.map(ref => ref.id);
-		const drop = () => setGone(old => new Set([...old].filter(id => !ids.includes(id))));
-		setGone(old => new Set([...old, ...ids]));
+		// The callback closes over the notice timestamps from the tap, including during a sweep.
+		const checks = refs.flatMap(({ id }) => {
+			const at = notices.get(id);
+			return at ? [[id, at] as const] : [];
+		});
 		if (refs.some(ref => ref.key === viewing)) setLeft(viewing);
-		// One after another. Each save carries the taps still on their way, so quick taps do not overwrite each other.
-		for (const id of ids) onTheWay.current.add(id);
+		if (!checks.length) return;
+		const drop = () => {
+			for (const [id, at] of checks) if (onTheWay.current.get(id) === at) onTheWay.current.delete(id);
+			setGone(old => {
+				const next = new Map(old);
+				for (const [id, at] of checks) if (next.get(id) === at) next.delete(id);
+				return next;
+			});
+		};
+		setGone(old => new Map([...old, ...checks]));
+		for (const [id, at] of checks) onTheWay.current.set(id, at);
 		line.current = line.current.then(async () => {
 			for (let left = 4; ; left--) {
 				const now = latest.current;
 				try {
 					if (now.status !== "ready") throw new Error("settings");
-					const { chats } = await marks({ ids: [...onTheWay.current] });
+					const pending = Array.from(onTheWay.current, ([id, at]) => ({ id, at }));
+					if (!pending.length) return;
+					const { chats } = await marks({ checks: pending });
 					if (!await now.save({ chats }, now.revision)) throw new Error("conflict");
 					break;
 				} catch (error) {
@@ -1141,40 +1155,42 @@ function useCheck(viewing: string | null) {
 					await new Promise(done => setTimeout(done, 250));
 				}
 			}
-			setTimeout(() => { for (const id of ids) onTheWay.current.delete(id); drop(); }, 1500);
-		}).catch(() => { for (const id of ids) onTheWay.current.delete(id); drop(); setLeft(null); toast.error(t("actionFailed")); });
-	}, [marks, toast, t, viewing]);
+			setTimeout(drop, 1500);
+		}).catch(() => { drop(); setLeft(null); toast.error(t("actionFailed")); });
+	}, [marks, toast, t, viewing, notices]);
 	// Rows on screen go one after another. The host hears about them at the end, or its answer would clear the list at once.
 	const [sweep, setSweep] = useState<ReadonlyMap<string, number> | null>(null);
 	const sweeping = useRef(false);
-	const checkAll = useCallback((refs: readonly AgentRef[], shown: readonly AgentRef[]) => {
+	const checkAll = useCallback((shown: readonly AgentRef[]) => {
 		if (sweeping.current) return;
 		sweeping.current = true;
 		const step = Math.min(110, 900 / Math.max(1, shown.length));
 		setSweep(new Map(shown.map((ref, index) => [ref.key, index * step])));
 		shown.forEach((ref, index) => setTimeout(() => {
-			setGone(old => new Set([...old, ref.id]));
+			const at = notices.get(ref.id);
+			if (at) setGone(old => new Map(old).set(ref.id, at));
 			if (ref.key === viewing) setLeft(viewing);
 		}, index * step + GONE_MS));
-		setTimeout(() => { sweeping.current = false; setSweep(null); check(refs); }, Math.max(0, shown.length - 1) * step + GONE_MS + 20);
-	}, [check, viewing]);
+		setTimeout(() => { sweeping.current = false; setSweep(null); check(shown); }, Math.max(0, shown.length - 1) * step + GONE_MS + 20);
+	}, [check, viewing, notices]);
 	return { gone, left: leftKey !== null && leftKey === viewing, check, checkAll, sweep };
 }
 
 function useSidebarData(days: number, viewing: string | null) {
-	const [{pending, helping, seen, sent}, setActivity] = useState<{pending:Requests; helping:readonly string[]; seen:readonly string[]; sent:ReadonlyMap<string,string>}>({
-		pending:noRequests, helping:[], seen:[], sent:new Map(),
+	const [{pending, helping, seen, notices, sent}, setActivity] = useState<{pending:Requests; helping:readonly string[]; seen:readonly string[]; notices:ReadonlyMap<string,string>; sent:ReadonlyMap<string,string>}>({
+		pending:noRequests, helping:[], seen:[], notices:new Map(), sent:new Map(),
 	});
 	const subscription = useSubscription(questions, {}, items => setActivity({
 		pending:new Map(items.pending.map(item => [item.id, item.kind])),
 		helping:items.helping,
 		seen:items.seen,
+		notices:new Map(items.notices.map(({id,at}) => [id,at])),
 		sent:new Map(items.sent.map(item => [item.id, item.at])),
 	}));
 	// Paseo counts helpers in the workspace status, so a quiet workspace has none left.
 	const quiet = useWorkspaces({ where: item => item.indicator === "done" || item.indicator === "attention" });
 	const helpers = useAgents({ where: agent => helping.includes(agent.id) && !quiet.some(item => item.key === agent.workspace.key) });
-	const { gone, left, check, checkAll, sweep } = useCheck(viewing);
+	const { gone, left, check, checkAll, sweep } = useCheck(viewing, notices);
 	const known = subscription.status === "live";
 	const asking: Requests = useMemo(() => !known ? noRequests
 		: helpers.length || seen.length || gone.size ? new Map<string, "permission" | "question" | "helpers" | "seen">([...[...seen, ...gone].map(id => [id, "seen"] as const), ...helpers.map(ref => [ref.id, "helpers"] as const), ...pending]) : pending,
@@ -1230,9 +1246,9 @@ function useSidebarData(days: number, viewing: string | null) {
 	for (const group of loud) calm.delete(group.key);
 	const groups = {
 		permission: useActivity("permission", visible, asking, lingering("permission")),
+		question: useActivity("question", visible, asking, lingering("question")),
 		error: useActivity("error", visible, asking),
 		running: useActivity("running", visible, asking),
-		question: useActivity("question", visible, asking, lingering("question")),
 		waiting: useActivity("waiting", visible, asking),
 		finished: { folders: own, count: finished.count - madeCount },
 		recent: useMemo(() => recentByMessage(sessionGroups.map(group => ({ ...group, items: group.items.filter(ref => !side.has(ref.id)) })), sent, recentLimit), [sessionGroups, side, sent, recentLimit]),
@@ -1399,7 +1415,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	if (auto) expandedKeys.add(auto);
 	const pins = usePinOrder(pinned);
 	const list = (refs: readonly WorkspaceRef[], group: string) =>
-		<OrderedList group={group} theme={theme} items={refs} fixed={group === "pinned" && pins.chosen} onOrder={group === "pinned" ? pins.save : undefined} render={(reference) => (
+		<OrderedList group={group} theme={theme} items={refs} fixed={group === "pinned"} onOrder={group === "pinned" ? pins.save : undefined} render={(reference) => (
 			<WorkspaceRow
 				key={reference.key}
 				reference={reference}
@@ -1458,12 +1474,12 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const rows: Activity[][] = [];
 	for (let i = 0; i < kinds.length;) {
 		const left = kinds.length - i;
-		const size = left === 3 || left === 6 ? 3 : 2;
+		const pair = i === 0 && left >= 4 && kinds[0] === "permission" && kinds[1] === "question";
+		const size = !pair && (left === 3 || left === 6) ? 3 : 2;
 		rows.push(kinds.slice(i, i + size));
 		i += size;
 	}
 	const grid = kinds.length > 2;
-	const allFinished = [...groups.finished.folders, ...data.made].flatMap(group => group.items);
 	const shownFinished = [...groups.finished.folders, ...(madeOpen ? data.made : [])].flatMap(group => group.items);
 	const folderRows = (folders: readonly { key: string; items: readonly AgentRef[] }[]) => folders.map(({ key, items }, index) => {
 		const workspace = workspaceByKey.get(key);
@@ -1519,12 +1535,12 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 								{madeOpen && folderRows(data.made)}
 							</>}
 						</Inline.Provider>
-						{focus === "finished" && allFinished.length > 1 && <>
+						{focus === "finished" && shownFinished.length > 1 && <>
 							<ActivityDivider theme={theme} />
-							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.checkAll(allFinished, shownFinished)}
+							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.checkAll(shownFinished)}
 								style={({ pressed }) => ({ minHeight: phone ? 44 : 32, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: pressed ? c.surface2 : "transparent" })}>
 								<Icon name="CheckCheck" size={15} color={c.foregroundMuted} />
-								<Text style={{ color: c.foregroundMuted, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {allFinished.length}</Text>
+								<Text style={{ color: c.foregroundMuted, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {shownFinished.length}</Text>
 							</Pressable>
 						</>}
 						{focus === "recent" && (groups.recent.hasMore || groups.recent.count > RECENT_PAGE) && <>

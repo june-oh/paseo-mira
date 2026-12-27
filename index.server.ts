@@ -8,7 +8,7 @@ import { messageTimes, questionTracker } from "./server/questions";
 import { helperTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
-import { btwChat, btwChoice } from "./server/btw";
+import { btwChat } from "./server/btw";
 import { pinSettings } from "./shared/classify";
 import { seenMarks, seenSettings } from "./shared/seen";
 import { checkOff, noticeOf, noticeTracker } from "./server/seen";
@@ -17,8 +17,6 @@ import { answerItem, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, rowFor } from "./shared/answerRow";
 import { undoer } from "./server/undo";
 import { undoPeek, undoRun } from "./shared/undo";
-import { answerText, existing } from "./server/files";
-import { answerFiles } from "./shared/files";
 import { contextReader } from "./server/context";
 import { contextDetail } from "./shared/context";
 import { dictation } from "./server/dictate";
@@ -83,7 +81,7 @@ export default function contribute(server: PluginServerContext) {
 		return { providers, ranked, lightest: ranked[0] ?? null };
 	});
 	server.handle(routeChat, async (input, {paseo}) => {
-		const selected = input.light ? await btwChoice(paseo, (await read()).btwModel) : await resolveModel(paseo, await read());
+		const selected = await resolveModel(paseo, await read());
 		if (selected.provider !== input.provider || selected.model !== input.model) throw new Error("RADAR_noModel");
 		return chooseChat(paseo, selected, input);
 	});
@@ -166,9 +164,9 @@ export default function contribute(server: PluginServerContext) {
 		watch.ready.catch(failed);
 	}
 
-	server.handle(seenMarks, async ({ ids }, { paseo }) => {
+	server.handle(seenMarks, async ({ checks }, { paseo }) => {
 		await marksReady;
-		return { chats: checkOff(marks, (await paseo.agents.list()).entries.map(entry => entry.agent), ids) };
+		return { chats: checkOff(marks, (await paseo.agents.list()).entries.map(entry => entry.agent), checks) };
 	});
 
 	server.handle(questions, async (_, { paseo, push, signal }) => {
@@ -186,7 +184,7 @@ export default function contribute(server: PluginServerContext) {
 			return requestsChanged || timeChanged || noticeChanged;
 		};
 		for (const { agent } of list.entries) track(agent);
-		const send = () => { void push({pending: pending.snapshot(), helping: helpers.snapshot(), seen: notices.seen(marks), sent: sent.snapshot()}).catch(() => {}); };
+		const send = () => { void push({pending: pending.snapshot(), helping: helpers.snapshot(), seen: notices.seen(marks), notices: notices.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
 			if (update.kind === "upsert") {
@@ -227,7 +225,7 @@ export default function contribute(server: PluginServerContext) {
 		if (!result) { if (force) throw new Error("RADAR_noTitle"); return null; }
 		if (!force && !canName(before.title, result.provisional)) return null;
 		let title = result.title;
-		if (force || settings.aiTitle || !title) {
+		if (force || settings.aiTitle) {
 			try {
 				const choice = await resolveModel(paseo, settings);
 				title = await suggestTitle(paseo, before.workspaceId, choice, result.request) ?? title;
@@ -316,18 +314,6 @@ export default function contribute(server: PluginServerContext) {
 	});
 	server.handle(undoPeek, ({ agentId, seq }) => undo.peek(agentId, seq));
 	server.handle(undoRun, ({ agentId, messageId, mode, seq, later }) => undo.run(agentId, messageId, mode, later, seq));
-	server.handle(answerFiles, async ({ agentId, at }, { paseo }) => {
-		const ref = paseo.agents.ref(agentId);
-		const agent = (await ref.refresh())?.agent;
-		if (!agent?.workspaceId) return [];
-		const page = await ref.timeline.refetch({ ...(at ? { direction: "before" as const, cursor: { epoch: at.epoch, seq: at.end + 1 } } : { direction: "tail" as const }), limit: 40, projection: "projected" });
-		// The host answers with the end of the chat when it no longer knows the place.
-		if (at && page.epoch !== at.epoch) return [];
-		const text = answerText(page.entries);
-		if (!text) return [];
-		const workspace = paseo.workspaces.ref(agent.workspaceId);
-		return existing(text, agent.cwd, (workspace.current() ?? await workspace.refresh())?.workspaceDirectory ?? null);
-	});
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));

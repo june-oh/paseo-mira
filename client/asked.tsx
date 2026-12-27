@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Keyboard, Linking, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, useComposers, usePaseo, useRpc, type useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, useToast } from "@getpaseo/plugin/client/ui";
-import { btwOpen, type classifySettings, listModels, routeChat } from "../shared/classify";
+import { btwOpen, type classifySettings } from "../shared/classify";
 import { lightModel, matches, planModel, quickModel } from "../shared/routing";
 import { plainBlocks, sideAnswer } from "../shared/respond";
 import { suggestionError, useLabels } from "./i18n";
@@ -44,9 +44,10 @@ function Answer({ text, size, line, theme }: { text: string; size: number; line:
 }
 
 /** One side question: a single line while the answer is on its way. Then the answer, or its first line when it is long. */
-export function Question({ item, old, theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }: {
+export function Question({ item, old, onUnread, theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }: {
 	/** Newer questions came after it, so only its question shows until a tap. */
 	old: boolean;
+	onUnread: (key: number, value: boolean) => void;
 	item: Asked; phone: boolean; models: Models;
 	theme: PluginSidebarViewProps["theme"]; hostId: string; openAgent: (ref: AgentRef) => void;
 	// The newest settings. Another question can save them while this one waits.
@@ -59,16 +60,12 @@ export function Question({ item, old, theme, hostId, openAgent, phone, models, s
 	const toast = useToast();
 	const paseo = usePaseo();
 	const openChat = useRpc(btwOpen);
-	const choose = useRpc(routeChat);
-	const fetchModels = useRpc(listModels);
 	const [state, setState] = useState<State>({ step: "finding" });
 	const [expanded, setExpanded] = useState(false);
 	const [peek, setPeek] = useState(false);
 	useEffect(() => { setPeek(false); if (old) setExpanded(false); }, [old]);
 	const open = !old || peek;
 	const [seen, setSeen] = useState(false);
-	// A chat the model found while the answer was on its way.
-	const [hint, setHint] = useState<Target | null>(null);
 	// The model that is answering, by name.
 	const [using, setUsing] = useState("");
 	const [chatId, setChatId] = useState("");
@@ -128,6 +125,7 @@ export function Question({ item, old, theme, hostId, openAgent, phone, models, s
 	const ask = async (agentId: string, text: string) => {
 		setState({ step: "answering", agentId });
 		const result = await paseo.agents.ref(agentId).run(text, { timeoutMs: 180_000 });
+		if (item.follow === agentId) await paseo.agents.ref(agentId).setMetadata({ miraFollowed: true }).catch(() => {});
 		setState({ step: "answer", agentId, text: result.status === "idle" && result.lastMessage ? result.lastMessage.trim() : t("btwNeeds") });
 	};
 
@@ -141,25 +139,13 @@ export function Question({ item, old, theme, hostId, openAgent, phone, models, s
 		setState({ step: "finding" });
 		// Its own chat for each question: a shared one would send every older question along again.
 		const chat = await openChat({ title: t("btwTitle"), question: asked.slice(0, 2000), fast, follow: item.follow });
-		if (chat.fresh) { if (fast) setUsing(chat.label); }
+		if (chat.fresh) {
+			if (item.follow) toast.show(t("btwRestart"));
+			if (fast) setUsing(chat.label);
+		}
 		// A failed switch must not lose the question. The chat answers with the model it has.
 		else await prepare(chat).catch(() => {});
 		await ask(chat.agentId, asked);
-	};
-
-	const suggest = async (chats: Target[]) => {
-		const near = matches(asked, chats, "") as Target[];
-		const items = [...near, ...chats.filter(chat => !near.includes(chat))].slice(0, 5);
-		if (!items.length || asked.length > 2000) return;
-		try {
-			const { ranked } = await fetchModels({});
-			const picked = saved()?.btwModel ?? "";
-			const model = ranked.find(m => m.provider + "/" + m.model === picked) ?? ranked[0];
-			if (!model) return;
-			const n = await choose({ workspaceId: items[0].workspaceId, provider: model.provider, model: model.model,
-				text: asked, current: "", light: true, titles: items.map(chat => chat.title) });
-			setHint(items[n - 1] ?? null);
-		} catch { /* The answer stands on its own. */ }
 	};
 
 	useEffect(() => {
@@ -173,8 +159,6 @@ export function Question({ item, old, theme, hostId, openAgent, phone, models, s
 			// A clear title match needs no model. It waits for a tap before anything is sent.
 			const targets = matches(asked, chats, "", CLEAR).slice(0, 2) as Target[];
 			if (targets.length) return setState({ step: "choose", targets });
-			// Otherwise answer at once and look for a better chat meanwhile.
-			void suggest(chats);
 			await answer();
 		}, lost);
 	}, []);
@@ -213,6 +197,11 @@ export function Question({ item, old, theme, hostId, openAgent, phone, models, s
 	const answered = state.step === "answer" ? sideAnswer(state.text) : null;
 	const chat = state.step === "answering" || state.step === "answer" ? state.agentId : null;
 	useEffect(() => { if (answered && open) setSeen(true); }, [!answered, open]);
+	const unread = !!answered && !open && !seen;
+	useEffect(() => {
+		onUnread(item.key, unread);
+		return () => onUnread(item.key, false);
+	}, [item.key, unread, onUnread]);
 	const more = !!answered && !answered.short;
 	// Reading, not typing. With the box still focused, the list would scroll past the start of the answer.
 	const toggle = () => { if (phone) Keyboard?.dismiss?.(); setExpanded(value => !value); };
@@ -263,7 +252,6 @@ export function Question({ item, old, theme, hostId, openAgent, phone, models, s
 					<Text style={note}>{t("collapse")}</Text><Icon name="ChevronUp" size={13} color={c.foregroundMuted} />
 					{!!using && <Text numberOfLines={1} style={{ ...note, flex: 1, textAlign: "right" }}>{using}</Text>}
 				</Pressable>}
-				{hint && button(t("btwSend", { title: hint.title }), () => void send(hint), "ArrowRight")}
 			</View>}
 		</View>
 	);

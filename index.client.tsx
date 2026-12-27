@@ -16,21 +16,6 @@ import { BrandBadges } from "./client/badge";
 import { ClassifySettingsScreen } from "./client/settings";
 import { BrandSidebar } from "./client/sidebar";
 
-/**
- * Tells Lobi that Mira opens the HTML files and pictures of an answer, so Lobi does not list them again.
- * It is a count: each host runs its own copy of Mira, and on a reload the new copy can start before the old one stops.
- */
-const OPENS_FILES = Symbol.for("june-oh.mira.opens-files");
-function tellLobi() {
-	const shared = globalThis as { [OPENS_FILES]?: number };
-	shared[OPENS_FILES] = (shared[OPENS_FILES] ?? 0) + 1;
-	let told = true;
-	return () => {
-		if (told) shared[OPENS_FILES] = Math.max(0, (shared[OPENS_FILES] ?? 0) - 1);
-		told = false;
-	};
-}
-
 export default function contribute(client: PluginClientContext) {
 	const phone = phoneScroll(client.sidebarView);
 	const removers: Array<() => void> = [phone.dispose];
@@ -47,7 +32,7 @@ export default function contribute(client: PluginClientContext) {
 		}));
 	}
 	if (client.addChatFooterItem) {
-		removers.push(client.addChatFooterItem({ id: "under-answer", Component: UnderAnswer }), client.addChatFooterItem({ id: "focus-on-return", Component: FocusOnReturn }), tellLobi());
+		removers.push(client.addChatFooterItem({ id: "under-answer", Component: UnderAnswer }), client.addChatFooterItem({ id: "focus-on-return", Component: FocusOnReturn }));
 	}
 	if (client.addAttachmentSource) removers.push(client.addAttachmentSource({
 		id: REPLY_SOURCE, title: messages.message("reply"), icon: "CornerDownRight", pickerTitle: messages.message("replyPick"), searchPlaceholder: messages.message("findChat"), search: replySearch,

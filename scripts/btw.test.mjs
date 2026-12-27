@@ -52,3 +52,9 @@ test("The title is the start of the question", () => {
   assert.equal(Array.from(chatTitle("가".repeat(60), "T")).length, 46);
   assert.equal(chatTitle("", "T"), "[BTW] T");
 });
+
+test("An immediate follow-up keeps its chat for a week", () => {
+  const followed = days => ({ ...side("a", days, { miraOne: "1" }), metadata: { miraFollowed: true } });
+  assert.equal(isOld(followed(2)), false);
+  assert.equal(isOld(followed(8)), true);
+});

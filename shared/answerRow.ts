@@ -19,3 +19,8 @@ export function rowFor(turnId: string | null, page: { epoch: string; entries: re
 	if (!turn.some(entry => entry.item.type === "assistant_message") || turn.some(entry => entry.item.type === "plugin" && (entry.item as { kind?: string }).kind === ANSWER_ROW)) return null;
 	return { epoch: page.epoch, end: Math.max(...turn.map(entry => entry.seqEnd)), prompt: turn.findLast(entry => entry.item.type === "user_message")?.seqStart ?? null };
 }
+
+/** A stale cursor can return the current tail after a rewind. */
+export function matchesCursor(cursor: { epoch: string; seq: number }, page: { epoch: string; entries: readonly { seqEnd: number }[] }) {
+	return page.epoch === cursor.epoch && page.entries.every(entry => entry.seqEnd < cursor.seq);
+}

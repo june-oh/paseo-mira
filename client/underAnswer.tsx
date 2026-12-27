@@ -4,8 +4,7 @@ import { Icon, Modal } from "@getpaseo/plugin/client/ui";
 import { useAgent, useComposers, usePaseo, type PluginChatFooterItemProps, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import { ReplySheet } from "./reply";
 import { UndoSheet } from "./undo";
-import { OpenFiles } from "./openFiles";
-import { ANSWER_ROW, type AnswerRow } from "../shared/answerRow";
+import { ANSWER_ROW, matchesCursor, type AnswerRow } from "../shared/answerRow";
 import { lastAnswer, start } from "../shared/reply";
 import { REPLY_SOURCE, replyItem } from "../shared/replySource";
 import { useLabels } from "./i18n";
@@ -21,7 +20,7 @@ const BUTTONS: { key: "reply" | "undo"; icon: string; Sheet: ComponentType<Sheet
 const added = new Set<() => void>();
 
 /**
- * Reply, undo and open under one answer. Paseo has no slot under each message, and a plugin that redraws answers takes
+ * Reply and undo under one answer. Paseo has no slot under each message, and a plugin that redraws answers takes
  * them away from plugins that draw cards in them. So the server adds a row of its own after each finished answer.
  */
 export function AnswerButtons({ agentId, host, theme, layout, item }: PluginTimelineItemProps<AnswerRow>) {
@@ -68,6 +67,7 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 			const page = await paseo.agents.ref(agentId).timeline.refetch({
 				...(row ? { direction: "before" as const, cursor: { epoch: row.epoch, seq: row.end + 1 } } : { direction: "tail" as const }), limit: 40, projection: "projected",
 			});
+			if (row && !matchesCursor({ epoch: row.epoch, seq: row.end + 1 }, page)) throw new Error("Expired answer");
 			const answer = lastAnswer(page.entries);
 			const box = latest.current;
 			if (!answer || !box) { setOpen("reply"); return; }
@@ -85,7 +85,6 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 			<Icon name={icon} size={layout.compact ? 18 : 15} color={c.foregroundMuted} />
 			<Text style={{ color: c.foregroundMuted, fontSize: layout.compact ? 14 : 13 }}>{t(key)}</Text>
 		</Pressable>)}
-		<OpenFiles agentId={agentId} host={host} theme={theme} layout={layout} row={row} />
 		{shown && <Modal title={t(shown.key)} open onOpenChange={next => { if (!next) setOpen(null); }}>
 			{/* The list scrolls itself. The question is short, so the window fits it. */}
 			<Modal.Content scrollable={shown.key === "undo"} contentContainerStyle={{ paddingHorizontal: layout.compact ? 4 : 12, paddingVertical: 8, gap: 0 }}>

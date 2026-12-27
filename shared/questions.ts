@@ -9,6 +9,7 @@ export const questions = defineSubscription({
 		pending: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
 		helping: z.array(z.string()),
 		seen: z.array(z.string()),
+		notices: z.array(z.object({ id: z.string(), at: z.string() })),
 		sent: z.array(z.object({ id: z.string(), at: z.string() })),
 	}),
 });

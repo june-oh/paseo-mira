@@ -17,28 +17,29 @@ const NAMES: Record<string, ContextKey> = {
 function useUsage(agentId: string) {
 	const paseo = usePaseo();
 	const status = useAgent(agentId, agent => agent.status);
-	const [usage, setUsage] = useState<{ total: { used: number; max: number } | null; claude: boolean } | null>(null);
+	const identity = useAgent(agentId, agent => JSON.stringify([agent.hostId, agent.id, agent.provider, agent.model]));
+	const [usage, setUsage] = useState<{ identity: typeof identity; session: string | null; total: { used: number; max: number } | null; claude: boolean } | null>(null);
 	useEffect(() => {
 		let live = true;
 		paseo.agents.ref(agentId).refresh().then(result => {
 			const { contextWindowUsedTokens: used, contextWindowMaxTokens: max } = result?.agent.lastUsage ?? {};
-			if (live) setUsage({ total: used && max ? { used, max } : null, claude: result?.agent.persistence?.provider === "claude" });
+			if (live) setUsage({ identity, session: result?.agent.persistence?.sessionId ?? null, total: used && max ? { used, max } : null, claude: result?.agent.persistence?.provider === "claude" });
 		}, () => { /* Keep the last number. */ });
 		return () => { live = false; };
-	}, [agentId, status]);
-	return usage;
+	}, [agentId, status, identity]);
+	return usage?.identity === identity ? usage : null;
 }
 /** The button reads the last report without asking for a new one. */
-function useDetail(hostId: string, agentId: string, enabled: boolean) {
+function useDetail(hostId: string, agentId: string, session: string | null, enabled: boolean) {
 	const ask = useRpc(contextDetail);
-	return useQuery({ queryKey: ["mira-context", hostId, agentId], queryFn: () => ask({ agentId }), enabled, retry: false, staleTime: 30_000, gcTime: Infinity });
+	return useQuery({ queryKey: ["mira-context", hostId, agentId, session], queryFn: () => ask({ agentId }), enabled, retry: false, staleTime: 30_000, gcTime: 300_000 });
 }
 const percent = (used: number, max: number) => Math.min(100, Math.round(used / max * 100));
 
 export function ContextPill({ agentId, host, layout, openPopover }: PluginComposerPillItemProps) {
 	const { t } = useLabels();
 	const usage = useUsage(agentId);
-	const report = useDetail(host.id, agentId, false);
+	const report = useDetail(host.id, agentId, usage?.claude ? usage.session : null, false);
 	const [composer] = useComposers({ agentId });
 	// While you type, the row on a phone has room only for the buttons that work on the draft.
 	if (layout.compact && composer?.prompt) return null;
@@ -58,7 +59,7 @@ function Bar({ share, color, track, height }: { share: number; color: string; tr
 function Detail({ agentId, theme, host, layout }: PluginComposerPillPopoverProps) {
 	const { t } = useLabels();
 	const usage = useUsage(agentId);
-	const detail = useDetail(host.id, agentId, usage?.claude === true);
+	const detail = useDetail(host.id, agentId, usage?.claude ? usage.session : null, !!usage?.claude && !!usage.session);
 	const c = theme.colors;
 	const label = (name: string) => { const key = NAMES[name]; return key ? t(key) : name; };
 	const total = windowOf(usage?.total, detail.data, true);

@@ -12,6 +12,6 @@ export const seenSettings = defineSettings({
 /** Works out the marks to save. Only a client can save settings. */
 export const seenMarks = defineRpc({
 	name: "activity.seen",
-	input: z.object({ ids: z.array(z.string().max(100)).min(1).max(500) }),
+	input: z.object({ checks: z.array(z.object({ id: z.string().max(100), at: z.string().min(1).max(100) })).min(1).max(500) }),
 	output: z.object({ chats: z.record(z.string(), z.string()) }),
 });

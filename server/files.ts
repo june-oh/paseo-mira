@@ -34,6 +34,6 @@ export async function existing(text: string, cwd: string, root: string | null): 
 	const there = await Promise.all(paths.map(path => stat(path).then(info => info.isFile(), () => false)));
 	return paths.filter((_, at) => there[at]).slice(0, MOST).map(path => {
 		const shown = tabPath(path, root), folder = dirname(shown);
-		return { path: shown, name: basename(path), folder: folder === "." ? "" : folder, page: PAGE.test(path) };
+		return { path: shown, full: path.replace(/\\/g, "/"), name: basename(path), folder: folder === "." ? "" : folder, page: PAGE.test(path) };
 	});
 }

@@ -17,6 +17,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 - ![new](https://img.shields.io/badge/new-2E7D5B?style=flat-square) Older side answers fold. The newest two stay open, older ones show only the question, and from the sixth on they go behind **Earlier questions**. A green dot marks a folded answer you have not seen.
 - ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) Side answers use the font size of the chat rows, and each one has the Mira mark. The rabbit is only on the switch for fast answers.
 - ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) Side questions now ask for a short, plain answer. Before, an answer with drawn cards could show as code in the sidebar.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) **Open** under an answer shows HTML files in Lobi when that plugin is installed. Without Lobi, the file opens in Paseo as before. Pictures always open in Paseo.
 
 ## 1.9.0 · 2026-12-27
 

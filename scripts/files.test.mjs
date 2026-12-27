@@ -23,7 +23,7 @@ test("Reads only the answer above the button", () => {
   assert.equal(answerText([item("assistant_message", "old"), item("user_message", "q"), item("assistant_message", "note"), item("tool_call"), item("assistant_message", "new"), item("plugin")]), "new");
   assert.equal(answerText([item("assistant_message", "old"), item("user_message", "q")]), "");
 });
-test("Lists only files that exist, once, with the path Paseo uses for its tab", async () => {
+test("Lists only files that exist, once, with the path Paseo uses for its tab and the whole path", async () => {
   const root = mkdtempSync(join(tmpdir(), "mira-files-"));
   try {
     mkdirSync(join(root, "ws", "out"), { recursive: true });
@@ -32,8 +32,8 @@ test("Lists only files that exist, once, with the path Paseo uses for its tab", 
     const ws = join(root, "ws"), outside = join(root, "b.png").replace(/\\/g, "/");
     const files = await existing("[a](<out/한 글.html>) `" + join(ws, "out", "한 글.html") + "` ../b.png gone.png folder.png", ws, ws);
     assert.deepEqual(files, [
-      { path: "out/한 글.html", name: "한 글.html", folder: "out", page: true },
-      { path: outside, name: "b.png", folder: root.replace(/\\/g, "/"), page: false },
+      { path: "out/한 글.html", full: join(ws, "out", "한 글.html").replace(/\\/g, "/"), name: "한 글.html", folder: "out", page: true },
+      { path: outside, full: outside, name: "b.png", folder: root.replace(/\\/g, "/"), page: false },
     ]);
     assert.equal(tabPath(join(root, "ws2", "a.png"), ws), join(root, "ws2", "a.png").replace(/\\/g, "/"));
   } finally { rmSync(root, { recursive: true, force: true }); }

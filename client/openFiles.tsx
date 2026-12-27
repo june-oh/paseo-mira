@@ -27,13 +27,15 @@ export function OpenFiles(props: Props) {
 	return workspaceId && files.data?.length ? <OpenButton {...props} files={files.data} workspaceId={workspaceId} /> : null;
 }
 
-function OpenButton({ theme, layout, files, workspaceId }: Props & { files: AnswerFile[]; workspaceId: string }) {
+function OpenButton({ agentId, theme, layout, files, workspaceId }: Props & { files: AnswerFile[]; workspaceId: string }) {
 	const { t } = useLabels();
 	const toast = useToast();
 	const workspace = useWorkspaceLayout(workspaceId);
 	const [listing, setListing] = useState(false);
 	const c = theme.colors;
 	const show = (file: AnswerFile) => {
+		// Lobi draws the page itself. Without Lobi this throws, and Paseo shows the file.
+		if (file.page) try { return workspace.open({ panelId: "local-view/page", params: { path: file.full, agentId } }); } catch {}
 		try { workspace.open({ panelId: "paseo/file", params: { path: file.path } }); }
 		catch { toast.show(t("openFileFailed")); }
 	};

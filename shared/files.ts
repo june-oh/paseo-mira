@@ -1,7 +1,8 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-const file = z.object({ path: z.string(), name: z.string(), folder: z.string(), page: z.boolean() });
+/** `path` is how Paseo names the file in a tab. `full` is always the whole path. */
+const file = z.object({ path: z.string(), full: z.string(), name: z.string(), folder: z.string(), page: z.boolean() });
 export type AnswerFile = z.infer<typeof file>;
 
 /** The files that one answer names, or the last answer. Only files that exist. */

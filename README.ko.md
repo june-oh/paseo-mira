@@ -4,7 +4,7 @@
 
 Mira는 PC와 휴대폰에서 에이전트 대화를 관리하는 Paseo 플러그인입니다. 사이드바에 대화를 상태별로 모으고 각 답변 아래에 **답장**과 **되돌리기**를 추가합니다. 사이드바에서 대화를 열지 않고도 실행 요청을 승인하거나 질문에 답할 수 있습니다.
 
-[사용 가이드](docs/guide.ko.md) · [데이터와 모델 사용](docs/guide.ko.md#데이터와-모델-사용) · [변경 이력](CHANGELOG.md) · [영어 데모 영상 (45초, MP4)](https://github.com/june-oh/paseo-mira/releases/download/v1.9.1/Mira-In-Stride-EN.mp4)
+[사용 가이드](docs/guide.ko.md) · [데이터와 모델 사용](docs/guide.ko.md#데이터와-모델-사용) · [변경 이력](CHANGELOG.md) · [영어 데모 영상 (45초, MP4)](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@5309cb5ad53ffd8666ab320a6d578d9196f10939/Mira-In-Stride-EN.mp4)
 
 ## 설치
 

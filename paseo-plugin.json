@@ -2,7 +2,7 @@
   "id": "mira",
   "media": [
     "assets/activity.png",
-    "https://github.com/june-oh/paseo-mira/releases/download/v1.9.1/Mira-In-Stride-EN.mp4",
+    "https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@5309cb5ad53ffd8666ab320a6d578d9196f10939/Mira-In-Stride-EN.mp4",
     "assets/reply.png"
   ],
   "requirements": {

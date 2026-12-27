@@ -4,7 +4,7 @@
 
 Mira は、PC とスマートフォンでエージェントとの会話を管理する Paseo プラグインです。会話を状態別にまとめ、各回答の下に**返信**と**元に戻す**を追加します。会話を開かずに、サイドバーで実行を承認したり質問に答えたりできます。
 
-[使い方](docs/guide.ja.md) · [データとモデルの利用](docs/guide.ja.md#データとモデルの利用) · [変更履歴](CHANGELOG.md) · [英語のデモ動画（45秒、MP4）](https://github.com/june-oh/paseo-mira/releases/download/v1.9.1/Mira-In-Stride-EN.mp4)
+[使い方](docs/guide.ja.md) · [データとモデルの利用](docs/guide.ja.md#データとモデルの利用) · [変更履歴](CHANGELOG.md) · [英語のデモ動画（45秒、MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@5309cb5ad53ffd8666ab320a6d578d9196f10939/Mira-In-Stride-EN.mp4)
 
 ## インストール
 

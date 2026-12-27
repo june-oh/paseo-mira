@@ -12,7 +12,7 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 
 ## 1.9.1 · Unreleased
 
-- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The check mark on a completed chat is now in an empty ring, so it does not look done before you tap it. When you tap it, green fills the ring and the chat leaves the list.
+- ![changed](https://img.shields.io/badge/changed-455469?style=flat-square) The check mark on a completed chat is now in an empty ring, so it does not look done before you tap it. When you tap it, green fills the ring and the chat leaves the list. **Check all off** clears the rows one after another.
 
 ## 1.9.0 · 2026-12-27
 

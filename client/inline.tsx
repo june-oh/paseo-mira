@@ -17,6 +17,8 @@ export const Inline = createContext<{
 	// Keeps a row in its tab while an answer is on its way. The chat may leave the tab before the host replies.
 	/** Checks off completed chats. */
 	check: (refs: readonly AgentRef[]) => void;
+	/** While all chats are checked off: when each row starts to fill, in ms. */
+	sweep: ReadonlyMap<string, number> | null;
 	hold: (row: { key: string; kind: InlineKind } | null) => void;
 	onTyping?: (typing: boolean) => void; onCovered?: (by: number, top: number) => void;
 } | null>(null);

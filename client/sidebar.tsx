@@ -698,7 +698,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 				{status && activity === "running" && <Icon name={status[2]} color={status[1]} size={13} />}
 				{inline?.kind !== "finished" && <StatusDot activity={activity} waiting={!!inline} />}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
-				{inline?.kind === "finished" && <SeenButton label={`${t("seen")} · ${displayTitle(data.title, locale)}`} muted={foregroundMuted} onPress={done => menu.press(() => done(() => inline.check([reference])))} />}
+				{inline?.kind === "finished" && <SeenButton label={`${t("seen")} · ${displayTitle(data.title, locale)}`} muted={foregroundMuted} delay={inline.sweep?.get(reference.key)} onPress={done => menu.press(() => done(() => inline.check([reference])))} />}
 			</Pressable>
 			</RowTrack>
 			{menu.panel && <RowMenu title={data.title} theme={theme} panel={menu.panel} setPanel={menu.setPanel} target={target} />}
@@ -716,18 +716,26 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 
 // An empty ring with a quiet check. A tap fills it with green from the middle, then the chat leaves the list.
 const FILL_MS = 170;
+const GONE_MS = FILL_MS + 70;
 
-function SeenButton({ label, muted, onPress }: { label: string; muted: string; onPress: (fill: (then: () => void) => void) => void }) {
+function SeenButton({ label, muted, delay, onPress }: { label: string; muted: string; delay?: number; onPress: (fill: (then: () => void) => void) => void }) {
 	const onPhone = useContext(OnPhone);
 	const box = onPhone ? 26 : 20, size = onPhone ? 14 : 11;
 	const filled = useRef(new Animated.Value(0)).current;
 	const busy = useRef(false);
+	const paint = (after = 0) => Animated.timing(filled, { toValue: 1, delay: after, duration: FILL_MS, easing: Easing.out(Easing.quad), useNativeDriver: true });
+	useEffect(() => {
+		if (delay === undefined) return;
+		const run = paint(delay);
+		run.start();
+		return () => { run.stop(); filled.setValue(0); };
+	}, [delay]);
 	const fill = (then: () => void) => {
-		if (busy.current) return;
+		if (busy.current || delay !== undefined) return;
 		busy.current = true;
-		Animated.timing(filled, { toValue: 1, duration: FILL_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+		paint().start();
 		// A timer, not the end of the animation: the check must count even if the row goes away meanwhile.
-		setTimeout(then, FILL_MS + 70);
+		setTimeout(then, GONE_MS);
 		// The row is gone by now. If it is still here, let the user tap again.
 		setTimeout(() => { busy.current = false; filled.setValue(0); }, 2000);
 	};
@@ -1136,7 +1144,21 @@ function useCheck(viewing: string | null) {
 			setTimeout(() => { for (const id of ids) onTheWay.current.delete(id); drop(); }, 1500);
 		}).catch(() => { for (const id of ids) onTheWay.current.delete(id); drop(); setLeft(null); toast.error(t("actionFailed")); });
 	}, [marks, toast, t, viewing]);
-	return { gone, left: leftKey !== null && leftKey === viewing, check };
+	// Rows on screen go one after another. The host hears about them at the end, or its answer would clear the list at once.
+	const [sweep, setSweep] = useState<ReadonlyMap<string, number> | null>(null);
+	const sweeping = useRef(false);
+	const checkAll = useCallback((refs: readonly AgentRef[], shown: readonly AgentRef[]) => {
+		if (sweeping.current) return;
+		sweeping.current = true;
+		const step = Math.min(110, 900 / Math.max(1, shown.length));
+		setSweep(new Map(shown.map((ref, index) => [ref.key, index * step])));
+		shown.forEach((ref, index) => setTimeout(() => {
+			setGone(old => new Set([...old, ref.id]));
+			if (ref.key === viewing) setLeft(viewing);
+		}, index * step + GONE_MS));
+		setTimeout(() => { sweeping.current = false; setSweep(null); check(refs); }, Math.max(0, shown.length - 1) * step + GONE_MS + 20);
+	}, [check, viewing]);
+	return { gone, left: leftKey !== null && leftKey === viewing, check, checkAll, sweep };
 }
 
 function useSidebarData(days: number, viewing: string | null) {
@@ -1152,7 +1174,7 @@ function useSidebarData(days: number, viewing: string | null) {
 	// Paseo counts helpers in the workspace status, so a quiet workspace has none left.
 	const quiet = useWorkspaces({ where: item => item.indicator === "done" || item.indicator === "attention" });
 	const helpers = useAgents({ where: agent => helping.includes(agent.id) && !quiet.some(item => item.key === agent.workspace.key) });
-	const { gone, left, check } = useCheck(viewing);
+	const { gone, left, check, checkAll, sweep } = useCheck(viewing);
 	const known = subscription.status === "live";
 	const asking: Requests = useMemo(() => !known ? noRequests
 		: helpers.length || seen.length || gone.size ? new Map<string, "permission" | "question" | "helpers" | "seen">([...[...seen, ...gone].map(id => [id, "seen"] as const), ...helpers.map(ref => [ref.id, "helpers"] as const), ...pending]) : pending,
@@ -1215,7 +1237,7 @@ function useSidebarData(days: number, viewing: string | null) {
 		finished: { folders: own, count: finished.count - madeCount },
 		recent: useMemo(() => recentByMessage(sessionGroups.map(group => ({ ...group, items: group.items.filter(ref => !side.has(ref.id)) })), sent, recentLimit), [sessionGroups, side, sent, recentLimit]),
 	};
-	return { made, madeCount, check, calm, handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
+	return { made, madeCount, check, checkAll, sweep, calm, handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
 }
 
 const noSessions: readonly AgentRef[] = [];
@@ -1428,9 +1450,9 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const inline = useMemo(() => isInline(focus) ? {
 		kind: focus, open: openRow, toggle: setOpenRow, handled: data.handled,
 		// A long form leaves the list scrolled down. Go back up to the next row.
-		finish: (done: Handled) => { setOpenRow(null); data.setHandled(done); if (phone) scroller.current?.scrollTo({ y: 0, animated: true }); }, hold: data.hold, check: data.check,
+		finish: (done: Handled) => { setOpenRow(null); data.setHandled(done); if (phone) scroller.current?.scrollTo({ y: 0, animated: true }); }, hold: data.hold, check: data.check, sweep: data.sweep,
 		onTyping: nativePhone ? onTyping : undefined, onCovered: nativePhone ? onCovered : undefined,
-	} : null, [focus, openRow, data.handled, data.setHandled, data.hold, data.check, phone, nativePhone, onCovered, onTyping]);
+	} : null, [focus, openRow, data.handled, data.setHandled, data.hold, data.check, data.sweep, phone, nativePhone, onCovered, onTyping]);
 	const c = theme.colors;
 	// Keep the short A-style strip, then balance rows without an orphan chip.
 	const rows: Activity[][] = [];
@@ -1442,6 +1464,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	}
 	const grid = kinds.length > 2;
 	const allFinished = [...groups.finished.folders, ...data.made].flatMap(group => group.items);
+	const shownFinished = [...groups.finished.folders, ...(madeOpen ? data.made : [])].flatMap(group => group.items);
 	const folderRows = (folders: readonly { key: string; items: readonly AgentRef[] }[]) => folders.map(({ key, items }, index) => {
 		const workspace = workspaceByKey.get(key);
 		return workspace && <View key={items[0]?.key ?? key}>
@@ -1498,7 +1521,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 						</Inline.Provider>
 						{focus === "finished" && allFinished.length > 1 && <>
 							<ActivityDivider theme={theme} />
-							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.check(allFinished)}
+							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.checkAll(allFinished, shownFinished)}
 								style={({ pressed }) => ({ minHeight: phone ? 44 : 32, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: pressed ? c.surface2 : "transparent" })}>
 								<Icon name="CheckCheck" size={15} color={c.foregroundMuted} />
 								<Text style={{ color: c.foregroundMuted, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {allFinished.length}</Text>

@@ -4,7 +4,7 @@
 
 Mira 是用于在电脑和手机上管理智能体会话的 Paseo 插件。它在侧边栏中按状态整理会话，并在每条回答下方添加**回复**和**撤回**按钮。无需打开会话，即可在侧边栏批准执行请求或回答问题。
 
-[使用指南](docs/guide.zh-CN.md) · [数据和模型使用](docs/guide.zh-CN.md#数据和模型使用) · [更新记录](CHANGELOG.md) · [英文演示（45 秒，MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@5309cb5ad53ffd8666ab320a6d578d9196f10939/Mira-In-Stride-EN.mp4)
+[使用指南](docs/guide.zh-CN.md) · [数据和模型使用](docs/guide.zh-CN.md#数据和模型使用) · [更新记录](CHANGELOG.md) · [操作视频（英文，1 分 35 秒，MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4)
 
 ## 安装
 

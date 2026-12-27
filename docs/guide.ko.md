@@ -6,6 +6,17 @@
 
 Paseo의 **설정 → 사이드바 → 보기**에서 **아이콘 사이드바**를 선택합니다.
 
+## 휴대폰으로 따라 하기
+
+달리기 대회 참가 신청 페이지를 만드는 영어 예시입니다. 시간을 누르면 해당 장면부터 재생됩니다.
+
+- [0:00](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=0) 사이드바 탭 찾기
+- [0:07](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=7) 빌드 명령을 읽고 승인 여부 결정하기
+- [0:22](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=22) 달릴 거리를 선택하고 답변 보내기
+- [0:39](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=39) 대화는 남기고 완료 알림 하나만 지우기
+- [0:54](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=54) 딴 질문으로 거리 단위 환산하기
+- [1:10](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=70) 답장을 길게 눌러 한 문단만 인용하기
+
 ## 목차
 
 - [목록에서 승인하고 질문에 답하기](#목록에서-승인하고-질문에-답하기)

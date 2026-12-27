@@ -6,6 +6,17 @@
 
 Paseo の**設定 → サイドバー → 表示**で**アイコンサイドバー**を選びます。
 
+## スマートフォンで試す
+
+ランニング大会の申し込みページを作る例です。時刻を選ぶと、英語の動画をその場面から再生できます。
+
+- [0:00](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=0) サイドバーのタブを探す
+- [0:07](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=7) ビルドコマンドを確認して実行を許可するか決める
+- [0:22](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=22) 距離を選んで回答を送る
+- [0:39](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=39) 会話を残して完了通知を一件だけ消す
+- [0:54](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=54) 別の会話で距離の換算を頼む
+- [1:10](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=70) 返信を長押しして一段落だけ引用する
+
 ## 目次
 
 - [一覧で承認して質問に答える](#一覧で承認して質問に答える)

@@ -6,6 +6,17 @@
 
 在 Paseo 的**设置 → 侧边栏 → 视图**中选择**图标侧边栏**。
 
+## 在手机上跟着操作
+
+英文视频以制作跑步比赛报名页为例。点击时间即可跳到相应步骤。
+
+- [0:00](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=0) 找到侧栏中的标签页
+- [0:07](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=7) 检查构建命令，决定是否允许执行
+- [0:22](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=22) 选择比赛距离并提交答案
+- [0:39](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=39) 只清除一条完成通知，保留会话
+- [0:54](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=54) 在单独的会话中换算距离单位
+- [1:10](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=70) 长按回复，只引用一个段落
+
 ## 目录
 
 - [在列表中批准请求和回答问题](#在列表中批准请求和回答问题)

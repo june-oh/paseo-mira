@@ -6,6 +6,17 @@
 
 In Paseo, select **Settings → Sidebar → View → Icon sidebar**.
 
+## Follow along on your phone
+
+English video with a sample race registration project. Select a time to jump to that step.
+
+- [0:00](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=0) Find the sidebar tabs
+- [0:07](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=7) Review a build command and decide whether to allow it
+- [0:22](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=22) Choose a race distance and submit the answer
+- [0:39](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=39) Clear one notice without removing the chat
+- [0:54](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=54) Ask for a conversion in a separate chat
+- [1:10](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4#t=70) Hold Reply to quote a single paragraph
+
 ## Contents
 
 - [Permissions and questions](#permissions-and-questions)

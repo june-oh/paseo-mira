@@ -2,6 +2,7 @@ One agent needs permission to run tests. Another asks which design to use. Open 
 
 - **Approval** shows the command. Read it before you accept or deny the request.
 - **Needs reply** shows the question. Pick an option or type your answer.
+- **Follow-up** keeps a question visible when an agent finishes a task and asks for a decision.
 - **Completed** keeps unread results together. Check off the ones you have reviewed.
 
 For a follow-up, use **Reply** under the answer. Hold it to quote just one paragraph.

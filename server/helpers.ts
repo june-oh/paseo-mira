@@ -3,6 +3,27 @@ type Update =
 	| { kind: "timeline"; parentAgentId: string; subagentId: string; timestamp: string }
 	| { kind: "remove"; parentAgentId: string; subagentId: string };
 
+// The host knows about jobs that started before the plugin subscribed.
+// A reported zero also overrides old helper events. Older hosts omit waitingOn.
+export function waitingTracker() {
+	const known = new Map<string, boolean>();
+	return {
+		update(id: string, count: number | null | undefined) {
+			if (count == null) return known.delete(id);
+			const busy = count > 0;
+			if (known.get(id) === busy) return false;
+			known.set(id, busy);
+			return true;
+		},
+		snapshot(events: readonly string[]) {
+			return {
+				waiting: [...known].filter(([, busy]) => busy).map(([id]) => id),
+				helping: events.filter(id => !known.has(id)),
+			};
+		},
+	};
+}
+
 const FRESH = 2 * 60_000;
 
 // Helpers a chat left running after its turn. Paseo keeps them out of backgroundWork, and there is

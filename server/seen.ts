@@ -1,7 +1,12 @@
-type Agent = { id: string; requiresAttention?: boolean; attentionReason?: string | null; attentionTimestamp?: string | null };
+type Agent = { id: string; requiresAttention?: boolean; attentionReason?: string | null; attentionTimestamp?: string | null; lastUserMessageAt?: string | null; metadata?: unknown; labels?: unknown };
 
-/** The time of the notice that a finished chat shows, or null. */
-export const noticeOf = (agent: Agent) => agent.requiresAttention && agent.attentionReason === "finished" ? agent.attentionTimestamp ?? null : null;
+/** A follow-up survives opening the chat. A new user message invalidates its turn token. */
+export function noticeOf(agent: Agent) {
+	const tag = (agent.metadata as { miraFollowUp?: { sent?: string; turn?: string } } | null)?.miraFollowUp;
+	if (tag?.sent && tag.sent === agent.lastUserMessageAt && typeof tag.turn === "string"
+		&& (agent.labels as { mira?: string } | null)?.mira !== "btw") return "ask:" + tag.turn;
+	return agent.requiresAttention && agent.attentionReason === "finished" ? agent.attentionTimestamp ?? null : null;
+}
 
 /** Checks only the notices on screen at tap time and drops the marks of notices that are gone. */
 export function checkOff(marks: Readonly<Record<string, string>>, agents: readonly Agent[], checks: readonly { id: string; at: string }[]) {

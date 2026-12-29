@@ -1,6 +1,6 @@
 // Observe touches without claiming the drawer or scroll view's responder.
 export class RowGesture {
-	// Two buttons with a name. Everything else is in the menu.
+	// Pinned workspaces can show a third action.
 	static readonly button = 64;
 	static readonly limit = 2 * RowGesture.button;
 	private origin: { x: number; y: number } | null = null;
@@ -13,7 +13,7 @@ export class RowGesture {
 		this.origin = this.canPress ? { x, y } : null;
 	}
 
-	move(x: number, y: number, fingers: number) {
+	move(x: number, y: number, fingers: number, limit = RowGesture.limit) {
 		if (!this.origin) return;
 		const dx = x - this.origin.x;
 		const dy = Math.abs(y - this.origin.y);
@@ -24,7 +24,7 @@ export class RowGesture {
 		}
 		this.canPress = false;
 		if (dx <= 0 || dy * 2 > dx) return this.cancel();
-		this.distance = Math.min(dx, RowGesture.limit);
+		this.distance = Math.min(dx, limit);
 	}
 
 	cancel() {

@@ -58,3 +58,14 @@ test("the tray holds two buttons", () => {
   assert.equal(row.distance, 2 * RowGesture.button);
   assert.equal(row.finish(), true);
 });
+
+test("a pinned tray reveals three buttons without changing ordinary rows", () => {
+  const row = new RowGesture();
+  row.start(0, 0, 1);
+  row.move(240, 0, 1, 3 * RowGesture.button);
+  assert.equal(row.distance, 3 * RowGesture.button);
+  assert.equal(row.finish(), true);
+  row.start(0, 0, 1);
+  row.move(240, 0, 1);
+  assert.equal(row.distance, 2 * RowGesture.button);
+});

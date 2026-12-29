@@ -2,7 +2,7 @@
 
 **English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-Mira is a Paseo plugin for managing agent chats on desktop and mobile. It groups chats by status and adds **Reply** and **Undo** below each answer. You can approve a request or answer a question in the sidebar without opening the chat.
+Mira is a sidebar plugin for Paseo on desktop and mobile. You can approve commands, answer questions and check completed work without leaving your current chat. Mira also adds **Reply** and **Undo** below answers.
 
 [User guide](docs/guide.md) · [Data and model use](docs/guide.md#data-and-model-use) · [Changelog](CHANGELOG.md) · [Video walkthrough (1:35, MP4)](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4) · [Follow-up preview (45s, MP4)](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@b511eee25ea28b5394fca1ae031e4fa2022313d3/Mira-Twelve-Agents-EN.mp4)
 

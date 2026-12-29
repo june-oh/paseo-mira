@@ -69,11 +69,8 @@ function installDrag(root: HTMLElement, accent: string, surface: string, ink: st
 		if (!button || target.closest('[role="button"]') !== button) return;
 		const scroll = root.closest<HTMLElement>('[data-testid="radar-scroll"]');
 		const start = row.getBoundingClientRect();
-		const initialScroll = scroll?.scrollTop ?? 0;
-		const centers = rows.map((node) => {
-			const rect = node.getBoundingClientRect();
-			return rect.top + rect.height / 2;
-		});
+		let initialScroll = 0;
+		let centers: number[] = [];
 		let ghost: HTMLElement | undefined;
 		let slot: HTMLElement | undefined;
 		const marker = document.createElement("div");
@@ -131,6 +128,16 @@ function installDrag(root: HTMLElement, accent: string, surface: string, ink: st
 			slot = row;
 			const content = row.firstElementChild as HTMLElement;
 			content.style.visibility = "hidden";
+			// Collapse only the placeholder. Keep mounted chats and their expansion state intact.
+			if (!sessionList) {
+				slot.style.height = rect.height + "px";
+				slot.style.overflow = "hidden";
+			}
+			centers = rows.map(node => {
+				const bounds = node.getBoundingClientRect();
+				return bounds.top + bounds.height / 2;
+			});
+			initialScroll = scroll?.scrollTop ?? 0;
 			Object.assign(marker.style, { position: "absolute", top: "0", bottom: "0", left: sessionList ? "37px" : "7px", right: "7px", pointerEvents: "none", backgroundColor: `color-mix(in srgb, ${accent} 10%, transparent)`,
 				outline: "1px dashed " + accent, outlineOffset: "-3px", borderRadius: "8px" });
 			slot.append(marker);
@@ -144,8 +151,9 @@ function installDrag(root: HTMLElement, accent: string, surface: string, ink: st
 				document.addEventListener("click", suppress, { capture: true, once: true });
 				setTimeout(() => document.removeEventListener("click", suppress, true), 100);
 			}
+			const dropped = ghost && e?.type === "pointerup" && inside(e.clientY) && from !== to;
 			dispose?.();
-			if (ghost && e?.type === "pointerup" && inside(e.clientY) && from !== to) commit(from, to);
+			if (dropped) commit(from, to);
 		};
 		const key = (e: KeyboardEvent) => { if (e.key === "Escape") finish(); };
 		const cancel = () => finish();
@@ -154,6 +162,10 @@ function installDrag(root: HTMLElement, accent: string, surface: string, ink: st
 			if (slot) {
 				(slot.firstElementChild as HTMLElement).style.visibility = "";
 				marker.remove();
+				if (!sessionList) {
+					slot.style.removeProperty("height");
+					slot.style.removeProperty("overflow");
+				}
 				root.style.removeProperty("cursor");
 				for (const node of rows) node.style.removeProperty("order");
 				if (root.hasPointerCapture?.(event.pointerId)) root.releasePointerCapture(event.pointerId);

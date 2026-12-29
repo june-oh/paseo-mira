@@ -88,6 +88,18 @@ export const retitleRaw = defineRpc({
 	output: z.object({ done: z.number(), failed: z.number(), skipped: z.number() }),
 });
 
+export const btwContext = defineRpc({
+	name: "btw.context",
+	input: z.object({ agentId: z.string().min(1) }),
+	output: z.object({ text: z.string(), spaces: z.array(z.object({id:z.string(), title:z.string(), path:z.string()})) }),
+});
+
+export const btwRename = defineRpc({
+	name: "btw.rename",
+	input: z.object({ agentId: z.string().min(1), title: z.string().trim().min(1).max(120).regex(/^[^\r\n\0]+$/) }),
+	output: z.object({ title: z.string() }),
+});
+
 export const btwOpen = defineRpc({
 	name: "btw.open",
 	// Each question gets a chat of its own. `follow` names the chat of an answer that the question goes on from.

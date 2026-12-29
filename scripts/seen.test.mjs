@@ -44,3 +44,12 @@ test("a delayed check or a retry cannot clear a newer completion", () => {
   assert.deepEqual(notices.seen(checkOff(marks, agents, tap)), []);
   assert.deepEqual(checkOff(marks, agents, notices.snapshot()), { a: "new", b: "same" });
 });
+
+test("checking agent tabs leaves my chats and later results unread, and vice versa", () => {
+  const agents = [chat("mine", "1"), chat("tab", "2"), chat("again", "3")];
+  const { own, made } = splitMade([{ key: "w", items: agents }], id => id === "mine");
+  const checks = groups => groups.flatMap(g => g.items.map(a => ({ id: a.id, at: a.attentionTimestamp })));
+  const later = [agents[0], agents[1], chat("again", "4"), chat("new", "5")];
+  assert.deepEqual(checkOff({}, later, checks(made)), { tab: "2" });
+  assert.deepEqual(checkOff({}, later, checks(own)), { mine: "1" });
+});

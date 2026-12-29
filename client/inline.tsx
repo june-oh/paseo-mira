@@ -3,20 +3,21 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { type AgentRef, type PluginSidebarViewProps, usePaseo } from "@getpaseo/plugin/client";
 import { Icon, Markdown, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { actionsOf, answered, answerOf, decision, describe, headline, plainLine, questionsOf, type Pending, type Picks, type Texts } from "../shared/respond";
+import { replyPrompt } from "../shared/followup";
 import { useLabels } from "./i18n";
 import { inputStyle, useReveal } from "./keyboard";
 
-export type InlineKind = "permission" | "question" | "finished";
-export const isInline = (kind: string | null): kind is InlineKind => kind === "permission" || kind === "question" || kind === "finished";
+export type InlineKind = "followup" | "permission" | "question" | "finished";
+export const isInline = (kind: string | null): kind is InlineKind => kind === "followup" || kind === "permission" || kind === "question" || kind === "finished";
 export interface Handled { key: string; kind: InlineKind; note: string; quiet?: boolean }
 
-// Approval and Needs reply rows open in place. Completed rows only show their last line, and a tap opens the chat.
+// Approval and Needs reply rows open in place. Completed and follow-up rows open the original chat.
 export const Inline = createContext<{
 	kind: InlineKind; open: string | null; toggle: (key: string | null) => void;
 	handled: Handled | null; finish: (done: Handled) => void;
 	// Keeps a row in its tab while an answer is on its way. The chat may leave the tab before the host replies.
 	/** Checks off completed chats. */
-	check: (refs: readonly AgentRef[]) => void;
+	check: (refs: readonly AgentRef[], followup?: boolean) => void;
 	/** While all chats are checked off: when each row starts to fill, in ms. */
 	sweep: ReadonlyMap<string, number> | null;
 	hold: (row: { key: string; kind: InlineKind } | null) => void;
@@ -35,10 +36,11 @@ export function usePeek(reference: AgentRef, kind: InlineKind | null, stamp: str
 		let live = true;
 		const agent = paseo.agents.ref(reference.id);
 		const fail = () => { if (live) setPeek({ failed: true }); };
-		if (kind === "finished") {
+		if (kind === "finished" || kind === "followup") {
 			agent.timeline.refetch({ direction: "tail", limit: 12, projection: "projected" }).then(page => {
 				const last = page.entries.map(entry => entry.item).filter(item => item.type === "assistant_message" && item.text.trim()).at(-1);
-				if (live) setPeek({ answer: last?.type === "assistant_message" ? last.text.trim() : "" });
+				const text = last?.type === "assistant_message" ? last.text.trim() : "";
+				if (live) setPeek({ answer: kind === "followup" ? replyPrompt(text)?.trim() ?? "" : text });
 			}, fail);
 			return () => { live = false; };
 		}

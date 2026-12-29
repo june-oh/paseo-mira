@@ -1,9 +1,13 @@
+import { useCleaner } from "./cleaner";
+import { ArchiveTabs } from "./archiveTabs";
+import { delegated } from "./delegated";
 import { RowGesture } from "./rowGesture";
 import { displayTitle, matchesTask, sidebarTitle } from "../shared/tasks";
 import { useLabels, suggestionError, type Translate } from "./i18n";
 import { findMarks } from "./findMarks";
 import { LOGO_TABS, WORK_GROUPS, WORK_TAB, onePerDrawing, tabOf } from "../shared/iconTabs";
 import { OrderedList } from "./order";
+import { move } from "../shared/pins";
 import { PinOrderButton, usePinOrder } from "./pins";
 import { markBox, markPalette, themeSvg, markPaletteForLogo } from "./marks";
 import { topics } from "../shared/topics";
@@ -15,6 +19,8 @@ import { usePluginHeader } from "./pluginHeader";
 import { questions } from "../shared/questions";
 import { seenMarks, seenSettings } from "../shared/seen";
 import { GREEN } from "./asked";
+import { Questions, noRequests, type Requests } from "./requests";
+import { SideWork } from "./sideWork";
 import { Btw } from "./btw";
 import { Inline, InlineBody, isInline, usePeek, type Handled } from "./inline";
 import { activityOf, stableRows, keepViewed, splitMade, RECENT_PAGE, recentByMessage, singleOpenChats } from "./activity";
@@ -52,6 +58,7 @@ function fs(theme: Theme) {
 }
 const BLUE = "#699bd1";
 const BACKGROUND = "#a095cd";
+const backgroundRing = { width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderStyle: "dashed", borderColor: BACKGROUND } as const;
 
 
 function recency(item: Snapshot): string {
@@ -126,7 +133,7 @@ function StatusMark({ indicator, ring }: { indicator: Snapshot["indicator"]; rin
 	if (indicator === "waiting") {
 		return (
 			<View style={[base, { width: 9, height: 9, borderRadius: 5, backgroundColor: ring }]}>
-				<View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderStyle: "dashed", borderColor: BACKGROUND }} />
+				<View style={backgroundRing} />
 			</View>
 		);
 	}
@@ -459,19 +466,21 @@ type SessionListProps = {
 	onOpen: (ref: AgentRef) => void;
 };
 
-type Requests = ReadonlyMap<string, "permission" | "question" | "helpers" | "seen">;
-const noRequests: Requests = new Map();
-const Questions = createContext<Requests>(noRequests);
 const PhoneActions = createContext<{current: (() => void) | null} | null>(null);
-type RowPanel = "menu" | "archive";
-function useRowMenu() {
-	const trayWidth = RowGesture.limit;
+type RowPanel = "menu" | "archive" | "move";
+type PinMove = { index: number; last: number; shift(to: number): void };
+function useRowMenu(reorder = false) {
+	const trayWidth = RowGesture.limit + (reorder ? RowGesture.button : 0);
 	const owner = useContext(PhoneActions);
 	const { t } = useLabels();
 	const [width, setWidth] = useState(0);
 	const [panel, setPanel] = useState<RowPanel | null>(null);
 	const gesture = useRef(new RowGesture()).current;
 	const close = useCallback(() => setWidth(0), []);
+	useEffect(() => {
+		close();
+		if (!reorder) setPanel(current => current === "move" ? null : current);
+	}, [close, reorder]);
 	useEffect(() => () => {
 		if (owner?.current === close) owner.current = null;
 	}, [owner, close]);
@@ -492,7 +501,7 @@ function useRowMenu() {
 			gesture.start(e.touches[0]?.pageX ?? e.pageX, e.touches[0]?.pageY ?? e.pageY, e.touches.length);
 		},
 		onTouchMove: ({nativeEvent: e}) => {
-			gesture.move(e.touches[0]?.pageX ?? e.pageX, e.touches[0]?.pageY ?? e.pageY, e.touches.length);
+			gesture.move(e.touches[0]?.pageX ?? e.pageX, e.touches[0]?.pageY ?? e.pageY, e.touches.length, trayWidth);
 			// Keep the original touch target mounted until release.
 			if (!gesture.canPress) reveal(Math.min(gesture.distance, trayWidth - 1));
 		},
@@ -534,9 +543,9 @@ function RowTrack({ menu, children }: { menu: ReturnType<typeof useRowMenu>; chi
 	</ScrollView>;
 }
 
-type RowTarget = {workspace: WorkspaceRef; pinned: boolean; newChat: () => void; edit: () => void} | {agent: AgentRef; edit: () => void};
+type RowTarget = {pinMove?: PinMove; workspace: WorkspaceRef; pinned: boolean; newChat: () => void; edit: () => void} | {agent: AgentRef; edit: () => void};
 
-// Two named buttons. The phone's long press and More open the rest as a list with names.
+// Named swipe actions. The phone's long press and More open the rest as a list with names.
 function RowActions({ menu, theme, target }: { menu: ReturnType<typeof useRowMenu>; theme: Theme; target: RowTarget }) {
 	const { t } = useLabels();
 	const { width, trayWidth } = menu;
@@ -554,6 +563,7 @@ function RowActions({ menu, theme, target }: { menu: ReturnType<typeof useRowMen
 			{"workspace" in target
 				? action("Plus", t("newChat"), () => { menu.close(); target.newChat(); }, "#5588de")
 				: action("Archive", t("archiveRow"), () => menu.show("archive"), "#df7437")}
+			{"workspace" in target && target.pinMove && action("ArrowUpDown", t("movePin"), () => menu.show("move"))}
 			{action("Ellipsis", t("more"), () => menu.show("menu"))}
 		</View>
 	</View>;
@@ -602,10 +612,25 @@ function RowMenu({ title, theme, panel, setPanel, target }: {
 			<Text style={{ flex: 1, fontSize: 16, color }}>{label}</Text>
 		</Pressable>;
 	const red = c.statusDanger ?? "#d0563a";
+	if (panel === "move") {
+		if (!("workspace" in target && target.pinMove)) return null;
+		const { index, last, shift } = target.pinMove;
+		const go = (to: number) => { setPanel(null); shift(to); };
+		return <Modal title={t("movePin")} open onOpenChange={open => { if (!open) setPanel(null); }}>
+			<Modal.Content contentContainerStyle={{ gap: 0, paddingHorizontal: 8, paddingVertical: 6 }}>
+				<Text numberOfLines={2} style={{ padding: 12, color: c.foregroundMuted }}>{title}</Text>
+				{index > 1 && item("ArrowUpToLine", t("moveTop"), () => go(0))}
+				{index > 0 && item("ArrowUp", t("moveUp"), () => go(index - 1))}
+				{index < last && item("ArrowDown", t("moveDown"), () => go(index + 1))}
+				{index < last - 1 && item("ArrowDownToLine", t("moveBottom"), () => go(last))}
+			</Modal.Content>
+		</Modal>;
+	}
 	return <Modal title={panel === "menu" ? title : t("archiveRow")} open onOpenChange={open => { if (!open && !busy) setPanel(null); }}>
 		{panel === "menu" ? <Modal.Content contentContainerStyle={{ gap: 0, paddingHorizontal: 8, paddingVertical: 6 }}>
 			{"workspace" in target ? <>
 				{item("Plus", t("newChat"), () => then(target.newChat))}
+				{target.pinMove && item("ArrowUpDown", t("movePin"), () => setPanel("move"))}
 				{item(target.pinned ? "PinOff" : "Pin", t(target.pinned ? "unpin" : "pin"), () => void run(async () => { await paseo.workspaces.ref(target.workspace).setPinned(!target.pinned); }))}
 				{item("Palette", t("edit"), () => then(target.edit))}
 			</> : <>
@@ -647,7 +672,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const [picking, setPicking] = useState(false);
 	const names = useContext(ShortNames);
 	const asking = useContext(Questions).get(reference.id);
-	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, activity: activityOf(a, asking), at: a.lastActivityAt, icon: a.metadata?.miraIcon ?? null }));
+	const agent = useAgent(reference, (a) => JSON.stringify({ title: a.title?.trim() || a.provider, btw: a.labels?.mira === "btw", activity: activityOf(a, asking), at: a.lastActivityAt, icon: a.metadata?.miraIcon ?? null }));
 	const [hover, setHover] = useState(false);
 	const inline = useContext(Inline);
 	const stamp = useAgent(reference, a => a.lastActivityAt) ?? "";
@@ -655,7 +680,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 	const seen = useRef(false);
 	const onPhone = useContext(OnPhone);
 	if (!agent) return null;
-	const data = JSON.parse(agent) as { title: string; activity: Activity | null; at: string; icon: string | null };
+	const data = JSON.parse(agent) as { btw: boolean; title: string; activity: Activity | null; at: string; icon: string | null };
 	const own = chatIcon(data.title, data.icon);
 	const choice = folder?.only || own.kind === "none" ? folder?.choice : own;
 	// Keep the completed dot while the chat is open. It clears once you leave the chat.
@@ -679,7 +704,7 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 			{menu.width > 0 && <RowActions menu={menu} theme={theme} target={target} />}
 			<Pressable accessibilityRole="button" accessibilityState={inline ? { selected, expanded } : { selected }}
 				accessibilityLabel={`${t("session")} ${displayTitle(data.title, locale)}${folder ? ", " + folder.title : ""}${status ? ", " + t(status[0]) : ""}`}
-				{...menu.props} onPress={() => menu.press(() => inline && inline.kind !== "finished" ? inline.toggle(expanded ? null : reference.key) : onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
+				{...menu.props} onPress={() => menu.press(() => inline && inline.kind !== "finished" && inline.kind !== "followup" ? inline.toggle(expanded ? null : reference.key) : onOpen(reference))} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
 				style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: folder ? 8 : 7, marginRight: menu.width === menu.trayWidth ? 0 : -menu.width, minHeight: folder ? (simple ? 36 : 44) : simple ? 22 : 28, paddingLeft: folder ? 8 : 6, paddingRight: card ? 9 : 9 + FOLD + 2, borderRadius: 6, backgroundColor: selected || (card && hover) ? surface2 : hover ? surface1 : "transparent" }}>
 				{/* A phone opens the picker from the swipe tray, so a thumb on the icon still opens the chat. */}
 				<Pressable accessibilityRole={onPhone ? undefined : "button"} accessibilityLabel={onPhone ? undefined : `${displayTitle(data.title, locale)} · ${t("edit")}`}
@@ -693,14 +718,15 @@ const SessionRow = memo(function SessionRow({ reference, selected, last, theme, 
 					</Text>
 					{folder && <Text numberOfLines={1} style={{fontSize:fs(theme).meta,color:handled && !handled.quiet ? GREEN : foregroundMuted}}>{second}</Text>}
 				</View>
-				{status && !inline && (activity === "permission" || activity === "question") &&
+				{status && !inline && (activity === "permission" || activity === "question" || activity === "followup") &&
 					<Text numberOfLines={1} style={{ fontWeight: "700", fontSize: fs(theme).meta, color: status[1] }}>{t(status[0])}</Text>}
 				{status && activity === "running" && <Icon name={status[2]} color={status[1]} size={13} />}
-				{inline?.kind !== "finished" && <StatusDot activity={activity} waiting={!!inline} />}
+				{inline?.kind !== "finished" && inline?.kind !== "followup" && <StatusDot activity={activity} waiting={!!inline} />}
 				<Text numberOfLines={1} style={{ fontSize: fs(theme).meta, color: foregroundMuted }}>{ago(folder?.sent?.get(reference.id) ?? data.at, t, locale)}</Text>
-				{inline?.kind === "finished" && <SeenButton label={`${t("seen")} · ${displayTitle(data.title, locale)}`} muted={foregroundMuted} delay={inline.sweep?.get(reference.key)} onPress={done => menu.press(() => done(() => inline.check([reference])))} />}
+				{(inline?.kind === "finished" || inline?.kind === "followup") && <SeenButton label={`${t(inline.kind === "followup" ? "dismissFollowUp" : "seen")} · ${displayTitle(data.title, locale)}`} muted={foregroundMuted} delay={inline.sweep?.get(reference.key)} onPress={done => menu.press(() => done(() => inline.check([reference], inline.kind === "followup")))} />}
 			</Pressable>
 			</RowTrack>
+			{data.btw && menu.width === 0 && <SideWork reference={reference} theme={theme} onOpen={onOpen} />}
 			{menu.panel && <RowMenu title={data.title} theme={theme} panel={menu.panel} setPanel={menu.setPanel} target={target} />}
 			{picking && (folder?.only
 				? <IconPicker reference={folder.only.reference} title={folder.only.title} initial={folder.only.meta} theme={theme} onClose={() => setPicking(false)} />
@@ -756,8 +782,8 @@ function SeenButton({ label, muted, delay, onPress }: { label: string; muted: st
 
 // One small dot per chat. Green done, orange waiting on you, red error. Running keeps its spinner by the time.
 function StatusDot({ activity, waiting }: { activity: Activity | null; waiting?: boolean }) {
-	if (!activity || activity === "recent" || activity === "running" || !waiting && (activity === "permission" || activity === "question")) return null;
-	return <View pointerEvents="none" testID={"mira-dot-" + activity} style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: activityLabels[activity][1] }} />;
+	if (!activity || activity === "recent" || activity === "running" || !waiting && (activity === "permission" || activity === "question" || activity === "followup")) return null;
+	return <View pointerEvents="none" testID={"mira-dot-" + activity} style={activity === "waiting" ? backgroundRing : { width: 7, height: 7, borderRadius: 4, backgroundColor: activityLabels[activity][1] }} />;
 }
 
 function SessionList({ sessions, activeKey, theme, onOpen, group, simple, card }: SessionListProps) {
@@ -768,17 +794,24 @@ function SessionList({ sessions, activeKey, theme, onOpen, group, simple, card }
 	</View>;
 }
 
-function SessionGroup({ label, icon, initiallyOpen, ...list }: SessionListProps & { label: string; icon: string; initiallyOpen: boolean }) {
+function SessionGroup({ label, icon, initiallyOpen, workspaceId, ...list }: SessionListProps & { workspaceId?: string; label: string; icon: string; initiallyOpen: boolean }) {
 	const [expanded, setExpanded] = useState(initiallyOpen);
+	const phone = useContext(OnPhone);
+	useEffect(() => {
+		if (workspaceId && list.sessions.some(ref => ref.key === list.activeKey)) setExpanded(true);
+	}, [workspaceId, list.activeKey]);
 	const { theme, sessions } = list;
 	return <View>
-		<Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-			onPress={() => setExpanded(!expanded)}
-			style={{ flexDirection: "row", alignItems: "center", gap: 5, marginLeft: 36, paddingLeft: 6, marginRight: 14, minHeight: list.simple ? 22 : 28, borderTopWidth: 1, borderTopColor: theme.colors.border }}>
-			<Icon name={icon} color={theme.colors.foregroundMuted} size={13} />
-			<Text style={{ fontSize: fs(theme).meta, color: theme.colors.foregroundMuted }}>{label} {sessions.length}</Text>
-			<Icon name={expanded ? "ChevronDown" : "ChevronRight"} size={14} color={theme.colors.foregroundMuted} />
-		</Pressable>
+		<View style={{flexDirection:"row", alignItems:"center", marginLeft:36, marginRight:8, borderTopWidth:1, borderTopColor:theme.colors.border}}>
+			<Pressable accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={label + " " + sessions.length}
+				testID={workspaceId ? "mira-workspace-agents" : undefined} onPress={() => setExpanded(!expanded)}
+				style={{ flex:1, flexDirection:"row", alignItems:"center", gap:5, paddingLeft:6, minHeight: phone ? 44 : list.simple ? 24 : 30 }}>
+				<Icon name={icon} color={theme.colors.foregroundMuted} size={14} />
+				<Text numberOfLines={1} style={{flexShrink:1,fontSize:fs(theme).meta,color:theme.colors.foreground}}>{label} {sessions.length}</Text>
+				<Icon name={expanded ? "ChevronDown" : "ChevronRight"} size={14} color={theme.colors.foregroundMuted} />
+			</Pressable>
+			{workspaceId && <ArchiveTabs workspaceId={workspaceId} sessions={sessions} activeKey={list.activeKey} theme={theme} phone={phone} />}
+		</View>
 		{expanded && <View style={{ marginLeft: 26 }}><SessionList {...list} card /></View>}
 	</View>;
 }
@@ -810,8 +843,8 @@ function ActivityDivider({ theme }: {theme:Theme}) {
 
 // ---------- 행 ----------
 // Only expanded rows need subscriptions to the host's tab layout.
-function ExpandedSessions({ reference, sessions, activeSessions, simple, activeAgentKey, theme, onOpenAgent }: {
-	reference: WorkspaceRef; sessions: readonly AgentRef[]; activeSessions: ReadonlySet<string>;
+function ExpandedSessions({ reference, sessions, delegatedTabs, activeSessions, simple, activeAgentKey, theme, onOpenAgent }: {
+	reference: WorkspaceRef; sessions: readonly AgentRef[]; delegatedTabs: readonly AgentRef[]; activeSessions: ReadonlySet<string>;
 	simple: boolean; activeAgentKey: string | null; theme: Theme; onOpenAgent: (ref: AgentRef) => void;
 }) {
 	const { t } = useLabels();
@@ -819,19 +852,24 @@ function ExpandedSessions({ reference, sessions, activeSessions, simple, activeA
 	.filter((tab) => tab.panelId === "paseo/agent").map((tab) => tab.params.agentId));
 	const agents: AgentRef[] = [], history: AgentRef[] = [];
 	const openTabs = new Set(tabs);
+	const grouped = new Set(delegatedTabs.map(tab => tab.key));
 	for (const ref of sessions) {
+		if (grouped.has(ref.key)) continue;
 		const current = ref.key === activeAgentKey || openTabs.has(ref.id) || activeSessions.has(ref.key);
 		(current ? agents : history).push(ref);
 	}
 	return (
 		<>
 			{agents.length > 0 && <SessionList simple={simple} group={`tabs.${reference.key}`} sessions={agents} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
-			{history.length > 0 && <SessionGroup initiallyOpen={!agents.length} simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+			{delegatedTabs.length > 0 && <SessionGroup workspaceId={reference.id} initiallyOpen={false} simple={simple} group={`delegated.${reference.key}`} label={t("madeTabs")} icon="Bot" sessions={delegatedTabs} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
+			{history.length > 0 && <SessionGroup initiallyOpen={!agents.length && !delegatedTabs.length} simple={simple} group={`history.${reference.key}`} label={t("history")} icon="History" sessions={history} activeKey={activeAgentKey} theme={theme} onOpen={onOpenAgent} />}
 		</>
 	);
 }
 
 type WorkspaceRowProps = {
+	delegatedTabs: readonly AgentRef[];
+	pinMove?: PinMove;
 	reference: WorkspaceRef;
 	sessions: readonly AgentRef[]; activeSessions: ReadonlySet<string>; childCount: number;
 	recent: boolean; days: number; now: number;
@@ -861,7 +899,7 @@ function SingleWorkspace(props: WorkspaceRowProps & {single: AgentRef}) {
 }
 
 function WorkspaceBody({
-	reference, single, chatTitle, chatAt, sessions, activeSessions, childCount,
+	reference, delegatedTabs, pinMove, single, chatTitle, chatAt, sessions, activeSessions, childCount,
 	recent, days, now,
 	simple,
 	selected,
@@ -889,7 +927,7 @@ function WorkspaceBody({
 		}),
 	);
 	const [hover, setHover] = useState(false);
-	const menu = useRowMenu();
+	const menu = useRowMenu(!!pinMove);
 	const [picking, setPicking] = useState(false);
 	if (!ws) return null;
 	const data = JSON.parse(ws) as {
@@ -906,12 +944,12 @@ function WorkspaceBody({
 	const primary = single && chatTitle ? sidebarTitle(chatTitle, locale, data.names, single.id) : workspaceTitle;
 	const subtitle = single && primary !== workspaceTitle ? workspaceTitle : null;
 	const total = sessions.length;
-	const foldable = total > 1;
+	const foldable = total > 1 || delegatedTabs.length > 0;
 	const open = expanded && foldable;
 	const parentSelected = selected && !(open && sessions.some((ref) => ref.key === activeAgentKey));
 	const muted = !recent && data.indicator === "done" && !childCount && !isRecent(chatAt ?? data.at, days, now);
 	const rowBg = parentSelected ? theme.colors.surface2 : hover ? theme.colors.surface1 : "transparent";
-	const target: RowTarget = {workspace:reference,pinned:data.pinned,edit:()=>setPicking(true),newChat:()=>newChat(reference, workspaceTitle)};
+	const target: RowTarget = {pinMove,workspace:reference,pinned:data.pinned,edit:()=>setPicking(true),newChat:()=>newChat(reference, workspaceTitle)};
 	const ring = parentSelected ? theme.colors.surface2 : theme.colors.surface0;
 	return (
 		<View testID={`radar-row-${reference.hostId}:${reference.id}`}>
@@ -980,9 +1018,14 @@ function WorkspaceBody({
 				) : null}
 			</Pressable>
 			</RowTrack>
+			{pinMove && !menu.width && <Pressable accessibilityRole="button" accessibilityLabel={t("movePin") + " · " + primary}
+				onPress={() => menu.show("move")}
+				style={({ pressed }) => ({ width: 40, alignItems: "center", justifyContent: "center", borderRadius: 7, backgroundColor: pressed ? theme.colors.surface2 : "transparent" })}>
+				<Icon name="Menu" size={18} color={theme.colors.foregroundMuted} />
+			</Pressable>}
 			</View>
-			{menu.panel && <RowMenu title={data.title} theme={theme} panel={menu.panel} setPanel={menu.setPanel} target={target} />}
-			{open && <ShortNames.Provider value={data.names}><ExpandedSessions reference={reference} sessions={sessions} activeSessions={activeSessions}
+			{menu.panel && <RowMenu title={menu.panel === "move" ? primary : data.title} theme={theme} panel={menu.panel} setPanel={menu.setPanel} target={target} />}
+			{open && <ShortNames.Provider value={data.names}><ExpandedSessions reference={reference} delegatedTabs={delegatedTabs} sessions={sessions} activeSessions={activeSessions}
 				simple={simple} activeAgentKey={activeAgentKey} theme={theme} onOpenAgent={onOpenAgent} /></ShortNames.Provider>}
 		</View>
 	);
@@ -1037,6 +1080,7 @@ const activityLabels = {
 	permission: ["permission", "#e59a31", "ShieldAlert"],
 	error: ["error", "#d77970", "CircleAlert"],
 	running: ["running", BLUE, "LoaderCircle"],
+	followup: ["followup", "#b28bef", "MessageCircle"],
 	question: ["question", "#e59a31", "MessageCircleQuestion"],
 	waiting: ["waiting", BACKGROUND, "CircleDashed"],
 	finished: ["finished", GREEN, "CircleCheck"],
@@ -1121,11 +1165,11 @@ function useCheck(viewing: string | null, notices: ReadonlyMap<string, string>) 
 	// Paseo clears the notice of the chat on screen itself. Mira only keeps its row, so let that row go.
 	const [leftKey, setLeft] = useState<string | null>(null);
 	useEffect(() => { setLeft(null); }, [viewing]);
-	const check = useCallback((refs: readonly AgentRef[]) => {
+	const check = useCallback((refs: readonly AgentRef[], followup = false) => {
 		// The callback closes over the notice timestamps from the tap, including during a sweep.
 		const checks = refs.flatMap(({ id }) => {
 			const at = notices.get(id);
-			return at ? [[id, at] as const] : [];
+			return at && at.startsWith("ask:") === followup ? [[id, at] as const] : [];
 		});
 		if (refs.some(ref => ref.key === viewing)) setLeft(viewing);
 		if (!checks.length) return;
@@ -1168,7 +1212,7 @@ function useCheck(viewing: string | null, notices: ReadonlyMap<string, string>) 
 		setSweep(new Map(shown.map((ref, index) => [ref.key, index * step])));
 		shown.forEach((ref, index) => setTimeout(() => {
 			const at = notices.get(ref.id);
-			if (at) setGone(old => new Map(old).set(ref.id, at));
+			if (at && !at.startsWith("ask:")) setGone(old => new Map(old).set(ref.id, at));
 			if (ref.key === viewing) setLeft(viewing);
 		}, index * step + GONE_MS));
 		setTimeout(() => { sweeping.current = false; setSweep(null); check(shown); }, Math.max(0, shown.length - 1) * step + GONE_MS + 20);
@@ -1177,12 +1221,13 @@ function useCheck(viewing: string | null, notices: ReadonlyMap<string, string>) 
 }
 
 function useSidebarData(days: number, viewing: string | null) {
-	const [{pending, helping, seen, notices, sent}, setActivity] = useState<{pending:Requests; helping:readonly string[]; seen:readonly string[]; notices:ReadonlyMap<string,string>; sent:ReadonlyMap<string,string>}>({
-		pending:noRequests, helping:[], seen:[], notices:new Map(), sent:new Map(),
+	const [{pending, helping, waiting, seen, notices, sent}, setActivity] = useState<{pending:Requests; helping:readonly string[]; waiting:readonly string[]; seen:readonly string[]; notices:ReadonlyMap<string,string>; sent:ReadonlyMap<string,string>}>({
+		pending:noRequests, helping:[], waiting:[], seen:[], notices:new Map(), sent:new Map(),
 	});
 	const subscription = useSubscription(questions, {}, items => setActivity({
 		pending:new Map(items.pending.map(item => [item.id, item.kind])),
 		helping:items.helping,
+		waiting:items.waiting ?? [],
 		seen:items.seen,
 		notices:new Map(items.notices.map(({id,at}) => [id,at])),
 		sent:new Map(items.sent.map(item => [item.id, item.at])),
@@ -1192,9 +1237,16 @@ function useSidebarData(days: number, viewing: string | null) {
 	const helpers = useAgents({ where: agent => helping.includes(agent.id) && !quiet.some(item => item.key === agent.workspace.key) });
 	const { gone, left, check, checkAll, sweep } = useCheck(viewing, notices);
 	const known = subscription.status === "live";
-	const asking: Requests = useMemo(() => !known ? noRequests
-		: helpers.length || seen.length || gone.size ? new Map<string, "permission" | "question" | "helpers" | "seen">([...[...seen, ...gone].map(id => [id, "seen"] as const), ...helpers.map(ref => [ref.id, "helpers"] as const), ...pending]) : pending,
-	[known, helpers, seen, gone, pending]);
+	const asking: Requests = useMemo(() => {
+		if (!known) return noRequests;
+		const result = new Map(pending);
+		for (const [id, at] of notices) if (at.startsWith("ask:")) result.set(id, "followup");
+		for (const id of [...seen, ...gone]) result.set(id, "seen");
+		for (const ref of helpers) result.set(ref.id, "helpers");
+		for (const id of waiting) result.set(id, "helpers");
+		for (const [id, kind] of pending) result.set(id, kind);
+		return result;
+	}, [known, helpers, waiting, seen, gone, pending, notices]);
 	const now = useNow(30_000);
 	const pinned = useWorkspaces({ where: (item) => !item.background && Boolean(item.pinnedAt), orderBy: byRecent });
 	const rest = useWorkspaces({ where: (item) => !item.background && !item.pinnedAt && !item.archivingAt, orderBy: byRecent });
@@ -1202,10 +1254,15 @@ function useSidebarData(days: number, viewing: string | null) {
 	const visible = new Set(workspaceByKey.keys());
 	// Group once per sidebar. Rows only partition their own sessions when expanded.
 	const sessionGroups = useAgents({
-		where: (agent) => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId,
+		where: (agent) => visible.has(agent.workspace.key) && !agent.background && (!agent.parentAgentId || delegated(agent)),
 		orderBy: agentRecent,
 		groupBy: (agent) => agent.workspace.key,
 	});
+	const delegatedGroups = useAgents({
+		where: agent => known && visible.has(agent.workspace.key) && delegated(agent) && !sent.has(agent.id),
+		groupBy: agent => agent.workspace.key, orderBy: agentRecent,
+	});
+	const delegatedByKey = new Map(delegatedGroups.map(group => [group.key, group.items]));
 	const sessionsByKey = new Map(sessionGroups.map(group => [group.key, group.items]));
 	const activeRefs = useAgents({ where: (agent) => activityOf(agent, asking.get(agent.id)) !== null });
 	const activeSessions = useMemo(() => new Set(activeRefs.map(ref => ref.key)), [activeRefs]);
@@ -1223,9 +1280,6 @@ function useSidebarData(days: number, viewing: string | null) {
 	const openChats = useAgents({
 		where: agent => visible.has(agent.workspace.key) && !agent.background && !agent.parentAgentId && agent.status !== "closed",
 	});
-	// Side questions have their own rows above the box. In Recent, they would push out the chats you work in.
-	const sideChats = useAgents({ where: agent => agent.labels?.mira === "btw" });
-	const side = useMemo(() => new Set(sideChats.map(ref => ref.id)), [sideChats]);
 	const [recentLimit, setRecentLimit] = useState(RECENT_PAGE);
 	// A row answered in the list stays for a moment, so the user sees that it worked.
 	const [handled, setHandled] = useState<Handled | null>(null);
@@ -1237,7 +1291,9 @@ function useSidebarData(days: number, viewing: string | null) {
 	const [held, setHeld] = useState<Pick<Handled, "key" | "kind"> | null>(null);
 	const lingering = (kind: Handled["kind"]) => [held, handled].find(row => row?.kind === kind)?.key ?? null;
 	const singles = useMemo(() => singleOpenChats(sessionGroups, openChats), [sessionGroups, openChats]);
-	const finished = useActivity("finished", visible, asking, lingering("finished") ?? (left ? null : viewing));
+	const followup = useActivity("followup", visible, asking);
+	const viewingRequest = followup.folders.some(folder => folder.items.some(ref => ref.key === viewing));
+	const finished = useActivity("finished", visible, asking, viewingRequest ? null : lingering("finished") ?? (left ? null : viewing));
 	const { own, made } = useMemo(() => splitMade(finished.folders, id => !known || sent.has(id)), [finished.folders, known, sent]);
 	const madeCount = made.reduce((total, group) => total + group.items.length, 0);
 	const checked = useAgents({ where: agent => agent.requiresAttention && asking.get(agent.id) === "seen", groupBy: agent => agent.workspace.key });
@@ -1247,13 +1303,14 @@ function useSidebarData(days: number, viewing: string | null) {
 	const groups = {
 		permission: useActivity("permission", visible, asking, lingering("permission")),
 		question: useActivity("question", visible, asking, lingering("question")),
+		followup,
 		error: useActivity("error", visible, asking),
 		running: useActivity("running", visible, asking),
 		waiting: useActivity("waiting", visible, asking),
 		finished: { folders: own, count: finished.count - madeCount },
-		recent: useMemo(() => recentByMessage(sessionGroups.map(group => ({ ...group, items: group.items.filter(ref => !side.has(ref.id)) })), sent, recentLimit), [sessionGroups, side, sent, recentLimit]),
+		recent: useMemo(() => recentByMessage(sessionGroups, sent, recentLimit), [sessionGroups, sent, recentLimit]),
 	};
-	return { made, madeCount, check, checkAll, sweep, calm, handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, activeSessions, childCounts, colored, groups, now };
+	return { known, made, madeCount, check, checkAll, sweep, calm, handled, setHandled, hold: setHeld, setRecentLimit, singles, asking, sent, pinned, rest, workspaceByKey, sessionsByKey, delegatedByKey, activeSessions, childCounts, colored, groups, now };
 }
 
 const noSessions: readonly AgentRef[] = [];
@@ -1371,7 +1428,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const [selection, setSelection] = useStored<Activity | null>("icon-sidebar.activity", selectedActivity);
 	const focus = selection && (groups[selection]?.count || selection === "finished" && data.madeCount) ? selection : null;
 	const [openRow, setOpenRow] = useState<string | null>(null);
-	const [madeOpen, setMadeOpen] = useState(false);
+	const [madeOpen, setMadeOpen] = useState(!layout?.compact && layout?.platform !== "ios" && layout?.platform !== "android");
 	function toggleActivity(kind: Activity) {
 		const next = selection === kind ? null : kind;
 		if (selection === "recent") data.setRecentLimit(RECENT_PAGE);
@@ -1392,7 +1449,7 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	const newChat = useCallback((ref:WorkspaceRef, title:string) => setDraft({ref,title}), []);
 	const open = useRowAction((ref: WorkspaceRef) => {
 		const sessions = sessionsByKey.get(ref.key) ?? noSessions;
-		if (sessions.length > 1) {
+		if (sessions.length > 1 || data.delegatedByKey.has(ref.key)) {
 			if (held.includes(ref.key)) {
 				setHeld(list => list.filter(key => key !== ref.key));
 				setAuto(null);
@@ -1415,13 +1472,16 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 	if (auto) expandedKeys.add(auto);
 	const pins = usePinOrder(pinned);
 	const list = (refs: readonly WorkspaceRef[], group: string) =>
-		<OrderedList group={group} theme={theme} items={refs} fixed={group === "pinned"} onOrder={group === "pinned" ? pins.save : undefined} render={(reference) => (
+		<OrderedList group={group} theme={theme} items={refs} fixed={group === "pinned"} onOrder={group === "pinned" ? pins.save : undefined} render={(reference, index) => (
 			<WorkspaceRow
+				pinMove={phone && group === "pinned" && pins.ready && refs.length > 1
+					? { index, last: refs.length - 1, shift: to => pins.save(move(refs, index, to)) } : undefined}
 				key={reference.key}
 				reference={reference}
-				single={data.singles.get(reference.key)}
+				single={data.delegatedByKey.has(reference.key) ? undefined : data.singles.get(reference.key)}
 				newChat={newChat} calm={data.calm.has(reference.key)}
 				sessions={sessionsByKey.get(reference.key) ?? noSessions}
+				delegatedTabs={data.delegatedByKey.get(reference.key) ?? noSessions}
 				activeSessions={expandedKeys.has(reference.key) ? activeSessions : noActivity}
 				childCount={childCounts.get(reference.key) ?? 0}
 				recent={colored.has(reference.key)} days={days} now={now}
@@ -1480,7 +1540,6 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 		i += size;
 	}
 	const grid = kinds.length > 2;
-	const shownFinished = [...groups.finished.folders, ...(madeOpen ? data.made : [])].flatMap(group => group.items);
 	const folderRows = (folders: readonly { key: string; items: readonly AgentRef[] }[]) => folders.map(({ key, items }, index) => {
 		const workspace = workspaceByKey.get(key);
 		return workspace && <View key={items[0]?.key ?? key}>
@@ -1489,24 +1548,54 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				activeKey={activeAgentKey} theme={theme} onOpen={openAgent} />
 		</View>;
 	});
+	// Each section keeps its own header in view while the rows underneath scroll.
+	const completedSection = (agentTabs: boolean) => {
+		const folders = agentTabs ? data.made : groups.finished.folders;
+		const count = agentTabs ? data.madeCount : groups.finished.count;
+		if (!count) return null;
+		const label = t(agentTabs ? "madeTabs" : "myChats");
+		const disabled = !data.known || !!data.sweep;
+		const heading = <Text numberOfLines={1} style={{ flexShrink: 1, color: c.foreground, fontSize: fs(theme).meta + 1, fontWeight: "600" }}>{label} {count}</Text>;
+		return <View testID={agentTabs ? "mira-made-group" : "mira-own-group"}
+			style={{ flexShrink: phone ? 0 : 1, minHeight: phone ? 0 : agentTabs && !madeOpen ? 35 : 82, borderTopWidth: agentTabs && groups.finished.count ? 1 : 0, borderTopColor: c.border }}>
+			<View style={{ flexDirection: "row", alignItems: "center", flexShrink: 0, paddingLeft: 12, paddingRight: 4, minHeight: phone ? 44 : 34 }}>
+				{agentTabs ? <Pressable testID="mira-made-tabs" accessibilityRole="button" accessibilityState={{expanded:madeOpen}}
+					accessibilityLabel={label + " " + count} onPress={() => setMadeOpen(value => !value)}
+					style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "stretch" }}>
+					{heading}
+					<Icon name={madeOpen ? "ChevronDown" : "ChevronRight"} size={14} color={c.foregroundMuted} />
+				</Pressable> : <View style={{ flex: 1 }}>{heading}</View>}
+				<Pressable testID={agentTabs ? "mira-seen-made" : "mira-seen-all"} accessibilityRole="button"
+					accessibilityLabel={label + " · " + t("seenAll") + " " + count} accessibilityState={{ disabled }} disabled={disabled}
+					onPress={() => data.checkAll(folders.flatMap(group => group.items))}
+					style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, maxWidth: "55%",
+						minHeight: phone ? 44 : 30, borderRadius: 7, backgroundColor: pressed ? c.surface2 : "transparent", opacity: disabled ? 0.5 : 1 })}>
+					<Icon name="CheckCheck" size={14} color={c.foregroundMuted} />
+					<Text style={{ flexShrink: 1, fontSize: fs(theme).meta, color: c.foreground }}>{t("seenAll")}</Text>
+				</Pressable>
+			</View>
+			{(!agentTabs || madeOpen) && <ActivityBody style={{ flexGrow: 0, flexShrink: phone ? 0 : 1 }}>
+				<View style={{ paddingHorizontal: 3, paddingBottom: 4 }}>{folderRows(folders)}</View>
+			</ActivityBody>}
+		</View>;
+	};
 	const activity = kinds.length > 0 && (
-		<View testID="mira-activity" style={{marginHorizontal:phone ? 14 : 10,marginTop:4,marginBottom:4,flexShrink:phone ? 0 : 1,maxHeight:phone ? undefined : "42%"}}>
+		<View testID="mira-activity" style={{marginHorizontal:phone ? 14 : 10,marginTop:4,marginBottom:phone ? 4 : 0,flexShrink:phone ? 0 : 1,maxHeight:phone ? undefined : "42%", minHeight: !phone && focus === "finished" ? rows.length * 34 + 4 + (groups.finished.count ? 82 : 0) + (data.madeCount ? madeOpen ? 82 : 35 : 0) : undefined}}>
 			{/* Rebuild the row when its membership changes. Use equal slots with
 			    internal gutters so native text measurement cannot shrink one tab. */}
-			{rows.map(row => <View key={row.join(":")} style={{flexDirection:"row",marginHorizontal:grid ? -2.5 : 0,gap:grid ? 0 : 7}}>
+			{rows.map(row => <View key={row.join(":")} style={{flexDirection:"row",gap:6}}>
 				{row.map(kind => {
 					const [key,color,icon] = activityLabels[kind];
 					const label = t(key);
 					const selected = focus === kind;
 					const tight = row.length === 3;
-					const urgent = kind === "question" || kind === "permission";
+					const urgent = kind === "followup" || kind === "question" || kind === "permission";
 					return <Pressable key={kind} accessibilityRole="button"
 						accessibilityLabel={`${label} · ${groups[kind].count ? `${t("session")} ${groups[kind].count}` : `${t("madeTabs")} ${data.madeCount}`}`}
 						accessibilityState={{expanded:selected}} onPress={() => toggleActivity(kind)}
-						style={{width:grid ? (tight ? "33.333333%" : "50%") : undefined,flexShrink:grid ? 0 : 1,
-							paddingHorizontal:grid ? 2.5 : 0,minWidth:0,justifyContent:"center",paddingVertical:phone ? 4 : 2}}>
-						{({pressed}) => <View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:tight ? 4 : 6,minHeight:phone ? 36 : 30,
-							paddingHorizontal:tight ? 4 : 11,borderRadius:10,backgroundColor:pressed || selected ? c.surface2 : c.surface1,overflow:"hidden"}}>
+						style={{flex:1,minWidth:0,justifyContent:"center",paddingVertical:phone ? 4 : 2}}>
+						{({pressed}) => <View style={{flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4,minHeight:phone ? 36 : 30,
+							paddingHorizontal:tight ? 4 : 6,borderRadius:10,backgroundColor:pressed || selected ? c.surface2 : c.surface1,overflow:"hidden"}}>
 							{selected && <View pointerEvents="none" style={{position:"absolute",inset:0,backgroundColor:c.accent,opacity:0.15}} />}
 							<Icon name={icon} size={grid ? 14 : 16} color={color} />
 							<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} style={{flexShrink:1,fontSize:fs(theme).meta + (grid ? 0 : 1),fontWeight:urgent || selected ? "600" : "500",
@@ -1518,31 +1607,17 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 					</Pressable>;
 				})}
 			</View>)}
-			{focus && <View testID="radar-activity-card" style={{flexShrink:phone ? 0 : 1,backgroundColor:c.surface1,borderRadius:12,overflow:"hidden"}}>
-				<ActivityBody key={focus} style={{ flexGrow: 0 }}>
+			{focus && <View testID="radar-activity-card" style={{flexShrink:phone ? 0 : 1,backgroundColor:c.surface1,borderRadius:10,marginTop:4,overflow:"hidden"}}>
+				{focus === "finished" ? <Inline.Provider value={inline}>
+					{completedSection(false)}
+					{completedSection(true)}
+				</Inline.Provider> : <ActivityBody key={focus} style={{ flexGrow: 0 }}>
 					<View style={{ paddingVertical: 3, paddingHorizontal: 3 }}>
+						{focus === "followup" && <Text style={{ paddingHorizontal: 9, paddingVertical: 4, color: c.foregroundMuted, fontSize: fs(theme).meta }}>{t("followupHint")}</Text>}
 						{focus === "waiting" && <Text style={{ paddingHorizontal: 9, paddingVertical: 4, color: theme.colors.foregroundMuted, fontSize: fs(theme).meta }}>{t("backgroundHint")}</Text>}
 						<Inline.Provider value={inline}>
 							{folderRows(groups[focus].folders)}
-							{focus === "finished" && data.madeCount > 0 && <>
-								{groups.finished.folders.length > 0 && <ActivityDivider theme={theme} />}
-								<Pressable testID="mira-made-tabs" accessibilityRole="button" accessibilityState={{ expanded: madeOpen }} accessibilityLabel={`${t("madeTabs")} ${data.madeCount}`} onPress={() => setMadeOpen(value => !value)}
-									style={({ pressed }) => ({ minHeight: phone ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 9, paddingRight: 9, borderRadius: 9, backgroundColor: pressed ? c.surface2 : "transparent" })}>
-									<View style={{ width: 18, alignItems: "center" }}><Icon name="Bot" size={16} color={c.foregroundMuted} /></View>
-									<Text style={{ flex: 1, fontSize: fs(theme).meta + 1, color: c.foregroundMuted }}>{t("madeTabs")} {data.madeCount}</Text>
-									<Icon name={madeOpen ? "ChevronDown" : "ChevronRight"} size={15} color={c.foregroundMuted} />
-								</Pressable>
-								{madeOpen && folderRows(data.made)}
-							</>}
 						</Inline.Provider>
-						{focus === "finished" && shownFinished.length > 1 && <>
-							<ActivityDivider theme={theme} />
-							<Pressable testID="mira-seen-all" accessibilityRole="button" onPress={() => data.checkAll(shownFinished)}
-								style={({ pressed }) => ({ minHeight: phone ? 44 : 32, flexDirection: "row", gap: 6, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: pressed ? c.surface2 : "transparent" })}>
-								<Icon name="CheckCheck" size={15} color={c.foregroundMuted} />
-								<Text style={{ color: c.foregroundMuted, fontSize: fs(theme).meta + 1, fontWeight: "500" }}>{t("seenAll")} {shownFinished.length}</Text>
-							</Pressable>
-						</>}
 						{focus === "recent" && (groups.recent.hasMore || groups.recent.count > RECENT_PAGE) && <>
 							<ActivityDivider theme={theme} />
 							<View style={{flexDirection:"row"}}>
@@ -1561,18 +1636,29 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 							</View>
 						</>}
 					</View>
-				</ActivityBody>
+				</ActivityBody>}
 			</View>}
 		</View>
 	);
+	// Match the gray workspace icon, including the last activity of a single visible chat.
+	const oldSingles = new Set(useAgents({ where: agent => data.singles.get(agent.workspace.key)?.key === agent.ref.key
+		&& !isRecent(agent.lastActivityAt, days, now) }).map(ref => ref.key));
+	const faded = useWorkspaces({where: item => {
+		if (!data.known || item.background || item.archivingAt || item.ref.key === activeKey || colored.has(item.ref.key)
+			|| childCounts.has(item.ref.key) || item.indicator !== "done") return false;
+		const single = !data.delegatedByKey.has(item.ref.key) && data.singles.get(item.ref.key);
+		return single ? oldSingles.has(single.key) : !isRecent(recency(item), days, now);
+	}});
+	const {button: cleaner, dialog: cleanerDialog} = useCleaner({refs:faded, theme, phone:!!phone});
 	const btwHost = active.workspace?.hostId ?? rest[0]?.hostId ?? pinned[0]?.hostId;
-	const btw = btwHost ? <Btw theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={onTyping} onCovered={nativePhone ? onCovered : undefined} /> : null;
+	const btw = btwHost ? <Btw key={btwHost} theme={theme} hostId={btwHost} openAgent={openAgent} phone={!!phone} onTyping={onTyping} onCovered={nativePhone ? onCovered : undefined} /> : null;
 	return (
 		<PhoneActions.Provider value={nativePhone ? tray : null}><View ref={frame} collapsable={false} testID="radar-list" style={{ flex: 1, minHeight: 0 }}>
+			{cleanerDialog}
 			{draft && <NewChatPicker workspace={draft.ref} title={draft.title} theme={theme} close={()=>setDraft(null)} onOpen={openAgent} />}
 			{!phone && activity}
 			{!phone && btw}
-			{!phone && activity && <View testID="mira-activity-divider" style={{height:1,marginHorizontal:12,marginTop:10,marginBottom:6,backgroundColor:c.border}} />}
+			{!phone && activity && <View testID="mira-activity-divider" style={{height:1,marginHorizontal:10,marginTop:8,marginBottom:0,backgroundColor:c.border}} />}
 			<ScrollView ref={scroller} testID="radar-scroll" scrollEventThrottle={32}
 				onScroll={event => { scrolled.current = event.nativeEvent.contentOffset.y; }} onScrollBeginDrag={nativePhone ? () => tray.current?.() : undefined} style={{ flex: 1, minHeight: 0 }}
 				nestedScrollEnabled={!!phone} directionalLockEnabled={!!phone}
@@ -1584,11 +1670,11 @@ function SidebarContent({ layout, theme, active, navigation, data, mode, days }:
 				{phone && activity && <View style={{height:1,marginHorizontal:14,marginTop:8,marginBottom:2,backgroundColor:c.border}} />}
 				{pinned.length ? (
 					<>
-						<Section extra={pinned.length > 1 && !closed.pinned && pins.ready ? <PinOrderButton refs={pins.refs} singles={data.singles} save={pins.save} theme={theme} phone={!!phone} /> : null} mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />
+						<Section extra={<>{cleaner}{pinned.length > 1 && !closed.pinned && pins.ready ? <PinOrderButton refs={pins.refs} singles={data.singles} save={pins.save} theme={theme} phone={!!phone} /> : null}</>} mode={mode} title={t("pinned")} count={pinned.length} collapsed={!!closed.pinned} theme={theme} onToggle={() => setClosed((s) => ({ ...s, pinned: !s.pinned }))} />
 						{closed.pinned ? null : list(pins.refs, "pinned")}
 					</>
 				) : null}
-				<Section mode={pinned.length ? undefined : mode} title={t("workspaces")} count={rest.length} collapsed={!!closed.rest} theme={theme} onToggle={() => setClosed((s) => ({ ...s, rest: !s.rest }))} />
+				<Section extra={pinned.length ? null : cleaner} mode={pinned.length ? undefined : mode} title={t("workspaces")} count={rest.length} collapsed={!!closed.rest} theme={theme} onToggle={() => setClosed((s) => ({ ...s, rest: !s.rest }))} />
 				{closed.rest ? null : list(rest, "rest")}
 			</ScrollView>
 		</View></PhoneActions.Provider>

@@ -8,8 +8,7 @@ import { lightModel, planModel, quickModel, rankedModels } from "../shared/routi
 const folder = join(process.env.PASEO_HOME?.trim() || join(homedir(), ".paseo"), "mira-btw");
 let pending: Promise<unknown> = Promise.resolve();
 
-// The "by the way" chats, in their own workspace. Each question gets a chat of its own, so it does not carry the
-// questions before it. Calls run in order, so two questions do not make two workspaces.
+// Serialize chat creation so concurrent questions share one workspace.
 // The model picked in settings, or the lightest one. A picked model that is gone falls back to the lightest.
 export async function btwChoice(paseo: PaseoApi, picked: string) {
 	const slash = picked.indexOf("/");
@@ -28,11 +27,9 @@ export function btwChat(paseo: PaseoApi, picked: Picked, input: Input) {
 	return next;
 }
 
-// Skills load in each new chat. Without this, a small question can start one and then wait for an approval.
-export const BRIEF = "This chat answers one quick side question. Answer directly and keep it short. Do not load or use skills, even if other instructions say that you must. Use a tool only when the question needs a fact that you cannot know. "
-	+ "The user reads the answer in a narrow sidebar. The first line is the answer itself, in one plain sentence. If that is enough, stop there. Otherwise add at most five short sentences or bullets. "
-	+ "Write plain Markdown only: no ```ui or ```app blocks, no tables, no headings, no cards, even if other instructions ask for them. Give paths, ids and commands only when the user asks for them.";
-const DAY = 24 * 60 * 60 * 1000;
+// A short first answer is a preference. Never bind a working session to sidebar rules.
+export const BRIEF = "For a simple first question in the narrow sidebar, prefer a short direct answer. For follow-ups, detailed requests, or project work, respond normally with all necessary detail.";
+const ARCHIVE_AFTER = 12 * 60 * 60 * 1000;
 /** Marks a chat that holds one question, so the tidying never touches an older side chat or one of the user's. */
 const ONE = "miraOne";
 
@@ -41,7 +38,11 @@ async function ensure(paseo: PaseoApi, { btwModel: picked, btwFree }: Picked, { 
 		.filter(agent => agent.labels?.mira === "btw" && !agent.archivedAt)
 		.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 	const before = follow ? chats.find(agent => agent.id === follow) : undefined;
-	if (before) return { agentId: before.id, provider: before.provider, cold: await isCold(before).catch(() => false), fresh: false, label: "" };
+	if (before) {
+		// Protect the conversation even if the next turn times out or is interrupted.
+		if (!before.metadata?.miraFollowed) await paseo.agents.ref(before.id).setMetadata({ miraFollowed: true }).catch(() => {});
+		return { agentId: before.id, provider: before.provider, cold: await isCold(before).catch(() => false), fresh: false, label: "" };
+	}
 	const choice = await btwChoice(paseo, picked);
 	const own = rankedModels(await listProviders(paseo)).filter(model => model.provider === choice.provider);
 	// A new chat has nothing to go back to, so it starts on the model it keeps.
@@ -59,7 +60,7 @@ async function ensure(paseo: PaseoApi, { btwModel: picked, btwFree }: Picked, { 
 		config: { provider: choice.provider + "/" + start.model, ...(start.thinking ? { thinkingOptionId: start.thinking } : {}), ...(mode ? { modeId: mode } : {}), systemPrompt: BRIEF },
 		title: chatTitle(question, title), labels: { mira: "btw", [ONE]: "1" },
 	});
-	void tidy(paseo, chats.filter(agent => isOld(agent))).catch(() => {});
+	void tidy(paseo, chats).catch(() => {});
 	return { agentId: chat.id, provider: choice.provider, cold: false, fresh: true, label: own.find(model => model.model === start.model)?.label ?? start.model };
 }
 
@@ -74,14 +75,42 @@ export function chatTitle(question: string, title: string) {
 	return "[BTW] " + (line.length > 40 ? line.slice(0, 39).join("") + "…" : line.join("") || title);
 }
 
-type Side = { metadata?: Record<string, unknown> | null; id: string; status: string; createdAt: string; updatedAt: string; lastUserMessageAt?: string | null; labels?: Record<string, string> | null };
-/** One question from yesterday, or a side chat that went on and then rested for a week. */
+type Side = {
+	id: string; status: string; updatedAt: string; lastUserMessageAt?: string | null;
+	waitingOn?: number | null; backgroundWork?: { count: number };
+	pendingPermissions?: readonly unknown[]; archivedAt?: string | null;
+	metadata?: Record<string, unknown> | null; labels?: Record<string, string> | null;
+};
+
+/** Only candidates. Verify the actual number of questions before archiving. */
 export function isOld(agent: Side, now = Date.now()) {
-	return agent.labels?.[ONE] === "1" && agent.status !== "running" && agent.status !== "initializing" && now - Date.parse(agent.updatedAt) > (wentOn(agent) ? 7 * DAY : DAY);
+	if (agent.archivedAt || agent.labels?.mira !== "btw" || agent.labels[ONE] !== "1" || agent.metadata?.miraWork === true || agent.metadata?.miraFollowed === true) return false;
+	if (agent.status !== "idle" && agent.status !== "closed") return false;
+	if (agent.pendingPermissions?.length || (agent.waitingOn ?? 0) > 0 || (agent.backgroundWork?.count ?? 0) > 0) return false;
+	return now - Math.max(Date.parse(agent.updatedAt), Date.parse(agent.lastUserMessageAt ?? agent.updatedAt)) >= ARCHIVE_AFTER;
 }
 
-const wentOn = (agent: Side) => agent.metadata?.miraFollowed === true || Date.parse(agent.lastUserMessageAt ?? agent.createdAt) - Date.parse(agent.createdAt) > 30_000;
-
-async function tidy(paseo: PaseoApi, chats: readonly Side[]) {
-	for (const chat of chats.slice(0, 10)) await paseo.agents.ref(chat.id).archive();
+const checking = new Set<string>();
+export async function tidy(paseo: PaseoApi, chats: readonly Side[]) {
+	let archived = 0;
+	const candidates = chats.filter(chat => isOld(chat));
+	for (const chat of candidates) {
+		if (checking.has(chat.id)) continue;
+		checking.add(chat.id);
+		try {
+			const ref = paseo.agents.ref(chat.id);
+			// Older clients did not mark quick follow-ups or messages sent in the full chat.
+			const page = await ref.timeline.refetch({ direction: "tail", limit: 128, projection: "canonical" });
+			if (page.error || page.hasOlder || page.hasNewer || page.retirements?.length || page.activeSegmentStartSeq) continue;
+			if (page.entries.filter(entry => entry.item.type === "user_message").length !== 1) continue;
+			const latest = (await ref.refresh())?.agent;
+			if (latest && latest.updatedAt === chat.updatedAt && isOld(latest)) {
+				await ref.archive();
+				archived++;
+			}
+		} catch { /* Leave the chat alone if the host cannot confirm it is safe to archive. */ }
+		finally { checking.delete(chat.id); }
+	}
+	console.info("[mira] Side chat cleanup: " + archived + " archived out of " + candidates.length + " candidates");
+	return archived;
 }

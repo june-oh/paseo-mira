@@ -43,3 +43,31 @@ test("helpers make an idle or finished chat Background, below anything that need
   assert.equal(activityOf({ ...agent, attentionReason: "permission" }, "helpers"), "permission");
   assert.equal(activityOf(agent), "finished");
 });
+
+import { waitingTracker } from "../server/helpers.ts";
+
+test("BTW uses the normal running, waiting, finished and checked states", () => {
+  const agent = {status:"idle", labels:{mira:"btw"}, requiresAttention:true, attentionReason:"finished", backgroundWork:{count:0}};
+  const waits = waitingTracker();
+  const status = () => activityOf(agent, waits.snapshot([]).waiting.includes("side") ? "helpers" : undefined);
+  assert.equal(waits.update("side", 1), true);
+  assert.equal(status(), "waiting");
+  assert.equal(activityOf({...agent, status:"running"}, "helpers"), "running");
+  assert.equal(activityOf(agent, "permission"), "permission");
+  assert.equal(waits.update("side", 2), false);
+  assert.equal(waits.update("side", 0), true);
+  assert.equal(status(), "finished");
+  assert.equal(activityOf(agent, "seen"), null);
+  assert.equal(activityOf({...agent, backgroundWork:{count:1}}), "waiting");
+  assert.equal(activityOf({...agent, requiresAttention:false}), null);
+});
+
+test("waitingOn survives a helper reset and zero suppresses stale events on modern hosts", () => {
+  const waits = waitingTracker();
+  waits.update("a", 1);
+  waits.update("b", 0);
+  assert.deepEqual(waits.snapshot(["a","b","legacy"]), {waiting:["a"], helping:["legacy"]});
+  assert.deepEqual(waits.snapshot([]), {waiting:["a"], helping:[]});
+  assert.equal(waits.update("a", null), true);
+  assert.deepEqual(waits.snapshot([]), {waiting:[], helping:[]});
+});

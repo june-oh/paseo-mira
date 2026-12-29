@@ -10,7 +10,7 @@ import { inputStyle, useReveal } from "./keyboard";
 import { MicrophoneDenied, NoSpeech } from "./microphone";
 
 // The newest answers stay open. Older ones fold to their question, and the oldest go behind one line.
-const OPEN = 2;
+const OPEN = 1;
 const LINES = 5;
 
 // A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
@@ -55,18 +55,25 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		return next;
 	}), []);
 	const hidden = Math.max(0, asked.length - LINES);
+	// Only the selected row can update the destination. Late replies cannot undo New chat.
+	const [active, setActive] = useState<number | null>(null);
+	const follow = asked.find(row => row.key === active);
 	const drop = useCallback((key: number) => setAsked(list => list.filter(item => item.key !== key)), []);
-	// The answer that the next question goes on from. One question uses it, and then the box is plain again.
-	const [follow, setFollow] = useState<{ agentId: string; text: string } | null>(null);
-	const goOn = (chat: { agentId: string; text: string }) => { setFollow(chat); input.current?.focus(); };
+	const linked = useCallback((key: number, agentId: string) => {
+		setAsked(list => list.map(row => row.key === key ? { ...row, agentId } : row));
+	}, []);
+	const goOn = (key: number) => { setActive(key); input.current?.focus(); };
 	const input = useRef<ComponentRef<typeof TextInput>>(null);
 	const find = (value: string) => {
 		const text = value.trim();
-		if (!text) return;
+		if (!text || (follow && !follow.agentId)) return;
 		setDraft("");
 		fresh.current = true;
-		setAsked(list => [...list, { key: ++count.current, text, fast, follow: follow?.agentId ?? null }]);
-		setFollow(null);
+		const key = ++count.current;
+		const id = follow?.agentId ?? null;
+		setAsked(list => [...list,
+			{ key, text, fast, follow: id, agentId: id }]);
+		setActive(key);
 	};
 	// Give a question back that could not go out, unless the user already typed another.
 	const giveBack = (text: string) => { if (!words.current.trim()) setDraft(text); };
@@ -104,10 +111,10 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		} finally { sending.current = false; }
 	};
 
-	const ready = (!talking && !!draft.trim()) || voice.phase === "listening";
+	const ready = (!follow || !!follow.agentId) && ((!talking && !!draft.trim()) || voice.phase === "listening");
 	const tool = { width: phone ? 32 : 28, height: phone ? 32 : 28, marginBottom: phone ? 5 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
 
-	const rows = <View style={{ gap: 6 }}>
+	const rows = <View style={{ borderRadius: phone ? 13 : 10, overflow: "hidden", backgroundColor: c.surface1 }}>
 			{hidden > 0 && <Pressable testID="mira-btw-earlier" accessibilityRole="button" accessibilityState={{ expanded: earlier }} onPress={() => setEarlier(!earlier)}
 				style={{ minHeight: phone ? 34 : 24, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11 }}>
 				<Text style={{ flex: 1, color: c.foregroundMuted, fontSize: theme.fontSize?.sm ?? 11 }}>{t("btwEarlier", { count: hidden })}</Text>
@@ -115,19 +122,19 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 				<Icon name={earlier ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} />
 			</Pressable>}
 			{/* Hidden rows stay mounted, because an answer can still be on its way to one. */}
-			{asked.map((item, index) => <View key={item.key} style={index < hidden && !earlier ? { display: "none" } : undefined}><Question onUnread={onUnread} item={item} old={index < asked.length - OPEN} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn }} /></View>)}
+			{asked.map((item, index) => <View key={item.key} style={index < hidden && !earlier ? { display: "none" } : undefined}><Question onUnread={onUnread} item={item} active={item.key === active} old={index < asked.length - OPEN} {...{ theme, hostId, openAgent, phone, models, stored, drop, giveBack, goOn, linked }} /></View>)}
 	</View>;
 
 	return (
-		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: 4, gap: 6 }}>
-			{!asked.length ? null : phone ? rows : <ScrollView ref={list} testID="mira-btw-list" style={{ flexGrow: 0, maxHeight: Math.round(height * 0.5) }}
+		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: phone ? 4 : 6, gap: 4, flexShrink: phone ? 0 : 1 }}>
+			{!asked.length ? null : phone ? rows : <ScrollView ref={list} testID="mira-btw-list" style={{ flexGrow: 0, maxHeight: Math.round(height * 0.32) }}
 				onContentSizeChange={() => { if (fresh.current) { fresh.current = false; list.current?.scrollToEnd({ animated: false }); } }}>{rows}</ScrollView>}
 			{follow && <View testID="mira-btw-follow" style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: phone ? 14 : 11, minHeight: phone ? 36 : 28 }}>
 				<Icon name="CornerDownRight" size={14} color={c.accent} />
 				<Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: c.foregroundMuted, fontSize: 13 }}>{follow.text}</Text>
-				<Pressable accessibilityRole="button" accessibilityLabel={t("btwMoreStop")} hitSlop={4} onPress={() => setFollow(null)}
-					style={{ width: phone ? 38 : 30, minHeight: phone ? 36 : 28, alignItems: "center", justifyContent: "center" }}>
-					<Icon name="X" size={15} color={c.foregroundMuted} />
+				<Pressable accessibilityRole="button" accessibilityLabel={t("newChat")} hitSlop={4} onPress={() => setActive(null)}
+					style={{ paddingHorizontal: 6, minHeight: phone ? 40 : 30, alignItems: "center", justifyContent: "center" }}>
+					<Text style={{ color: c.accent, fontSize: 13 }}>+ {t("newChat")}</Text>
 				</Pressable>
 			</View>}
 			<View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
@@ -145,7 +152,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					onPressIn={reveal}
 					// On phones the field grows with a long question. Return still sends.
 					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined}
-					returnKeyType="send" accessibilityLabel={t("btwPlaceholder")}
+					returnKeyType="send" accessibilityLabel={t(follow ? "btwMore" : fast ? "btwFastPlaceholder" : "btwPlaceholder")}
 					placeholder={t(voice.phase === "listening" ? "btwListening" : voice.phase === "starting" ? "btwMic" : voice.phase === "finishing" ? "btwWriting" : follow ? "btwMore" : fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
 					style={{ ...inputStyle(phone, !!onCovered), color: c.foreground }} />
 				{voice.available && <Pressable testID="mira-btw-mic" accessibilityRole="button" accessibilityState={{ selected: talking, busy: voice.phase === "starting" || voice.phase === "finishing" }}

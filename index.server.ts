@@ -5,13 +5,15 @@ const DAY = 24 * 60 * 60 * 1000;
 import { contextTitlesEnabled, renameNewAgent } from "./server/classify";
 import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
-import { helperTracker } from "./server/helpers";
+import { helperTracker, waitingTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen } from "./shared/classify";
-import { btwChat } from "./server/btw";
+import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen, btwContext, btwRename } from "./shared/classify";
+import { sideDraft } from "./shared/sideDraft";
+import { btwChat, tidy } from "./server/btw";
 import { pinSettings } from "./shared/classify";
 import { seenMarks, seenSettings } from "./shared/seen";
 import { checkOff, noticeOf, noticeTracker } from "./server/seen";
+import { replyPrompt } from "./shared/followup";
 import { lastAnswer } from "./shared/reply";
 import { answerItem, replySearch } from "./shared/replySource";
 import { ANSWER_ROW, rowFor } from "./shared/answerRow";
@@ -169,9 +171,11 @@ export default function contribute(server: PluginServerContext) {
 		return { chats: checkOff(marks, (await paseo.agents.list()).entries.map(entry => entry.agent), checks) };
 	});
 
+	let checkedSideChats = false;
 	server.handle(questions, async (_, { paseo, push, signal }) => {
 		await marksReady;
 		const pending = questionTracker();
+		const waiting = waitingTracker();
 		const list = await paseo.agents.list({ subscribe: {} });
 		const release = () => { void list.subscription.release().catch(() => {}); };
 		if (signal.aborted) { release(); return; }
@@ -181,24 +185,30 @@ export default function contribute(server: PluginServerContext) {
 			const requestsChanged = pending.update(agent.id, agent.pendingPermissions);
 			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt ? null : agent.lastUserMessageAt);
 			const noticeChanged = notices.update(agent.id, agent.background || agent.archivedAt ? null : noticeOf(agent));
-			return requestsChanged || timeChanged || noticeChanged;
+			const waitChanged = waiting.update(agent.id, agent.background || agent.archivedAt ? 0 : agent.waitingOn);
+			return requestsChanged || timeChanged || noticeChanged || waitChanged;
 		};
 		for (const { agent } of list.entries) track(agent);
-		const send = () => { void push({pending: pending.snapshot(), helping: helpers.snapshot(), seen: notices.seen(marks), notices: notices.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
+		const send = () => { void push({pending: pending.snapshot(), ...waiting.snapshot(helpers.snapshot()), seen: notices.seen(marks), notices: notices.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
 			if (update.kind === "upsert") {
 				if (track(update.agent)) send();
 			} else {
 				const removed = sent.update(update.agentId, null);
-				notices.update(update.agentId, null);
-				if (pending.update(update.agentId, []) || removed) send();
+				const cleared = notices.update(update.agentId, null);
+				const stopped = waiting.update(update.agentId, null);
+				if (pending.update(update.agentId, []) || removed || cleared || stopped) send();
 			}
 		});
 		helperListeners.add(send);
 		seenListeners.add(send);
 		watchHelpers(paseo);
 		send();
+		if (!checkedSideChats) {
+			checkedSideChats = true;
+			void tidy(paseo, list.entries.map(entry => entry.agent)).catch(() => { checkedSideChats = false; });
+		}
 		return () => { helperListeners.delete(send); seenListeners.delete(send); stop(); release(); };
 	});
 	// Name a chat while its title is still the raw first line. No in-memory claim, so a reload
@@ -317,6 +327,25 @@ export default function contribute(server: PluginServerContext) {
 	const speech = dictation();
 	server.handle(dictatePush, async ({ id, seq, audio }) => { await speech.push(id, seq, audio); return { ok: true }; });
 	server.handle(dictateEnd, async ({ id, last, keep }) => ({ text: await speech.end(id, last, keep) }));
+	server.handle(btwRename, async ({ agentId, title }, { paseo }) => {
+		const source = (await paseo.agents.ref(agentId).refresh())?.agent;
+		if (!source || source.archivedAt || source.labels?.mira !== "btw") throw Error("Unavailable");
+		await renameNewAgent(source.id, title);
+		return { title };
+	});
+	server.handle(btwContext, async ({ agentId }, { paseo }) => {
+		const ref = paseo.agents.ref(agentId);
+		const source = (await ref.refresh())?.agent;
+		if (!source || source.archivedAt || source.labels?.mira !== "btw") throw Error("Unavailable");
+		const [page, spaces] = await Promise.all([
+			ref.timeline.refetch({ direction: "tail", limit: 100, projection: "canonical" }),
+			paseo.workspaces.list(),
+		]);
+		if (page.error) throw Error("Unavailable");
+		return { text: sideDraft(page.entries.map(entry => entry.item)), spaces: spaces.entries
+			.filter(ws => !ws.archivingAt && !ws.background)
+			.map(ws => ({ id: ws.id, title: ws.title || ws.name || ws.workspaceDirectory, path: ws.workspaceDirectory })) };
+	});
 	server.handle(btwOpen, async (input, { paseo }) => btwChat(paseo, await read(), input));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
 		const title = await nameChat(paseo, agentId, true);
@@ -372,12 +401,28 @@ export default function contribute(server: PluginServerContext) {
 		watchHelpers(paseo);
 		if (outcome.kind !== "completed" || agent.background || agent.parentAgentId || !agent.workspaceId) return;
 		try {
-			if ((await read()).answerButtons) {
-				const timeline = paseo.agents.ref(agent.id).timeline;
-				const row = rowFor(turnId, await timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true }));
-				if (row) await timeline.append({ type: "plugin", id: ANSWER_ROW + ":" + turnId, kind: ANSWER_ROW, version: 1, data: row });
+			const ref = paseo.agents.ref(agent.id);
+			const page = await ref.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
+			const answer = page.entries.findLast(entry => turnId && entry.turnId === turnId && entry.item.type === "assistant_message")?.item;
+			if (answer?.type === "assistant_message" && replyPrompt(answer.text) !== null) {
+				try {
+					const latest = (await ref.refresh())?.agent;
+					if (latest?.lastUserMessageAt && !latest.archivedAt && latest.labels?.mira !== "btw" && (!latest.activeTurn || latest.activeTurn.turnId === turnId)) {
+						// A later turn can finish while refresh is in flight. Never attach its timestamp to this answer.
+						const tail = await ref.timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
+						if (tail.epoch === page.epoch && tail.entries.some(entry => entry.turnId === turnId)) {
+							await ref.setMetadata({ miraFollowUp: { sent: latest.lastUserMessageAt, turn: turnId } });
+						}
+					}
+				} catch { console.warn("[mira] Could not mark the follow-up."); }
+			} else if (answer && agent.metadata.miraFollowUp) {
+				await ref.setMetadata({ miraFollowUp: null }).catch(() => {});
 			}
-		} catch { console.warn("[mira] Skipped the buttons under an answer. The host did not take the row."); }
+			if ((await read()).answerButtons) {
+				const row = rowFor(turnId, page);
+				if (row) await ref.timeline.append({ type: "plugin", id: ANSWER_ROW + ":" + turnId, kind: ANSWER_ROW, version: 1, data: row });
+			}
+		} catch { console.warn("[mira] Could not process the finished answer."); }
 		try {
 			await classifyWorkspace(paseo, agent.workspaceId, "auto");
 		} catch (error) {

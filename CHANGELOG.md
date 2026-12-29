@@ -10,6 +10,49 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
+## 1.10.0 · 2026-12-29
+
+- **Follow-up** keeps questions and forms from new final answers visible until you send a message or check off the reminder. Mira detects them locally without another model call. It can miss a question or flag one by mistake.
+- **Completed** separates My chats from Agent tabs. Each group has its own **Check all off** button. On desktop, each list scrolls independently.
+- Workspaces group delegated tabs you haven't messaged. Archive idle tabs together, or use the broom to select inactive workspaces and all their chats. Both actions ask once and show progress. Cleanup skips the current workspace, managed worktrees and workspaces with terminals or active tasks.
+- Dragging a pinned workspace on desktop temporarily collapses it. On mobile, open the reorder controls from the pinned header or swipe a pinned row.
+- Side chats appear in Recent and activity lists. Fast answers skip the destination picker. Continue in the same chat, rename it or prepare a draft in another workspace. Only simple opening questions in new side chats get the short-answer instruction.
+- Closing a side question only hides the row. At the first sidebar connection after startup and when you start a side chat, Mira archives single questions inactive for 12 hours. Follow-ups, pending requests and background work stay open.
+- Mira accounts for agents waiting on other agents when checking for background activity. Undo now asks for confirmation before it changes a chat or files.
+
+<details>
+<summary>한국어 · 1.10.0 주요 변경 사항</summary>
+
+- **회신 필요**는 마지막 답변에 남은 질문과 선택 요청을 모읍니다. 대화를 열어도 남고, 메시지를 보내거나 직접 체크하면 사라집니다. 별도 AI 호출 없이 판별하므로 일부 질문을 놓칠 수 있습니다.
+- 완료 알림은 내 대화와 에이전트 탭에서 따로 확인합니다. 고정한 워크스페이스는 PC에서 끌 때 잠시 접히고, 휴대폰에서는 행을 밀어 순서를 바꿀 수 있습니다.
+- 에이전트 탭이나 비활성 워크스페이스를 골라 한 번에 보관할 수 있습니다. 워크스페이스 안의 대화도 함께 보관합니다. 한 번 확인한 뒤 진행 상황을 보여 줍니다.
+- 딴 질문도 최근순과 활동 목록에 표시됩니다. 같은 대화에서 이어 묻거나 다른 워크스페이스에 초안을 만들 수 있습니다. 12시간 동안 활동이 없던 단발 질문만 자동 보관하며, 답변 대기와 백그라운드 작업은 보호합니다.
+- 다른 에이전트를 기다리는 상태도 반영합니다. 되돌리기 실행 전에 한 번 더 확인합니다.
+
+</details>
+
+<details>
+<summary>日本語 · 1.10.0 の主な変更点</summary>
+
+- **要返信**には最後の回答に残った質問やフォームが表示されます。会話を開いても残り、メッセージを送るかチェックすると消えます。追加の AI 呼び出しはありませんが、判定を誤る場合があります。
+- 自分の会話とエージェントのタブで完了通知を別々に確認できます。固定したワークスペースは PC でドラッグ中だけ折りたたまれ、スマートフォンでは行をスワイプして並べ替えられます。
+- エージェントのタブや操作のないワークスペースをまとめてアーカイブできます。ワークスペース内の会話も対象です。一度確認すると進捗が表示されます。
+- 「別の質問」も最近の会話や活動一覧に表示されます。同じ会話で質問を続けたり、別のワークスペースに下書きを作ったりできます。自動アーカイブの対象は、12 時間動きがない単発の質問だけです。応答待ちやバックグラウンド処理中の会話は残ります。
+- 他のエージェントを待っている状態も反映します。「元に戻す」の実行前に確認画面が開きます。
+
+</details>
+
+<details>
+<summary>简体中文 · 1.10.0 主要更新</summary>
+
+- **待回复提醒**会列出最终答复中留下的问题和表单。打开会话后提醒仍会保留，发送消息或手动勾选后才会消失。识别过程无需额外调用 AI，但可能有误判。
+- 自己的会话和 Agent 标签页可以分别批量确认完成通知。在电脑上拖动置顶工作区时，列表会暂时折叠。在手机上可滑动置顶行来调整顺序。
+- 可批量归档 Agent 标签页或不活跃的工作区。归档工作区也会归档其中的会话。确认一次后即可查看进度。
+- “顺便问”中的会话也会出现在最近会话和活动列表中。可以继续追问，也可以在其他工作区创建草稿。只有连续 12 小时无活动的单次提问才会自动归档。等待回复或仍有后台任务的会话会保留。
+- 现在也会识别等待其他 Agent的状态。撤回前会再次请求确认。
+
+</details>
+
 ## 1.9.1 · 2026-12-27
 
 - Approvals and questions appear together. Mark all covers the visible completion list and preserves newer results that arrive during a check.

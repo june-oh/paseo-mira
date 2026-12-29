@@ -8,6 +8,7 @@ export const questions = defineSubscription({
 	event: z.object({
 		pending: z.array(z.object({ id: z.string(), kind: z.enum(["question", "permission"]) })),
 		helping: z.array(z.string()),
+		waiting: z.array(z.string()).optional(),
 		seen: z.array(z.string()),
 		notices: z.array(z.object({ id: z.string(), at: z.string() })),
 		sent: z.array(z.object({ id: z.string(), at: z.string() })),

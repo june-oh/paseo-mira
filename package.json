@@ -1,7 +1,7 @@
 {
   "name": "paseo-mira",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.10.0",
   "license": "Apache-2.0",
   "files": [
     "paseo-plugin.json",
@@ -15,6 +15,9 @@
     "server/",
     "shared/",
     "assets/",
+    "docs/guide*.md",
+    "README.*.md",
+    "CHANGELOG.md",
     "LICENSE",
     "licenses/"
   ],

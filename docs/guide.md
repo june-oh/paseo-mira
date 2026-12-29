@@ -37,6 +37,8 @@ English video with a sample race registration project. Select a time to jump to 
 
 To check a command, expand the request in **Approval**. Choose **Accept** or **Deny**. For a question, expand **Needs reply**, select an option or enter your own answer, then send it. You can keep the current chat open.
 
+**Follow-up** collects new answers that end with a question or contain a choice form. Tap a row to reply in the original chat. Opening it or checking off all completed results leaves the reminder in place. Send a message or check off that reminder to clear it. Mira detects requests locally and may miss or misclassify them. It stores the turn ID and last user message time in chat metadata, without calling a model.
+
 ![Approval and Needs reply in the sidebar](../assets/activity.png)
 
 ## Review completed chats in order
@@ -45,9 +47,9 @@ To check a command, expand the request in **Approval**. Choose **Accept** or **D
 
 Select **Completed** to review unread results one by one. A chat stays in the list while you read it and leaves when you switch away. Mira keeps your selection when you return.
 
-Tap the check mark next to a completed chat to clear its notice. The ring turns green and the row disappears. **Check all off** clears the visible list. Collapsed agent tabs and newly arrived results stay unread. Mira remembers what you checked on all devices connected to this host. A new result brings the chat back. Paseo keeps its own dot until you open the chat.
+Tap the check mark next to a completed chat to clear its notice. The ring turns green and the row disappears. In Completed, the **My chats** and **Agent tabs** headings each have a **Check all off** button. You can clear agent tabs while collapsed. The other group and new results stay unread. Mira remembers what you checked on all devices connected to this host. A new result brings the chat back. Paseo keeps its own dot until you open the chat.
 
-Tabs that an agent opened, and that you never wrote in, stay together in one line, **Agent tabs**. Tap it to see them. They do not count in the number on **Completed**.
+**Agent tabs** groups results from chats you haven’t written in. This group starts collapsed on phones and expanded on desktop. Its results do not count toward **Completed**.
 
 **Running** shows agents working on a reply. **Background** shows sessions with a command, monitor or subagent still running after the reply. **Completed** shows unread completion notices. Errors have their own count. Each session counts toward one status. Child agents and hidden helpers stay out of the list.
 
@@ -65,7 +67,7 @@ Paseo handles image links. If tapping a link only copies its path, turn off **Pl
 **Reply** and **Undo** sit under each answer. **Context** sits above the message box.
 
 - **Reply** attaches the answer above the button to your message, like a file. Tap the x to remove it. To quote one part, or an older message, press and hold it. A long message opens into its paragraphs, list items and table rows, so you can quote one part. The agent gets 80 characters at most, so a reply adds little to the context. To bring in the last answer of another chat, tap + and then **Reply**. The agent gets up to 4,000 characters of that answer.
-- **Undo** takes back the message before that answer, and everything after it. Mira tells you how many messages it will remove. It also works while an answer is still running. File restoration depends on host support. Messages from before a provider switch are excluded. If you have a draft, copy the original text first. Reattach any images. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it.
+- **Undo** takes back the message before that answer, and everything after it. Mira tells you how many messages it will remove. It also works while an answer is still running. File restoration depends on host support. Messages from before a provider switch are excluded. If you have a draft, copy the original text first. Reattach any images. Your text goes back into an empty message box. After an undo, you can only undo messages that you send after it. Choose what to undo, then confirm. Cancel to keep the conversation as it is.
 - **Context** shows how much of the context window you have used. Tap it to see how much space messages, tools, skills and memory files take up. Agents other than Claude show only the total.
 
 ![Reply and Undo under an answer](../assets/reply.png)
@@ -78,9 +80,13 @@ We tested these buttons on an Android emulator, and dictation with Live Dictatio
 
 To ask something else without leaving the chat, use the side question box under the tabs. Type, or tap the microphone. On desktop, Mira uses [Live Dictation](https://github.com/june-oh/paseo-live-dictation) if you have it, and the words appear while you speak. Everywhere else it uses the dictation of Paseo.
 
-Ask another question while you wait. Mira shows short answers in full and the first line of longer ones. Tap to expand. The two newest questions stay open. Older answers fold, and **Earlier questions** collects everything beyond the five most recent questions. A green dot marks an unread answer.
+Ask another question while you wait. Mira shows short answers in full and the first line of longer ones. Tap to expand. The newest question stays open. Older answers fold, and **Earlier questions** collects everything beyond the five most recent questions. A green dot marks an unread answer.
 
-Each question gets its own chat, so it does not carry the questions before it. To go on from an answer, tap **Ask more about this**. The next question then goes to the same chat. When you tap X on an answer, Mira archives its chat, unless you opened it or asked more. Mira also archives a side chat after one day without a new message, or after one week if you asked more in it. This happens when you ask the next question. You can find these chats in the archive of Paseo.
+Questions continue in the chat shown above the input. Tap **+ New chat** to change topics. Tap **Ask more about this** on an older answer to return to that chat. X closes only the row. When the sidebar first connects after Mira starts or when you start a new side chat, Mira archives single-question chats after at least 12 hours of inactivity. Chats with follow-ups, running or background work, or pending requests stay out of automatic archiving.
+
+Side chats appear in **Recent**. Use **…** to rename one. **Keep working in this session** disables automatic archiving and model switching. The original instructions stay in effect.
+
+**Continue in a regular chat** lets you choose a workspace and model. Review and edit up to eight recent messages before placing them in a new draft. Long messages may be shortened. Nothing sends automatically. The original chat, files and running tasks stay in place.
 
 A side question asks for approval before it runs a command or changes a file. To change this, open the Mira settings and set **Side question permissions** to **Never ask (bypass)**. Then it does both without asking.
 
@@ -97,9 +103,9 @@ On a phone, the chat title appears briefly when it differs from the workspace na
 
 ## Swipe right for actions on iOS and Android
 
-Swipe a row **from left to right (→)** to see two buttons. Tap **More**, or press and hold the row, to see all actions as a list.
+Swipe a row **from left to right (→)** to see the available actions. Tap **More**, or press and hold the row, to see all actions as a list.
 
-- **Workspace** · The buttons are **New chat** and **More**. For a new chat, choose a model. **More** also lets you pin or unpin the workspace, change its icon or archive it.
+- **Workspace** · The buttons are **New chat** and **More**. For a new chat, choose a model. **More** also lets you pin or unpin the workspace, change its icon or archive it. With two or more pinned workspaces, swipe right on a pinned row to see **Reorder**.
 - **Chat** · The buttons are **Archive** and **More**. **More** also lets you rename the chat from its content, change its icon, copy the title or copy the agent ID.
 
 Swiping never archives anything. Tap **Archive**, check the name and confirm.
@@ -114,15 +120,19 @@ On an iPhone, we confirmed scrolling and answering a question. We tested the men
 
 Two workspaces can both say **Research**. The arXiv badge tells you where you left your papers. Python and NVIDIA CUDA mark the training run.
 
-Select a workspace to expand its chats. Mira shows the only open chat by title and opens it directly or opens the workspace if it has no chats. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
+Select a workspace to expand its chats. If the only open chat is outside the agent group, select its title to open it directly. If there are no chats, the workspace opens. Search 58 categories across all four languages. Use labels such as `[ASR Research]` and `[ASR Dev]` to tell projects apart.
 
 Select a workspace icon to choose a topic, category or service logo. The icons are in seven capsule tabs. Tap a tab to see its groups, or search all tabs at once. There are 306 logos. Select the arrow beside the time to see conversations in a workspace with two or more sessions. **Previous chats** includes conversations without an open tab.
+
+Expand a workspace to find delegated conversations you have never messaged under **Agent tabs**. Choose **Archive**, uncheck the tabs you want to keep and confirm the count. The current chat, running tasks and pending requests are excluded.
+
+The broom beside **Pinned** (or **Workspaces** if nothing is pinned) selects eligible gray workspaces. You can deselect all and pick individual entries. Select **Archive** and confirm once. The progress bar shows how many items Mira has processed. Archiving a workspace includes all its chats. The current workspace, managed worktrees and workspaces with terminals or active jobs are excluded.
 
 ## Set up the sidebar
 
 Choose **Icon sidebar** in Paseo 0.21.5 or later. The interface follows the app language in English, Korean, Japanese and Simplified Chinese. The screenshots use English sample data. We tested the Windows desktop app. We have not verified macOS or Linux.
 
-To order the pinned workspaces, tap the arrows next to **Compact**. It works on the phone too, and all your devices show the same order. On desktop, you can also drag items within a group. Press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
+With two or more pinned workspaces, tap ☰ on a phone or swipe right in the app and choose **Reorder**. The arrows above the pinned list also change the order across devices. On desktop, drag within a group. An expanded workspace folds while you drag it and reopens when you drop it or press Escape to cancel. **Compact** hides the tags and reduces row spacing. Inactive icons turn gray after three days. Change the interval in **Sidebar appearance**.
 
 If you switch back to the default sidebar, Paseo can still show the tags saved on each workspace.
 
@@ -138,7 +148,7 @@ Under **Shared AI model and automation**, choose one provider and model for clas
 
 ## Data and model use
 
-Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default. When it is on, and when you rename a chat by hand, Mira sends up to 800 characters of the first request. Provider charges may apply. **Quick side question** compares titles locally. A clear match waits for you to choose a destination. Otherwise it sends the question to a separate chat. Follow-ups use the same chat. Candidate titles stay out of the model request.
+Local matching and basic titles need no model call. **Ask AI to match** sends the draft and the current and candidate titles to the selected model. AI title refinement is off by default. When it is on, and when you rename a chat by hand, Mira sends up to 800 characters of the first request. Provider charges may apply. With **Fast answers** on, questions go directly to the side chat. Otherwise **Quick side question** compares titles locally. A clear match waits for you to choose a destination. Otherwise it sends the question to a separate chat. Follow-ups use the same chat. Candidate titles stay out of the model request.
 
 To read the parts of the context, Mira runs `claude -p "/context"` on a copy of the chat. It uses no tokens and does not save the copy. Dictation sends the sound to the speech service that you set in Paseo, or to Live Dictation on your host. To pick a chat icon, automatic classification sends the chat title and up to 800 characters of the first request.
 

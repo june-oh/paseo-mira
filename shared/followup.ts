@@ -25,5 +25,8 @@ export function replyPrompt(answer: string): string | null {
 		/^(?:please |could you |can you )?(?:choose|pick|reply with|tell me|confirm whether|select one|let me know (?:which|whether))\b/i,
 		/(?:選んで|教えて|回答して|選択して)ください|请(?:选择|告诉我|回复|决定)/,
 	];
-	return request.some(pattern => pattern.test(last)) ? last : choice;
+	// Ignore optional offers of help without discarding earlier requests or a form.
+	const closing = /(?:(?:필요|궁금)(?:하신|한)\s*(?:거|게|것|사항|부분|점)|(?:수정|변경|추가)할\s*(?:사항|부분|점)|질문)(?:이|가)?\s*(?:더\s*)?있으(?:시)?면[,，]?\s*(?:(?:언제든지?|편하게|바로|더)\s*)*(?:말씀해|알려)\s*(?:주세요|줘요?)[.!~。！…]*$/;
+	const actionable = last.replace(closing, "");
+	return request.some(pattern => pattern.test(actionable)) ? last : choice;
 }

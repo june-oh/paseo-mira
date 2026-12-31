@@ -20,6 +20,16 @@ test("direct prompts and explicit requests in the supported languages", () => {
 test("code, quotes, answered questions and ordinary completions stay out", () => {
  for (const text of ["완료했습니다.", "> Which one?", "## Why?", "Example: Which one?", "What next? Nothing left.", "See [docs](https://example.org/q?)", "```js\nconfirm('OK?')\n```", "선택해 주셔서 감사합니다."]) assert.equal(replyPrompt(text), null, text);
 });
+test("optional Korean sign-offs leave real requests and choices intact", () => {
+ const closing = "네, 천천히 해 보시고 수정할 부분이나 필요한 거 있으면 바로 말씀해 주세요!";
+ for (const text of [closing, "더 필요한 게 있으면 알려주세요.", "궁금하신 점이 있으시면 언제든 편하게 말씀해 주세요~", "추가 질문이 있으면 말씀해 줘."]) {
+  assert.equal(replyPrompt(text), null, text);
+ }
+ for (const text of ["오류가 있으면 로그를 보내 주세요.", "필요한 게 있으면 파일 이름을 알려 주세요.", "날짜를 골라 주세요, 궁금한 점이 있으면 말씀해 주세요."]) {
+  assert.equal(replyPrompt(text), text);
+ }
+ assert.equal(replyPrompt(form("Form([])") + "\n" + closing), "다음 영상의 방향");
+});
 const idle = {id:"abc",status:"idle",lastUserMessageAt:"t1",metadata:{miraFollowUp:{sent:"t1",turn:"one"}}};
 test("opening a chat preserves the request but a new user message clears it", () => {
  assert.equal(noticeOf(idle),"ask:one");

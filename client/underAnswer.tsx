@@ -1,3 +1,4 @@
+import { touchLayout } from "./touchLayout";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Icon, Modal } from "@getpaseo/plugin/client/ui";
@@ -78,16 +79,17 @@ function Buttons({ agentId, host, theme, layout, row }: Omit<SheetProps, "close"
 	};
 	if (!composer || starting) return null;
 	const c = theme.colors;
+	const touch = touchLayout(layout);
 	const shown = BUTTONS.find(button => button.key === open);
-	return <View style={{ flexDirection: "row", gap: layout.compact ? 4 : 0, ...(row ? { marginTop: -16, marginBottom: -12, marginLeft: -10 } : { marginTop: 8 }) }}>
+	return <View style={{ flexDirection: "row", gap: touch ? 4 : 0, ...(row ? { marginTop: -16, marginBottom: -12, marginLeft: -10 } : { marginTop: 8 }) }}>
 		{BUTTONS.filter(button => button.key === "reply" || row?.prompt !== null).map(({ key, icon }) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={t(key)} onPress={() => key === "reply" ? void reply() : setOpen(key)} onLongPress={() => setOpen(key)}
-			style={({ pressed }) => ({ minHeight: layout.compact ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: pressed ? c.surface2 : undefined })}>
-			<Icon name={icon} size={layout.compact ? 18 : 15} color={c.foregroundMuted} />
-			<Text style={{ color: c.foregroundMuted, fontSize: layout.compact ? 14 : 13 }}>{t(key)}</Text>
+			style={({ pressed }) => ({ minHeight: touch ? 44 : 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, borderRadius: 8, backgroundColor: pressed ? c.surface2 : undefined })}>
+			<Icon name={icon} size={touch ? 18 : 15} color={c.foregroundMuted} />
+			<Text style={{ color: c.foregroundMuted, fontSize: touch ? 14 : 13 }}>{t(key)}</Text>
 		</Pressable>)}
 		{shown && <Modal title={t(shown.key)} open onOpenChange={next => { if (!next) setOpen(null); }}>
 			{/* The list scrolls itself. The question is short, so the window fits it. */}
-			<Modal.Content scrollable={shown.key === "undo"} contentContainerStyle={{ paddingHorizontal: layout.compact ? 4 : 12, paddingVertical: 8, gap: 0 }}>
+			<Modal.Content scrollable={shown.key === "undo"} contentContainerStyle={{ paddingHorizontal: touch ? 4 : 12, paddingVertical: 8, gap: 0 }}>
 				<shown.Sheet agentId={agentId} host={host} theme={theme} layout={layout} row={row} close={() => setOpen(null)} />
 			</Modal.Content>
 		</Modal>}

@@ -1,6 +1,7 @@
+import { FocusAfterSend } from "./focusOnReturn";
 import { ClearDraft } from "./clearDraft";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { ComposerPill, ScrollView } from "@getpaseo/plugin/client/ui";
 import { useSettings, useAgents, useComposers, usePaseo, useRpc, type PluginComposerPillItemProps, type PluginComposerPillPopoverProps } from "@getpaseo/plugin/client";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,14 @@ import { classifySettings, listModels, routeChat } from "../shared/classify";
 import { preferredModel, matches, type Candidate } from "../shared/routing";
 import { useLabels } from "./i18n";
 
-export function ChatFinder({agentId, openPopover, layout, theme, host}: PluginComposerPillItemProps) {
+export function ChatFinder(props: PluginComposerPillItemProps) {
+	return <>
+		{props.layout.platform === "ios" && Platform.OS === "ios" && (Platform.isPad || !props.layout.compact) && <FocusAfterSend pad={!!Platform.isPad} key={props.agentId} agentId={props.agentId}/>}
+		<FinderButton {...props}/>
+	</>;
+}
+
+function FinderButton({agentId, openPopover, layout, theme, host}: PluginComposerPillItemProps) {
 	const {t} = useLabels();
 	const [composer] = useComposers({agentId});
 	if (!composer?.prompt) return null;

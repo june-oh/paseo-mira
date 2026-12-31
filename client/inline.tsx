@@ -21,7 +21,7 @@ export const Inline = createContext<{
 	/** While all chats are checked off: when each row starts to fill, in ms. */
 	sweep: ReadonlyMap<string, number> | null;
 	hold: (row: { key: string; kind: InlineKind } | null) => void;
-	onTyping?: (typing: boolean) => void; onCovered?: (by: number, top: number) => void;
+	keepKeyboard?: () => void; onTyping?: (typing: boolean) => void; onCovered?: (by: number, top: number) => void;
 } | null>(null);
 
 type Peek = { requests: Pending[] } | { answer: string } | { failed: true };
@@ -164,12 +164,12 @@ function Questions({ request, theme, busy, submit }: {
 function Field({ theme, placeholder, value, change }: {
 	theme: PluginSidebarViewProps["theme"]; placeholder: string; value: string; change: (text: string) => void;
 }) {
-	const { onTyping, onCovered } = useContext(Inline)!;
+	const { onTyping, onCovered, keepKeyboard } = useContext(Inline)!;
 	const { field, typing, reveal, onLayout } = useReveal(onCovered);
 	const [focused, setFocused] = useState(false);
 	const c = theme.colors;
 	useEffect(() => () => { if (typing.current) onTyping?.(false); }, []);
-	return <View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+	return <View ref={field} onTouchEnd={keepKeyboard} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
 		<TextInput value={value} placeholder={placeholder} accessibilityLabel={placeholder} placeholderTextColor={c.foregroundMuted}
 			// Return ends the answer. A pasted line break becomes a space.
 			onChangeText={(next: string) => change(next.replace(/\n/g, " "))} returnKeyType="done"

@@ -1,3 +1,6 @@
+import { requestIndex, startsWithRequest } from "./server/agentRequests";
+import { archiveChildBatch, archiveConnection, cleanerIndex } from "./server/archiveChildBatch";
+import { cleanerSettings, archiveChildren, cleanerOrigins } from "./shared/cleaner";
 import { rankedModels } from "./shared/routing";
 import { canName, categoryTitle, chatTopics, givenTitle, initialTitle, isTagged, needsWiderTitle } from "./server/title";
 
@@ -7,10 +10,11 @@ import { questions } from "./shared/questions";
 import { messageTimes, questionTracker } from "./server/questions";
 import { helperTracker, waitingTracker } from "./server/helpers";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen, btwContext, btwRename } from "./shared/classify";
+import { classifyMissing, classifyOne, classifySettings, listChatModels, listModels, retitleChat, retitleRaw, retitleWorkspace, routeChat, btwOpen, btwContext, btwNewSpace, btwRename } from "./shared/classify";
+import { newSideWorkspace } from "./server/newSideWorkspace";
 import { sideDraft } from "./shared/sideDraft";
 import { btwChat, tidy } from "./server/btw";
-import { pinSettings } from "./shared/classify";
+import { pinSettings, previousChatSettings } from "./shared/classify";
 import { seenMarks, seenSettings } from "./shared/seen";
 import { checkOff, noticeOf, noticeTracker } from "./server/seen";
 import { replyPrompt } from "./shared/followup";
@@ -28,6 +32,13 @@ import { type PaseoApi, chooseChat, classify, suggestIcon, suggestTitle, suggest
 export default function contribute(server: PluginServerContext) {
 	const settings = server.registerSettings(classifySettings);
 	server.registerSettings(pinSettings);
+	server.registerSettings(previousChatSettings);
+	server.registerSettings(cleanerSettings);
+	let pool:ReturnType<typeof archiveConnection>|undefined;
+	let index: ReturnType<typeof cleanerIndex> | undefined;
+	const origins = (paseo:PaseoApi) => (index ??= cleanerIndex())(paseo);
+	server.handle(cleanerOrigins, async (_, {paseo}) => Array.from(await origins(paseo), ([id,sender])=>({id,sender})));
+	server.handle(archiveChildren, ({rows},{paseo}) => archiveChildBatch(pool ??= archiveConnection(),paseo,rows,origins));
 	const seenStore = server.registerSettings(seenSettings);
 	// Paseo has no public call that clears its own notice, and metadata on a chat would move that chat up the list.
 	let marks: Record<string, string> = {};
@@ -172,6 +183,7 @@ export default function contribute(server: PluginServerContext) {
 	});
 
 	let checkedSideChats = false;
+	const requestedAt = new Map<string,string>();
 	server.handle(questions, async (_, { paseo, push, signal }) => {
 		await marksReady;
 		const pending = questionTracker();
@@ -181,24 +193,29 @@ export default function contribute(server: PluginServerContext) {
 		if (signal.aborted) { release(); return; }
 		const sent = messageTimes();
 		const notices = noticeTracker();
+		const requests = requestIndex(async id => {
+			const page = await paseo.agents.ref(id).timeline.refetch({direction:"after", limit:1, projection:"canonical"});
+			return startsWithRequest(id, page);
+		}, () => send(), signal, requestedAt);
 		const track = (agent: (typeof list.entries)[number]["agent"]) => {
 			const requestsChanged = pending.update(agent.id, agent.pendingPermissions);
 			const timeChanged = sent.update(agent.id, agent.background || agent.archivedAt ? null : agent.lastUserMessageAt);
 			const noticeChanged = notices.update(agent.id, agent.background || agent.archivedAt ? null : noticeOf(agent));
 			const waitChanged = waiting.update(agent.id, agent.background || agent.archivedAt ? 0 : agent.waitingOn);
-			return requestsChanged || timeChanged || noticeChanged || waitChanged;
+			return requests.track(agent) || requestsChanged || timeChanged || noticeChanged || waitChanged;
 		};
 		for (const { agent } of list.entries) track(agent);
-		const send = () => { void push({pending: pending.snapshot(), ...waiting.snapshot(helpers.snapshot()), seen: notices.seen(marks), notices: notices.snapshot(), sent: sent.snapshot()}).catch(() => {}); };
+		const send = () => { void push({pending: pending.snapshot(), ...waiting.snapshot(helpers.snapshot()), seen: notices.seen(marks), notices: notices.snapshot(), sent: sent.snapshot(), requested: requests.snapshot()}).catch(() => {}); };
 		const stop = paseo.agents.subscribe(update => {
 			if (update.subscriptionId && update.subscriptionId !== list.subscriptionId) return;
 			if (update.kind === "upsert") {
 				if (track(update.agent)) send();
 			} else {
 				const removed = sent.update(update.agentId, null);
+				const ungrouped = requests.remove(update.agentId);
 				const cleared = notices.update(update.agentId, null);
 				const stopped = waiting.update(update.agentId, null);
-				if (pending.update(update.agentId, []) || removed || cleared || stopped) send();
+				if (pending.update(update.agentId, []) || ungrouped || removed || cleared || stopped) send();
 			}
 		});
 		helperListeners.add(send);
@@ -333,18 +350,21 @@ export default function contribute(server: PluginServerContext) {
 		await renameNewAgent(source.id, title);
 		return { title };
 	});
+	server.handle(btwNewSpace, async ({ agentId, title }, { paseo }) => {
+		const source = (await paseo.agents.ref(agentId).refresh())?.agent;
+		if (!source || source.archivedAt || source.labels?.mira !== "btw") throw Error("Unavailable");
+		return newSideWorkspace(title, async path => {
+			const ws = await paseo.workspaces.create({source:{kind:"directory",path},title});
+			return ws.id;
+		});
+	});
 	server.handle(btwContext, async ({ agentId }, { paseo }) => {
 		const ref = paseo.agents.ref(agentId);
 		const source = (await ref.refresh())?.agent;
 		if (!source || source.archivedAt || source.labels?.mira !== "btw") throw Error("Unavailable");
-		const [page, spaces] = await Promise.all([
-			ref.timeline.refetch({ direction: "tail", limit: 100, projection: "canonical" }),
-			paseo.workspaces.list(),
-		]);
+		const page = await ref.timeline.refetch({ direction: "tail", limit: 100, projection: "canonical" });
 		if (page.error) throw Error("Unavailable");
-		return { text: sideDraft(page.entries.map(entry => entry.item)), spaces: spaces.entries
-			.filter(ws => !ws.archivingAt && !ws.background)
-			.map(ws => ({ id: ws.id, title: ws.title || ws.name || ws.workspaceDirectory, path: ws.workspaceDirectory })) };
+		return { text: sideDraft(page.entries.map(entry => entry.item)) };
 	});
 	server.handle(btwOpen, async (input, { paseo }) => btwChat(paseo, await read(), input));
 	server.handle(retitleChat, async ({ agentId }, { paseo }) => {
@@ -443,7 +463,7 @@ export default function contribute(server: PluginServerContext) {
 		await nameWorkspace(paseo, agent.workspaceId, false)
 			.catch(() => console.warn("[mira] Skipped the workspace title. Could not reach the model or host."));
 	});
-	return () => { stop(); stopEarly(); speech.close(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
+	return () => { stop(); stopEarly(); pool?.close(); speech.close(); void helperWatch?.release().catch(() => {}); helperWatch = null; };
 }
 
 type Metadata = Readonly<Record<string, unknown>> | null | undefined;

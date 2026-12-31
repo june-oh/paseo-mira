@@ -13,7 +13,7 @@ interface TwoWayAudio {
 	requestMicrophonePermissionsAsync(): Promise<{ granted: boolean }>;
 	addListener(event: string, run: (event: { data: any }) => void): Listener;
 }
-export interface Hearing { data(pcm: Uint8Array): void; level(value: number): void; lost(): void }
+export interface Hearing { data(pcm: Uint8Array): void; level(value: number): void; lost(): void; cancelled(): boolean }
 export class MicrophoneDenied extends Error {}
 export class NoSpeech extends Error {}
 
@@ -29,10 +29,14 @@ export function listen(hearing: Hearing): Promise<() => Promise<void>> {
 	return Platform.OS === "web" ? onWeb(hearing) : onPhone(hearing);
 }
 
-async function onPhone({ data, level, lost }: Hearing) {
+async function onPhone({ data, level, lost, cancelled }: Hearing) {
 	const audio = phoneAudio()!;
-	if (!(await audio.getMicrophonePermissionsAsync()).granted && !(await audio.requestMicrophonePermissionsAsync()).granted) throw new MicrophoneDenied();
+	const permission = await audio.getMicrophonePermissionsAsync();
+	if (cancelled()) return async () => {};
+	if (!permission.granted && !(await audio.requestMicrophonePermissionsAsync()).granted) throw new MicrophoneDenied();
+	if (cancelled()) return async () => {};
 	await audio.initialize();
+	if (cancelled()) return async () => {};
 	const listeners = [
 		audio.addListener("onMicrophoneData", e => data(e.data)),
 		audio.addListener("onInputVolumeLevelData", e => level(e.data)),
@@ -51,10 +55,14 @@ async function onPhone({ data, level, lost }: Hearing) {
 	return stop;
 }
 
-async function onWeb({ data, level, lost }: Hearing) {
+async function onWeb({ data, level, lost, cancelled }: Hearing) {
 	const web = globalThis as any;
 	const stream = await web.navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
 		.catch((error: Error) => { throw error.name === "NotAllowedError" ? new MicrophoneDenied() : error; });
+	if (cancelled()) {
+		for (const track of stream.getTracks()) track.stop();
+		return async () => {};
+	}
 	const context = new web.AudioContext({ sampleRate: 16000 });
 	const source = context.createMediaStreamSource(stream), tap = context.createScriptProcessor(4096, 1, 1);
 	tap.onaudioprocess = (e: any) => {

@@ -1,9 +1,10 @@
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from "react-native";
-import { type AgentRef, type PluginSidebarViewProps, useRpc, useSettings } from "@getpaseo/plugin/client";
+import { type WorkspaceRef, type AgentRef, type PluginSidebarViewProps, useActionScope, useActionHandler, useComposers, useRpc, useSettings } from "@getpaseo/plugin/client";
 import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { classifySettings, listModels } from "../shared/classify";
 import { type Asked, type Models, GREEN, Question } from "./asked";
+import { QuickResults } from "./quickResults";
 import { useLabels } from "./i18n";
 import { useDictation } from "./dictate";
 import { inputStyle, useReveal } from "./keyboard";
@@ -13,9 +14,36 @@ import { MicrophoneDenied, NoSpeech } from "./microphone";
 const OPEN = 1;
 const LINES = 5;
 
-// A "by the way" box: send a stray question to the chat it belongs to, or answer it right here.
-export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
-	phone: boolean;
+// Selecting a result navigates. Only Submit sends a side question.
+function QuickKey({ run }: { run: () => void }) {
+	const scope = useActionScope("pad");
+	useActionHandler("quick", run, {scope});
+	return null;
+}
+
+// iOS can route hardware Return to Paseo instead of the multiline editor.
+function PadEnter({run}: {run: () => void}) {
+	const scope = useActionScope("quick-submit");
+	useActionHandler("quick-enter", run, {scope});
+	return null;
+}
+
+// Mount the shortcut only while this field has focus. Elsewhere Escape belongs to Paseo.
+function ReturnKey({ chatId, leave }: { chatId:string; leave: () => boolean }) {
+	const scope = useActionScope("quick-input");
+	const [composer] = useComposers({agentId:chatId});
+	useActionHandler("return-chat", () => {
+		if (!leave()) return;
+		void composer?.focus().catch(() => {});
+	}, {scope});
+	return null;
+}
+
+export function Btw({ keepKeyboard, chatId, closeDrawer, pad, recent, revealQuick, theme, hostId, folded, openAgent, openWorkspace, phone, onTyping, onCovered }: {
+	keepKeyboard?: () => void; chatId?: string; closeDrawer?: () => void;
+	pad: boolean; recent: AgentRef[]; revealQuick: (top:number) => void;
+	phone: boolean; folded: ReadonlySet<string>;
+	openWorkspace: (ref: WorkspaceRef) => void;
 	onTyping?: (typing: boolean) => void;
 	// Phones only. Reports how far the keyboard hides the field, so the list moves just that much.
 	onCovered?: (by: number, top: number) => void;
@@ -27,6 +55,9 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const settings = useSettings(classifySettings);
 	const [draft, setText] = useState("");
 	// Dictation adds to the text between two renders, so it reads the newest text here.
+	const choose = useRef<null | (() => void)>(null);
+	const [dismissed, dismissResults] = useState(false);
+	const [browsing, browse] = useState(false);
 	const words = useRef("");
 	const setDraft = (next: string | ((now: string) => string)) => { words.current = typeof next === "function" ? next(words.current) : next; setText(words.current); };
 	const voice = useDictation({ read: () => words.current, write: setDraft, fail: error => toast.error(t(error instanceof MicrophoneDenied ? "btwMicDenied" : error instanceof NoSpeech ? "btwNoSpeech" : "btwDictateFailed")) });
@@ -35,7 +66,6 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	const [models, setModels] = useState<Models>([]);
 	// What the user just tapped, ahead of the saved setting.
 	const [marked, setMarked] = useState<boolean | null>(null);
-	const hop = useRef(new Animated.Value(0)).current;
 	useEffect(() => { fetchModels({}).then(({ ranked }) => setModels(ranked), () => {}); }, []);
 	const { field, typing, reveal, onLayout } = useReveal(onCovered);
 	const c = theme.colors;
@@ -88,20 +118,36 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 		if (settings.status !== "ready") return;
 		const next = !fast;
 		setMarked(next);
-		if (next) {
-			hop.setValue(0);
-			Animated.sequence([
-				Animated.timing(hop, { toValue: -7, duration: 130, useNativeDriver: true }),
-				Animated.spring(hop, { toValue: 0, friction: 4, tension: 140, useNativeDriver: true }),
-			]).start();
-		}
 		try { await settings.save({ ...settings.values, btwFast: next }, settings.revision); }
 		catch { /* The mark still holds for this session. */ }
 	};
 
 	// Sending while the microphone is open first waits for the last words.
 	const unreadCount = asked.slice(0, hidden).filter(item => unread.has(item.key)).length;
+	// The host shortcut and native submit can both fire on one Return.
+	// Prefer the editor's final (IME-committed) text and use the shortcut only as fallback.
+	const fallback = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	useEffect(() => () => clearTimeout(fallback.current), []);
+	const enter = () => {
+		clearTimeout(fallback.current);
+		if (!typing.current && pad) return;
+		if (talking) void submit();
+		else if (choose.current) choose.current();
+		else void submit();
+	};
+	const hardwareReturn = () => {
+		clearTimeout(fallback.current);
+		const before = words.current;
+		fallback.current = setTimeout(() => {
+			if (typing.current && before === words.current && (before.trim() || choose.current)) enter();
+		}, 90);
+	};
 	const sending = useRef(false);
+	const cancelVoice = () => {
+		clearTimeout(fallback.current);
+		voice.cancel();
+	};
+	const busy = voice.phase === "starting" || voice.phase === "finishing";
 	const submit = async () => {
 		if (sending.current || (talking && voice.phase !== "listening")) return;
 		sending.current = true;
@@ -112,9 +158,13 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 	};
 
 	const ready = (!follow || !!follow.agentId) && ((!talking && !!draft.trim()) || voice.phase === "listening");
-	const tool = { width: phone ? 32 : 28, height: phone ? 32 : 28, marginBottom: phone ? 5 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
+	// Reserve the whole column for longer text. A stable character budget
+	// avoids toggling as the field widens and its wrapped lines disappear.
+	const wide = pad && draft.replace(/[^\x00-\x7f]/g, "xx").length > 12;
+	const [webHeight, setWebHeight] = useState(44);
+	const tool = { flexShrink: 0, width: phone ? 44 : 28, height: phone ? 44 : 28, marginBottom: phone ? 0 : 3, borderRadius: phone ? 9 : 7, alignItems: "center", justifyContent: "center" } as const;
 
-	const rows = <View style={{ borderRadius: phone ? 13 : 10, overflow: "hidden", backgroundColor: c.surface1 }}>
+	const rows = <View style={{ flexDirection:pad ? "column-reverse" : "column", borderRadius: phone ? 13 : 10, overflow: "hidden", backgroundColor: c.surface1 }}>
 			{hidden > 0 && <Pressable testID="mira-btw-earlier" accessibilityRole="button" accessibilityState={{ expanded: earlier }} onPress={() => setEarlier(!earlier)}
 				style={{ minHeight: phone ? 34 : 24, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 11 }}>
 				<Text style={{ flex: 1, color: c.foregroundMuted, fontSize: theme.fontSize?.sm ?? 11 }}>{t("btwEarlier", { count: hidden })}</Text>
@@ -127,7 +177,7 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 
 	return (
 		<View testID="mira-btw" style={{ marginHorizontal: phone ? 14 : 10, marginTop: phone ? 4 : 6, gap: 4, flexShrink: phone ? 0 : 1 }}>
-			{!asked.length ? null : phone ? rows : <ScrollView ref={list} testID="mira-btw-list" style={{ flexGrow: 0, maxHeight: Math.round(height * 0.32) }}
+			{pad || !asked.length ? null : phone ? rows : <ScrollView ref={list} testID="mira-btw-list" style={{ flexGrow: 0, maxHeight: Math.round(height * 0.32) }}
 				onContentSizeChange={() => { if (fresh.current) { fresh.current = false; list.current?.scrollToEnd({ animated: false }); } }}>{rows}</ScrollView>}
 			{follow && <View testID="mira-btw-follow" style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: phone ? 14 : 11, minHeight: phone ? 36 : 28 }}>
 				<Icon name="CornerDownRight" size={14} color={c.accent} />
@@ -137,45 +187,90 @@ export function Btw({ theme, hostId, openAgent, phone, onTyping, onCovered }: {
 					<Text style={{ color: c.accent, fontSize: 13 }}>+ {t("newChat")}</Text>
 				</Pressable>
 			</View>}
-			<View ref={field} onLayout={onLayout} collapsable={false} style={{ flexDirection: "row", alignItems: "flex-end", gap: 2, paddingLeft: phone ? 14 : 11, paddingRight: phone ? 5 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
-				<TextInput ref={input} value={draft} onChangeText={(value: string) => {
-					// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
-					const entered = !!onCovered && value.includes("\n");
-					const next = entered ? value.replace(/\n/g, " ") : value;
-					setDraft(next);
-					if (entered) void submit();
-				}}
-					onSubmitEditing={() => void submit()}
-					onFocus={() => { typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
-					onBlur={() => { typing.current = false; setFocused(false); onTyping?.(false); }}
-					// A tap on a focused field sends no focus event, so check on the tap too.
-					onPressIn={reveal}
-					// On phones the field grows with a long question. Return still sends.
-					multiline={!!onCovered} submitBehavior={onCovered ? "submit" : undefined}
-					returnKeyType="send" accessibilityLabel={t(follow ? "btwMore" : fast ? "btwFastPlaceholder" : "btwPlaceholder")}
-					placeholder={t(voice.phase === "listening" ? "btwListening" : voice.phase === "starting" ? "btwMic" : voice.phase === "finishing" ? "btwWriting" : follow ? "btwMore" : fast ? "btwFastPlaceholder" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
-					style={{ ...inputStyle(phone, !!onCovered), color: c.foreground }} />
-				{voice.available && <Pressable testID="mira-btw-mic" accessibilityRole="button" accessibilityState={{ selected: talking, busy: voice.phase === "starting" || voice.phase === "finishing" }}
-					accessibilityLabel={t(talking ? "btwDictateStop" : "btwDictate")} disabled={voice.phase === "finishing"} hitSlop={4}
-					onPress={() => void (talking ? voice.stop() : voice.start())} style={tool}>
-					{voice.phase === "listening" && <Animated.View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: 99, backgroundColor: c.accent, opacity: 0.22,
-						transform: [{ scale: voice.level.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.35] }) }] }} />}
-					{voice.phase === "starting" || voice.phase === "finishing" ? <ActivityIndicator size="small" color={c.accent} />
-						: <Icon name={talking ? "Square" : "Mic"} size={talking ? (phone ? 14 : 12) : phone ? 18 : 15} color={talking ? c.accent : c.foregroundMuted} />}
-				</Pressable>}
-				{models.length > 0 && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast }}
-					accessibilityLabel={t("btwFast")} hitSlop={6} onPress={() => void toggleFast()}
-					style={tool}>
-					{fast && <View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: tool.borderRadius, backgroundColor: c.accent, opacity: 0.2 }} />}
-					<Animated.View style={{ transform: [{ translateY: hop }] }}>
-						<Icon name="Rabbit" size={phone ? 19 : 16} color={fast ? c.accent : c.foregroundMuted} />
-					</Animated.View>
-				</Pressable>}
-				<Pressable accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={!ready} onPress={() => void submit()}
-					style={{ ...tool, backgroundColor: ready ? c.accent : "transparent" }}>
-					<Icon name="ArrowUp" size={phone ? 18 : 15} color={ready ? c.accentForeground : c.foregroundMuted} />
-				</Pressable>
+			{pad && typeof useActionScope === "function" && typeof useActionHandler === "function" && <QuickKey run={() => {
+				browse(true);
+				input.current?.focus();
+				requestAnimationFrame(() => field.current?.measureInWindow((_x,y) => revealQuick(y)));
+			}}/>}
+			{focused && pad && typeof useActionScope === "function" && typeof useActionHandler === "function" && <PadEnter run={hardwareReturn}/>}
+			{focused && chatId && typeof useActionScope === "function" && typeof useActionHandler === "function" &&
+				<ReturnKey chatId={chatId} leave={() => {
+					if (!typing.current) return false;
+					choose.current = null;
+					browse(false);
+					dismissResults(true);
+					input.current?.blur();
+					closeDrawer?.();
+					return true;
+				}}/>}
+			<View ref={field} onLayout={onLayout} collapsable={false}>
+				<View onTouchEnd={keepKeyboard} style={{ flexDirection:wide ? "column" : "row", alignItems:wide ? "stretch" : phone ? "flex-start" : "flex-end", gap:phone ? 0 : 2, paddingLeft:wide ? 0 : phone ? 14 : 11, paddingRight: phone ? 0 : 2, borderRadius: phone ? 13 : 10, borderWidth: 1, borderColor: focused ? c.accent : c.border, backgroundColor: c.surface0 }}>
+					<View style={wide ? {paddingHorizontal:12, paddingTop:8, paddingBottom:2} : {flex:1,minWidth:0}}>
+					<TextInput ref={input} value={draft} onChangeText={(value: string) => {
+						// Some phone keyboards type a new line instead of submitting. Treat it as Enter.
+						const entered = (!!onCovered || pad) && value.endsWith("\n") && value.slice(0,-1) === words.current;
+						const next = entered ? words.current : value.replace(/[\r\n]+/g, " ");
+						setDraft(next);
+						if (entered) enter();
+					}}
+						onSubmitEditing={enter} autoCapitalize={pad ? "none" : undefined}
+						onContentSizeChange={wide && !onCovered ? e => setWebHeight(Math.min(110,Math.max(44,e.nativeEvent.contentSize.height))) : undefined}
+						onFocus={() => { dismissResults(false); typing.current = true; setFocused(true); onTyping?.(true); reveal(); }}
+						onBlur={() => { clearTimeout(fallback.current); browse(false); typing.current = false; setFocused(false); onTyping?.(false); }}
+						// A tap on a focused field sends no focus event, so check on the tap too.
+						onPressIn={reveal}
+						// On phones the field grows with a long question. Return still sends.
+						multiline={!!onCovered || pad} submitBehavior={onCovered || pad ? "submit" : undefined}
+						returnKeyType="send" accessibilityLabel={t(follow ? "btwMore" : "btwPlaceholder")}
+						placeholder={t(voice.phase === "listening" ? "btwListening" : voice.phase === "starting" ? "btwMic" : voice.phase === "finishing" ? "btwWriting" : follow ? "btwMore" : "btwPlaceholder")} placeholderTextColor={c.foregroundMuted}
+						style={{ ...inputStyle(phone, !!onCovered), flex:undefined, color:c.foreground,
+							...(wide ? {paddingVertical:0,paddingTop:0,paddingBottom:0,minHeight:22,maxHeight:110,lineHeight:22,...(!onCovered ? {height:webHeight} : {})}
+								: pad ? {height:44,minHeight:44,maxHeight:44,paddingVertical:11,paddingTop:11,paddingBottom:11,lineHeight:22} : {}) }} />
+					</View>
+					<View style={{flexDirection:"row", alignItems:"center", justifyContent:"flex-end",gap:phone ? 0 : 2}}>
+					{!!draft && !talking && <Pressable accessibilityRole="button" accessibilityLabel={t("clear")} style={[tool, wide ? {marginRight:"auto"} : phone && {paddingLeft:voice.available ? 20 : 10}]} onPress={() => { setDraft(""); input.current?.focus(); }}>
+						<Icon name="X" size={15} color={c.foregroundMuted} />
+					</Pressable>}
+					{(talking || voice.available) && <Pressable testID="mira-btw-mic" accessibilityRole="button" accessibilityState={{ selected: talking, busy }}
+						accessibilityLabel={t(busy ? "btwDictateCancel" : talking ? "btwDictateStop" : "btwDictate")} hitSlop={phone ? 0 : 3}
+						onPress={busy ? cancelVoice : () => void (talking ? voice.stop() : voice.start())} style={tool}>
+						<View pointerEvents="none" style={{width:phone ? 30 : 24, height:phone ? 30 : 24, alignItems:"center",justifyContent:"center", transform:[{translateX:phone ? 6 : 0}]}}>
+						{voice.phase === "listening" && <Animated.View pointerEvents="none" style={{ position: "absolute", inset: 0, borderRadius: 99, backgroundColor: c.accent, opacity: 0.22,
+							transform: [{ scale: voice.level.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.35] }) }] }} />}
+						{busy ? <ActivityIndicator size="small" color={c.accent} />
+							: <Icon name={talking ? "Square" : "Mic"} size={talking ? (phone ? 14 : 12) : phone ? 18 : 15} color={talking ? c.accent : c.foregroundMuted} />}
+						</View>
+					</Pressable>}
+					{talking ? <Pressable testID="mira-btw-cancel" accessibilityRole="button" accessibilityLabel={t("btwDictateCancel")}
+						onPress={cancelVoice} style={tool}>
+						<Icon name="X" size={phone ? 19 : 16} color={c.foreground} />
+					</Pressable> : models.length > 0 && saved && <Pressable testID="mira-btw-fast" accessibilityRole="switch" accessibilityState={{ checked: fast }}
+						accessibilityLabel={t("btwFast")} hitSlop={phone ? 0 : 3} onPress={() => void toggleFast()}
+						style={tool}>
+						{({pressed}) => <View style={{
+							width:phone ? 34 : 26, height:phone ? 34 : 26, borderRadius:phone ? 11 : 8,
+							alignItems:"center", justifyContent:"center", overflow:"hidden", opacity:pressed ? 0.65 : 1,
+						}}>
+							<View pointerEvents="none" style={{position:"absolute", inset:0,
+								backgroundColor:fast ? c.accent : c.foreground, opacity:fast ? 0.16 : 0.055}}/>
+							<Icon name="Rabbit" size={phone ? 18 : 15} color={fast ? c.accent : c.foregroundMuted}/>
+						</View>}
+					</Pressable>}
+					<Pressable testID="mira-btw-send" accessibilityRole="button" accessibilityLabel={t("btwAsk")} disabled={!ready} onPress={() => void submit()}
+						style={({pressed}) => ({...tool, opacity:pressed ? 0.7 : 1})}>
+						<View pointerEvents="none" style={{width:phone ? 34 : 28, height:phone ? 34 : 28, borderRadius:phone ? 11 : 7,
+							alignItems:"center",justifyContent:"center", transform:[{translateX:phone ? -4 : 0}],
+							backgroundColor:ready ? c.accent : "transparent"}}>
+							<Icon name="ArrowUp" size={phone ? 18 : 15} color={ready ? c.accentForeground : c.foregroundMuted} />
+						</View>
+					</Pressable>
+					</View>
+				</View>
+				{!dismissed && !talking && (!!draft.trim() || browsing) && <QuickResults key={draft} choose={choose} keyboard={pad && focused} recent={recent} folded={folded} text={draft} theme={theme} phone={phone}
+					openAgent={ref => { setDraft(""); input.current?.blur(); openAgent(ref); }}
+					openWorkspace={ref => { setDraft(""); input.current?.blur(); openWorkspace(ref); }} />}
 			</View>
+			{pad && asked.length > 0 && rows}
 		</View>
 	);
 }

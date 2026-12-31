@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { delegated, canArchiveTab, archiveTabs } from "../client/delegated.ts";
+import { delegated, canArchiveTab, archiveTabs } from "../shared/delegated.ts";
 
 const tab = { id:"a", workspaceId:"w", labels:{"paseo.parent-agent-id":"parent"}, status:"closed", title:"Review", updatedAt:"t1", lastUserMessageAt:null, pendingPermissions:[] };
 

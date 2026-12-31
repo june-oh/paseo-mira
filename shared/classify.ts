@@ -24,6 +24,16 @@ export const classifySettings = defineSettings({
 });
 
 /** The pinned workspaces, first one first. */
+export const previousChatSettings = defineSettings({
+	id: "previous-chat",
+	scope: "host",
+	version: 1,
+	schema: z.object({
+		from: z.string().max(160).default(""),
+		to: z.string().max(160).default(""),
+	}),
+});
+
 export const pinSettings = defineSettings({
 	id: "pins",
 	scope: "host",
@@ -88,10 +98,16 @@ export const retitleRaw = defineRpc({
 	output: z.object({ done: z.number(), failed: z.number(), skipped: z.number() }),
 });
 
+export const btwNewSpace = defineRpc({
+	name: "btw.newspace",
+	input: z.object({ agentId:z.string().min(1), title:z.string().trim().min(1).max(120) }),
+	output: z.object({ id:z.string(), title:z.string(), path:z.string() }),
+});
+
 export const btwContext = defineRpc({
 	name: "btw.context",
 	input: z.object({ agentId: z.string().min(1) }),
-	output: z.object({ text: z.string(), spaces: z.array(z.object({id:z.string(), title:z.string(), path:z.string()})) }),
+	output: z.object({ text: z.string() }),
 });
 
 export const btwRename = defineRpc({

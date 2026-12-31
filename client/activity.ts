@@ -4,7 +4,7 @@ type AgentState = Pick<PluginAgentSnapshot, "backgroundWork" | "status" | "backg
 	& { labels?: PluginAgentSnapshot["labels"] };
 
 export function activityOf(agent: AgentState, pending?: "question" | "permission" | "helpers" | "seen" | "followup") {
-	if (agent.background || agent.parentAgentId || agent.status === "closed") return null;
+	if (agent.background || (agent.parentAgentId && !agent.labels?.["paseo.parent-agent-id"]?.trim()) || agent.status === "closed") return null;
 	const reason = agent.requiresAttention ? agent.attentionReason : null;
 	if (agent.status === "error" || reason === "error") return "error";
 	if (pending === "permission" || pending === "question") return pending;
@@ -100,4 +100,10 @@ export function keepViewed<T extends {key: string}, G extends {key: string; item
 export function splitMade<T extends {id: string}>(groups: readonly {key: string; items: readonly T[]}[], wrote: (id: string) => boolean) {
 	const pick = (own: boolean) => groups.map(group => ({...group, items: group.items.filter(item => wrote(item.id) === own)})).filter(group => group.items.length);
 	return {own: pick(true), made: pick(false)};
+}
+
+// Only explicit delegation is a reason to fold a chat. A missing send timestamp alone isn't.
+export function separateDelegated<T extends {id:string}>(folders: readonly {key:string; items:readonly T[]}[], ids: ReadonlySet<string>) {
+	const parts = splitMade(folders, id => !ids.has(id));
+	return {...parts, count: parts.made.reduce((n, group) => n + group.items.length, 0)};
 }

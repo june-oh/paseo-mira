@@ -1,3 +1,4 @@
+import { erasedDrafts } from "./focusAfterSend";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { useComposer, type PluginComposer, type PluginComposerItemProps } from "@getpaseo/plugin/client";
@@ -31,6 +32,10 @@ export function ClearDraft({ composer, theme, toolbar }: Props) {
 		return () => { active.current = null; };
 	}, [composer.prompt]);
 
+	const erase = () => {
+		erasedDrafts.add(latest.current);
+		latest.current.setPrompt("");
+	};
 	const request = () => {
 		if (active.current || !composer.prompt) return;
 		const token = Symbol();
@@ -38,7 +43,7 @@ export function ClearDraft({ composer, theme, toolbar }: Props) {
 		const finish = (clear: boolean) => {
 			if (active.current !== token) return;
 			active.current = null;
-			if (clear && latest.current.prompt === composer.prompt) latest.current.setPrompt("");
+			if (clear && latest.current.prompt === composer.prompt) erase();
 		};
 		if (typeof Alert?.alert !== "function") {
 			active.current = null;
@@ -53,7 +58,7 @@ export function ClearDraft({ composer, theme, toolbar }: Props) {
 	const cancel = () => setPending(null);
 	const confirm = () => {
 		cancel();
-		if (pending && pending === latest.current.prompt) latest.current.setPrompt("");
+		if (pending && pending === latest.current.prompt) erase();
 	};
 
 	return <>

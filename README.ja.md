@@ -2,9 +2,9 @@
 
 [English](README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md)
 
-Mira は PC とスマートフォン向けの Paseo サイドバープラグインです。今の会話を開いたまま、別のエージェントのコマンドを承認し、質問に答え、完了した作業を確認できます。各回答の下には**返信**と**元に戻す**が表示されます。
+Paseo のサイドバーで直前の会話に戻り、完了した作業を確認できます。スマートフォンでも PC でも、作業を終えたサブエージェントをまとめてアーカイブできます。
 
-[使い方](docs/guide.ja.md) · [データとモデルの利用](docs/guide.ja.md#データとモデルの利用) · [変更履歴](CHANGELOG.md) · [操作ガイド動画（英語、1分35秒、MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4) · [要返信のプレビュー（英語、45秒、MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@b511eee25ea28b5394fca1ae031e4fa2022313d3/Mira-Twelve-Agents-EN.mp4)
+[使い方](docs/guide.ja.md) · [データとモデルの利用](docs/guide.ja.md#データとモデルの利用) · [変更履歴](CHANGELOG.md) · [No More Scroll. (英語、29秒、MP4)](Mira-No-More-Scroll.mp4) · [操作ガイド動画（英語、1分35秒、MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4)
 
 ## インストール
 

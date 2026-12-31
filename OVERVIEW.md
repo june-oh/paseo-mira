@@ -1,4 +1,4 @@
-One agent needs permission to run tests. Another asks which design to use. Open the sidebar on your phone and respond to both without switching chats.
+Open **Recent** to see the last five chats you wrote in. When another agent finishes, the order stays the same. Select **Previous chat** to go back to the chat you just left.
 
 - **Approval** shows the command. Read it before you accept or deny the request.
 - **Needs reply** shows the question. Pick an option or type your answer.

@@ -1,3 +1,5 @@
+import { touchLayout } from "./client/touchLayout";
+import { enableMobilePins, MobilePins } from "./client/mobilePins";
 import { DraftToolbar } from "./client/clearDraft";
 import { ChatName } from "./client/chatName";
 import { ChatFinder } from "./client/chatFinder";
@@ -18,7 +20,24 @@ import { BrandSidebar } from "./client/sidebar";
 
 export default function contribute(client: PluginClientContext) {
 	const phone = phoneScroll(client.sidebarView);
-	const removers: Array<() => void> = [phone.dispose];
+	const removers: Array<() => void> = [phone.dispose, enableMobilePins()];
+	if (client.addAction && client.addKeybinding) {
+		for (const [action, key, combo, scope] of [
+			["swap-chat", "previousChat", "Mod+Shift+Y", "swap-chat"],
+			["quick-enter", "btwAsk", "Enter", "quick-submit"],
+			["return-chat", "returnChat", "Escape", "quick-input"],
+			["quick", "btwPlaceholder", "Mod+Shift+M", "pad"],
+			["next", "quickNext", "ArrowDown", "hits"],
+			["previous", "quickPrev", "ArrowUp", "hits"],
+		] as const) {
+			removers.push(client.addAction({ id: action, title: messages.message(key), context: "global" }),
+				client.addKeybinding({ action, combo, when: { scope } }));
+		}
+		// iOS can keep bare arrows for caret movement in a focused text field.
+		for (const [action, combo] of [["next", "Mod+ArrowDown"], ["previous", "Mod+ArrowUp"]] as const) {
+			removers.push(client.addKeybinding({ id: action + ".modified", action, combo, when: {scope:"hits"} }));
+		}
+	}
 	if (client.addComposerItem) {
 		removers.push(client.addComposerItem({ id: "clear-draft", Component: DraftToolbar }));
 	}
@@ -71,9 +90,9 @@ export default function contribute(client: PluginClientContext) {
 					if (compact) return () => phone.measure(0, 0);
 				}, [compact]);
 				const sidebar = <BrandSidebar {...props} controller={client.sidebarView} />;
-				if (!compact) return sidebar;
+				if (!touchLayout(props.layout)) return sidebar;
 				return <View style={{ flex: 1, minHeight: 0 }} onLayout={({ nativeEvent: { layout } }) =>
-					phone.measure(layout.width, layout.height)}>{sidebar}</View>;
+					compact && phone.measure(layout.width, layout.height)}><MobilePins {...props}/>{sidebar}</View>;
 			},
 		}),
 	);

@@ -11,6 +11,7 @@ export const questions = defineSubscription({
 		waiting: z.array(z.string()).optional(),
 		seen: z.array(z.string()),
 		notices: z.array(z.object({ id: z.string(), at: z.string() })),
+		requested: z.array(z.string()).optional(),
 		sent: z.array(z.object({ id: z.string(), at: z.string() })),
 	}),
 });

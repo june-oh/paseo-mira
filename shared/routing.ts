@@ -40,7 +40,7 @@ export function rankedModels(providers: Provider[]) {
 }
 
 // Quickest replies in an open chat, measured December 2026. The lightest model is not the quickest.
-const QUICK = [["claude", "claude-sonnet-5-6", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", "off"]];
+const QUICK: [string, string, string | null][] = [["claude", "claude-sonnet-5-6", "low"], ["codex", "gpt-6-luna", "low"], ["claude", "claude-haiku-5-5", null]];
 const effortOf = (model: string) => QUICK.find(row => row[1] === model)?.[2] ?? null;
 
 /** The lightest model, for a chat that starts over. */
@@ -63,6 +63,8 @@ type Setting = { model: string; thinking: string | null };
 export function planModel({ fast, now, quick, back, picked, light = null, cold = false }: {
 	fast: boolean; now: Setting; quick: Setting | null; back: Setting | null; picked: string; light?: Setting | null; cold?: boolean;
 }): { to: Setting | null; back: Setting | null } {
+	// Older settings saved "off" for Haiku. Paseo rejects even that explicit option.
+	if (back && /^claude-haiku(?:-|$)/.test(back.model)) back = { ...back, thinking: null };
 	if (cold) {
 		const plain = picked ? { model: picked, thinking: effortOf(picked) } : light;
 		const to = fast ? quick : plain;

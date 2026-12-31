@@ -98,3 +98,12 @@ export function SidebarSettings({ controller }: PluginSurfaceProps & { controlle
 		</SettingsSection>
 	);
 }
+
+export const padLists = defineSettings({
+	id: "ipad-activity", scope: "device", version: 1,
+	schema: z.object({
+		recent: z.boolean().default(true),
+		running: z.boolean().default(true),
+		waiting: z.boolean().default(true),
+	}),
+});

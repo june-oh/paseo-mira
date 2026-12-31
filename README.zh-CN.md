@@ -2,9 +2,9 @@
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**
 
-Mira 是适用于电脑和手机的 Paseo 侧边栏插件。你可以在当前会话中直接批准其他智能体的命令、回答问题并查看已完成的任务。每条回答下方都有**回复**和**撤回**按钮。
+在 Paseo 侧边栏返回上次对话、查看已完成的任务，还能在手机和电脑上批量归档已完成工作的子代理。
 
-[使用指南](docs/guide.zh-CN.md) · [数据和模型使用](docs/guide.zh-CN.md#数据和模型使用) · [更新记录](CHANGELOG.md) · [操作视频（英文，1 分 35 秒，MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4) · [待回复提醒预览（英文，45 秒，MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@b511eee25ea28b5394fca1ae031e4fa2022313d3/Mira-Twelve-Agents-EN.mp4)
+[使用指南](docs/guide.zh-CN.md) · [数据和模型使用](docs/guide.zh-CN.md#数据和模型使用) · [更新记录](CHANGELOG.md) · [No More Scroll. (英文，29 秒，MP4)](Mira-No-More-Scroll.mp4) · [操作视频（英文，1 分 35 秒，MP4）](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4)
 
 ## 安装
 

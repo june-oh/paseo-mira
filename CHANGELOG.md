@@ -10,10 +10,13 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 | ![fixed](https://img.shields.io/badge/fixed-6B6F78?style=flat-square) | Bug fix |
 | ![note](https://img.shields.io/badge/note-B07A1E?style=flat-square) | Cost, privacy or testing caveat |
 
-## 1.10.0 · 2026-12-29
+## 1.10.0 · 2027-01-01
 
+- Go back with **Previous chat**, or search for a workspace or chat in **Search / Quick ask**. On iPad, use a hardware keyboard to select results and return to the composer.
+- Chats you joined start unchecked in the cleaner. You can stop new archive batches. A long right swipe archives eligible rows immediately when released in the last 10% of the sidebar after crossing half its width.
+- Cancel dictation during startup, recording or transcription without sending your draft. Side questions omit unsupported thinking options for Haiku. Pin participating plugins on mobile with a right swipe.
 - **Follow-up** keeps questions and forms from new final answers visible until you send a message or check off the reminder. Mira detects them locally without another model call. It can miss a question or flag one by mistake.
-- **Completed** separates My chats from Agent tabs. Each group has its own **Check all off** button. On desktop, each list scrolls independently.
+- **Completed** separates My chats from Subagents. Each group has its own **Check all off** button. On desktop, each list scrolls independently.
 - Workspaces group delegated tabs you haven't messaged. Archive idle tabs together, or use the broom to select inactive workspaces and all their chats. Both actions ask once and show progress. Cleanup skips the current workspace, managed worktrees and workspaces with terminals or active tasks.
 - Dragging a pinned workspace on desktop temporarily collapses it. On mobile, open the reorder controls from the pinned header or swipe a pinned row.
 - Side chats appear in Recent and activity lists. Fast answers skip the destination picker. Continue in the same chat, rename it or prepare a draft in another workspace. Only simple opening questions in new side chats get the short-answer instruction.
@@ -23,9 +26,12 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 <details>
 <summary>한국어 · 1.10.0 주요 변경 사항</summary>
 
+- **돌아가기**로 직전 대화를 열고 **검색 / 빠르게 묻기**에서 워크스페이스와 대화를 찾습니다. iPad에서는 외장 키보드로 검색 결과를 선택하고 입력창으로 돌아갈 수 있습니다.
+- 직접 대화한 항목은 일괄 정리에서 기본 선택을 해제합니다. 보관 중단은 다음 묶음부터 적용됩니다. 보관 가능한 행을 사이드바 너비의 절반 넘게 밀어 오른쪽 끝 10% 안에서 놓으면 바로 보관합니다.
+- 받아쓰기 시작부터 변환이 끝나기 전까지 취소하면 초안이 남고 전송되지 않습니다. Haiku에는 지원하지 않는 사고 옵션을 보내지 않습니다. 휴대폰에서는 지원하는 플러그인을 오른쪽으로 밀어 고정할 수 있습니다.
 - **회신 필요**는 마지막 답변에 남은 질문과 선택 요청을 모읍니다. 대화를 열어도 남고, 메시지를 보내거나 직접 체크하면 사라집니다. 별도 AI 호출 없이 판별하므로 일부 질문을 놓칠 수 있습니다.
-- 완료 알림은 내 대화와 에이전트 탭에서 따로 확인합니다. 고정한 워크스페이스는 PC에서 끌 때 잠시 접히고, 휴대폰에서는 행을 밀어 순서를 바꿀 수 있습니다.
-- 에이전트 탭이나 비활성 워크스페이스를 골라 한 번에 보관할 수 있습니다. 워크스페이스 안의 대화도 함께 보관합니다. 한 번 확인한 뒤 진행 상황을 보여 줍니다.
+- 완료 알림은 내 대화와 하위 에이전트에서 따로 확인합니다. 고정한 워크스페이스는 PC에서 끌 때 잠시 접히고, 휴대폰에서는 행을 밀어 순서를 바꿀 수 있습니다.
+- 하위 에이전트이나 비활성 워크스페이스를 골라 한 번에 보관할 수 있습니다. 워크스페이스 안의 대화도 함께 보관합니다. 한 번 확인한 뒤 진행 상황을 보여 줍니다.
 - 딴 질문도 최근순과 활동 목록에 표시됩니다. 같은 대화에서 이어 묻거나 다른 워크스페이스에 초안을 만들 수 있습니다. 12시간 동안 활동이 없던 단발 질문만 자동 보관하며, 답변 대기와 백그라운드 작업은 보호합니다.
 - 다른 에이전트를 기다리는 상태도 반영합니다. 되돌리기 실행 전에 한 번 더 확인합니다.
 
@@ -34,9 +40,12 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 <details>
 <summary>日本語 · 1.10.0 の主な変更点</summary>
 
+- 直前の会話に戻ったり、ワークスペースと会話を検索したりできます。iPad では外付けキーボードでも候補を選べます。
+- 返信済みの会話は一括整理の対象から初期状態で外れます。保管は次のグループから中止できます。対象の行をサイドバーの幅の半分以上右にスワイプし、右端10%で離すとすぐに保管します。
+- 音声入力を取り消すと下書きが残り、送信されません。Haiku には未対応の思考設定を送りません。スマートフォンでは対応プラグインを右にスワイプして固定できます。
 - **要返信**には最後の回答に残った質問やフォームが表示されます。会話を開いても残り、メッセージを送るかチェックすると消えます。追加の AI 呼び出しはありませんが、判定を誤る場合があります。
-- 自分の会話とエージェントのタブで完了通知を別々に確認できます。固定したワークスペースは PC でドラッグ中だけ折りたたまれ、スマートフォンでは行をスワイプして並べ替えられます。
-- エージェントのタブや操作のないワークスペースをまとめてアーカイブできます。ワークスペース内の会話も対象です。一度確認すると進捗が表示されます。
+- 自分の会話とサブエージェントで完了通知を別々に確認できます。固定したワークスペースは PC でドラッグ中だけ折りたたまれ、スマートフォンでは行をスワイプして並べ替えられます。
+- サブエージェントや操作のないワークスペースをまとめてアーカイブできます。ワークスペース内の会話も対象です。一度確認すると進捗が表示されます。
 - 「別の質問」も最近の会話や活動一覧に表示されます。同じ会話で質問を続けたり、別のワークスペースに下書きを作ったりできます。自動アーカイブの対象は、12 時間動きがない単発の質問だけです。応答待ちやバックグラウンド処理中の会話は残ります。
 - 他のエージェントを待っている状態も反映します。「元に戻す」の実行前に確認画面が開きます。
 
@@ -45,9 +54,12 @@ Newest first. ![important](https://img.shields.io/badge/!-important-C83E12?style
 <details>
 <summary>简体中文 · 1.10.0 主要更新</summary>
 
+- 可返回上次对话，也可搜索工作区和对话。iPad 支持用外接键盘选择搜索结果。
+- 批量清理时，默认不勾选你已回复的对话。停止归档从下一批生效。将可归档的行向右滑过侧边栏宽度的一半，并在最右侧 10% 区域松手，即可立即归档。
+- 取消听写会保留草稿，不会发送问题。使用 Haiku 时不再传入不支持的思考选项。在手机上可向右滑动置顶支持此功能的插件。
 - **待回复提醒**会列出最终答复中留下的问题和表单。打开会话后提醒仍会保留，发送消息或手动勾选后才会消失。识别过程无需额外调用 AI，但可能有误判。
-- 自己的会话和 Agent 标签页可以分别批量确认完成通知。在电脑上拖动置顶工作区时，列表会暂时折叠。在手机上可滑动置顶行来调整顺序。
-- 可批量归档 Agent 标签页或不活跃的工作区。归档工作区也会归档其中的会话。确认一次后即可查看进度。
+- 自己的会话和 子代理可以分别批量确认完成通知。在电脑上拖动置顶工作区时，列表会暂时折叠。在手机上可滑动置顶行来调整顺序。
+- 可批量归档 子代理或不活跃的工作区。归档工作区也会归档其中的会话。确认一次后即可查看进度。
 - “顺便问”中的会话也会出现在最近会话和活动列表中。可以继续追问，也可以在其他工作区创建草稿。只有连续 12 小时无活动的单次提问才会自动归档。等待回复或仍有后台任务的会话会保留。
 - 现在也会识别等待其他 Agent的状态。撤回前会再次请求确认。
 

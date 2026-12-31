@@ -35,3 +35,20 @@ test("A host without speech recognition reports it and leaves nothing open", asy
   assert.equal(h.log.at(-1), "close");
   assert.equal(await d.end("talk-0003", 0, true), "");
 });
+
+test("cancel during host connection cannot start a recording after cleanup", async () => {
+  const pending = Promise.withResolvers();
+  const log = [];
+  const d = dictation(() => ({
+    connect: () => pending.promise,
+    startDictationStream: () => log.push("start"),
+    sendDictationStreamChunk: () => log.push("chunk"),
+    cancelDictationStream: () => log.push("cancel"),
+    close: () => log.push("close"),
+  }));
+  const push = d.push("talk-0004", 0, "a");
+  await d.end("talk-0004", 0, false);
+  pending.resolve();
+  await push;
+  assert.deepEqual(log, ["cancel", "close"]);
+});

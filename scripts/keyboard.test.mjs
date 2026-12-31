@@ -69,3 +69,9 @@ test("a row that arrives while the list glides does not move it twice", async ()
   assert.equal(moves.length, 1);
   assert.equal(y + 42, 472);
 });
+
+test("mobile input rests at the same height as the toolbar buttons", () => {
+  assert.equal(inputStyle(true, true).minHeight, 44);
+  assert.equal(inputStyle(true, false).minHeight, 44);
+  assert.equal(inputStyle(false, false).minHeight, 34);
+});

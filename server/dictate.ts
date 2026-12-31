@@ -22,18 +22,20 @@ export function dictation(connect = () => connectHost("dictate")) {
 			if (!talk) {
 				if (seq !== 0) throw new Error("This recording has ended.");
 				const client = connect();
-				talk = { client, timer: wait(id), ready: Promise.resolve(client.connect()).then(() => client.startDictationStream(id, FORMAT)) };
+				talk = { client, timer: wait(id), ready: Promise.resolve(client.connect()).then(() => {
+					if (talks.get(id)?.client === client) return client.startDictationStream(id, FORMAT);
+				}) };
 				talks.set(id, talk);
 			}
 			clearTimeout(talk.timer);
 			talk.timer = wait(id);
 			try { await talk.ready; } catch (error) { drop(id); throw error; }
+			if (talks.get(id) !== talk) return;
 			talk.client.sendDictationStreamChunk(id, seq, audio, FORMAT);
 		},
 		async end(id: string, last: number, keep: boolean) {
 			const talk = talks.get(id);
 			if (!talk) return "";
-			clearTimeout(talk.timer);
 			try {
 				if (!keep || last < 0) { talk.client.cancelDictationStream(id); return ""; }
 				return (await talk.client.finishDictationStream(id, last)).text.trim();

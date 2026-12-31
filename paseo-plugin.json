@@ -1,24 +1,27 @@
 {
   "id": "mira",
   "media": [
-    "assets/activity.png",
-    "https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@5309cb5ad53ffd8666ab320a6d578d9196f10939/Mira-In-Stride-EN.mp4",
-    "assets/reply.png"
+    "assets/Mira-Landing.png",
+    "assets/Mira-Demo.gif"
   ],
   "requirements": {
     "paseo": ">=0.21.5"
   },
   "name": "Mira for Paseo",
-  "description": "Check which agents need you. Review commands and answer questions in the Paseo sidebar on your phone or desktop.",
+  "description": "Switch between recent chats, review completed work and archive finished subagents in the Paseo sidebar on mobile and desktop.",
   "translations": {
     "ko": {
-      "description": "폰에서 어떤 에이전트가 기다리는지 확인하고, 대화를 옮겨 다니지 않고도 사이드바에서 명령을 승인하거나 질문에 답할 수 있습니다."
+      "description": "Paseo 사이드바에서 방금 보던 대화로 돌아가고 완료된 작업을 확인하세요. 휴대폰과 PC에서 작업을 마친 하위 에이전트를 한꺼번에 보관할 수 있습니다.",
+      "media": [
+        "assets/Mira-Landing.ko.png",
+        "assets/Mira-Demo.ko.gif"
+      ]
     },
     "ja": {
-      "description": "スマートフォンのサイドバーで、どのエージェントが返事を待っているか確認し、その場でコマンドを承認したり質問に答えたりできます。"
+      "description": "Paseo のサイドバーで直前の会話に戻り、完了した作業を確認できます。スマートフォンでも PC でも、作業を終えたサブエージェントをまとめてアーカイブできます。"
     },
     "zh-CN": {
-      "description": "在手机侧边栏查看哪些智能体正等你处理请求，直接批准命令或回答问题，无需切换会话。"
+      "description": "在 Paseo 侧边栏返回上次对话、查看已完成的任务，还能在手机和电脑上批量归档已完成工作的子代理。"
     }
   },
   "icon": "assets/icon.png"

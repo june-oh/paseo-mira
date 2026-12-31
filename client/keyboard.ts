@@ -52,11 +52,11 @@ export function useReveal(onCovered?: (by: number, top: number) => void) {
 }
 
 // iOS pins multiline text to the top and ignores textAlignVertical, so padding places the line:
-// 12 + 18 + 12 fills the 42 of a button row. Typed text can be a few pixels taller than the
+// 13 + 18 + 13 fills the 44 of a button row. Typed text can be a few pixels taller than the
 // placeholder. The smaller bottom padding under a minHeight absorbs that, so typing moves nothing.
 // Android sizes the field from a smaller line than it draws, which cut off the last line. A fixed line
 // height makes both agree. Five lines fit before the field scrolls.
 export function inputStyle(phone: boolean, multiline: boolean) {
 	return { flex: 1, minWidth: 0, fontSize: phone ? 15 : 13, outlineWidth: 0, textAlignVertical: multiline ? "top" : "center", includeFontPadding: false,
-		...(multiline ? { paddingTop: 12, paddingBottom: 8, minHeight: 42, maxHeight: 116, ...(Platform?.OS === "android" ? { lineHeight: 22, paddingTop: 10, maxHeight: 128 } : null) } : { minHeight: phone ? 42 : 34, paddingVertical: 0 }) } as const;
+		...(multiline ? { paddingTop: 13, paddingBottom: 9, minHeight: 44, maxHeight: 118, ...(Platform?.OS === "android" ? { lineHeight: 22, paddingTop: 11, maxHeight: 130 } : null) } : { minHeight: phone ? 44 : 34, paddingVertical: 0 }) } as const;
 }

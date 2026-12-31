@@ -3,13 +3,11 @@ import { ActivityIndicator, Animated, Keyboard, Linking, Pressable, Text, View }
 import { type AgentRef, type PluginSidebarViewProps, useComposers, usePaseo, useRpc, type useSettings } from "@getpaseo/plugin/client";
 import { Icon, Markdown, useToast } from "@getpaseo/plugin/client/ui";
 import { btwOpen, type classifySettings } from "../shared/classify";
-import { lightModel, matches, planModel, quickModel } from "../shared/routing";
+import { lightModel, planModel, quickModel } from "../shared/routing";
 import { plainBlocks, sideAnswer } from "../shared/respond";
 import { SideWork } from "./sideWork";
 import { suggestionError, useLabels } from "./i18n";
 
-// Two short words or one long word in common with a title. Less than that is often a coincidence.
-const CLEAR = 4;
 /** A finished chat or answer that you have not read. */
 export const GREEN = "#56ae83";
 export type Models = Parameters<typeof quickModel>[0];
@@ -17,10 +15,8 @@ export type Models = Parameters<typeof quickModel>[0];
 export type Asked = { key: number; text: string; fast: boolean; follow: string | null; agentId: string | null };
 /** Two questions about one answer go to its chat one after the other. */
 const lines = new Map<string, Promise<unknown>>();
-type Target = { id: string; title: string; running: boolean; workspaceId: string };
 type State =
 	| { step: "finding" }
-	| { step: "choose"; targets: Target[] }
 	| { step: "answering"; agentId: string }
 	| { step: "answer"; agentId: string; text: string };
 
@@ -144,27 +140,7 @@ export function Question({ item, active, old, onUnread, theme, hostId, openAgent
 		finally { if (lines.get(chat.agentId) === mine) lines.delete(chat.agentId); }
 	};
 
-	useEffect(() => {
-		void run(async () => {
-			if (fast || item.follow) return answer();
-			const { entries } = await paseo.agents.list();
-			const recent = [...entries].sort((a, b) => Date.parse(b.agent.lastUserMessageAt ?? "") - Date.parse(a.agent.lastUserMessageAt ?? "") || 0);
-			const chats: Target[] = recent.flatMap(({ agent: a }) =>
-				a.title && a.workspaceId && !a.archivedAt && !a.background && a.status !== "closed" && a.labels?.mira !== "btw"
-					? [{ id: a.id, title: a.title.slice(0, 140), running: a.status === "running", workspaceId: a.workspaceId }] : []);
-			// A clear title match needs no model. It waits for a tap before anything is sent.
-			const targets = matches(asked, chats, "", CLEAR).slice(0, 2) as Target[];
-			if (targets.length) return setState({ step: "choose", targets });
-			await answer();
-		}, lost);
-	}, []);
-
-	const send = (target: Target) => run(async () => {
-		await paseo.agents.ref(target.id).send(asked, target.running ? { activeTurnBehavior: "steer" } : undefined);
-		close();
-		toast.show(t("btwSent"));
-		openAgent(ref(target.id));
-	});
+	useEffect(() => { void run(answer, lost); }, []);
 
 	// The mark of a side question hops until the answer is there.
 	const waiting = state.step === "finding" || state.step === "answering";
@@ -182,14 +158,7 @@ export function Question({ item, active, old, onUnread, theme, hostId, openAgent
 
 	// The size of the chat rows below it.
 	const small = theme.fontSize?.sm ?? 11, size = small + 1, line = Math.round(size * 1.5);
-	const button = (label: string, press: () => void, icon: string) => (
-		<Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press}
-			style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 7, minHeight: phone ? 38 : 30, paddingHorizontal: 11, borderRadius: 6, backgroundColor: pressed ? c.surface2 : "transparent" })}>
-			<Icon name={icon} size={14} color={c.foregroundMuted} />
-			<Text numberOfLines={1} style={{ flex: 1, color: c.foreground, fontSize: size }}>{label}</Text>
-		</Pressable>
-	);
-	const status = t(waiting ? "btwAnswering" : state.step === "choose" ? "btwChoose" : "finished");
+	const status = t(waiting ? "btwAnswering" : "finished");
 	const answered = state.step === "answer" ? sideAnswer(state.text) : null;
 	const chat = state.step === "answering" || state.step === "answer" ? state.agentId : null;
 	useEffect(() => { if (answered && open) setSeen(true); }, [!answered, open]);
@@ -220,7 +189,7 @@ export function Question({ item, active, old, onUnread, theme, hostId, openAgent
 					<Animated.View style={{ paddingTop: 1, transform: [{ translateY: hop }] }}>
 						<Icon icon={MIRA} size={phone ? 16 : 14} color={c.foreground} />
 					</Animated.View>
-					<Text testID="mira-btw-asked" numberOfLines={expanded || answered && old && peek || state.step === "choose" ? 4 : 1} style={{ flex: 1, minWidth: 0, color: answered ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
+					<Text testID="mira-btw-asked" numberOfLines={expanded || answered && old && peek ? 4 : 1} style={{ flex: 1, minWidth: 0, color: answered ? c.foregroundMuted : c.foreground, fontSize: size }}>{asked}</Text>
 					{answered && !open && !seen && <View testID="mira-btw-new" style={{ width: 7, height: 7, marginTop: 5, borderRadius: 4, backgroundColor: GREEN }} />}
 					{answered && old && <Icon name={peek ? "ChevronUp" : "ChevronDown"} size={14} color={c.foregroundMuted} />}
 					{waiting && <ActivityIndicator size="small" color={c.accent} />}
@@ -230,11 +199,6 @@ export function Question({ item, active, old, onUnread, theme, hostId, openAgent
 				{chat && open && <SideWork key={chat} reference={ref(chat)} theme={theme} onOpen={openAgent} compact={!phone} />}
 				{tool(t("btwClose"), close, "X", "mira-btw-close")}
 			</View>
-			{state.step === "choose" && <View style={{ paddingBottom: 6 }}>
-				<Text style={{ color: c.foregroundMuted, fontSize: small, paddingHorizontal: 11, paddingBottom: 3 }}>{t("btwChoose")}</Text>
-				{state.targets.map(target => button(t("btwSend", { title: target.title }), () => void send(target), "ArrowRight"))}
-				{button(t("btwHere"), () => void run(answer, lost), "MessageSquare")}
-			</View>}
 			{answered && open && <View testID="mira-btw-answer" style={{ paddingBottom: 9, gap: 4 }}>
 				{!!answered.text && (more && !expanded
 					? <Pressable testID="mira-btw-lead" accessibilityRole="button" accessibilityLabel={`${answered.lead} · ${t("showMore")}`} onPress={toggle} style={{ ...pad, gap: 4 }}>

@@ -39,92 +39,150 @@ export function useDictation({ read, write, fail }: { read: () => string; write:
 		const before = latest.current.read();
 		latest.current.write(before && !/\s$/.test(before) && !/^\s/.test(text) ? before + " " + text : before + text);
 	};
-	const done = () => { talk.current = null; level.setValue(0); if (!gone.current) setPhase("idle"); };
-
-	const withLive = async (other: LiveDictation) => {
-		const owner = {};
-		const original = latest.current.read();
-		const follow = other.subscribe(() => {
-			const now = other.getState().phase;
-			if (now === "idle") { follow(); done(); } else setPhase(now === "loading" ? "starting" : now);
-		});
-		talk.current = {
-			cancel: () => other.cancel(),
-			stop: async () => {
-				let off = () => {};
-				let timer: ReturnType<typeof setTimeout> | undefined;
-				try {
-					const ended = new Promise<void>(resolve => {
-						off = other.subscribe(() => { if (other.getState().phase === "idle") resolve(); });
-					});
-					const timeout = new Promise<never>((_, reject) => {
-						timer = setTimeout(() => reject(new Error("Dictation timed out")), 15_000);
-					});
-					await Promise.race([Promise.all([other.stop(), ended]), timeout]);
-					const { error, phase } = other.getState();
-					if (error || phase !== "idle") throw new Error(error || "Dictation interrupted");
-					if (latest.current.read().trim() === original.trim()) throw new NoSpeech();
-					return !gone.current;
-				} finally { off(); clearTimeout(timer); }
+	// A session owns its callbacks and deadline. Revoking it releases submit()
+	// immediately, even if the recorder or an RPC never settles.
+	const start = async () => {
+		if (talk.current || gone.current) return;
+		const other = live();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let release = () => {};
+		let detach = () => {};
+		let finish: () => Promise<void>;
+		let stopping = false;
+		let resolve!: (ok: boolean) => void;
+		const result = new Promise<boolean>(done => { resolve = done; });
+		const active = () => talk.current === session;
+		const complete = (ok: boolean, error?: unknown) => {
+			if (!active()) return;
+			talk.current = null;
+			clearTimeout(timer);
+			resolve(ok && !gone.current);
+			level.setValue(0);
+			if (!gone.current) setPhase("idle");
+			detach();
+			if (!ok) release();
+			if (error && !gone.current) latest.current.fail(error);
+		};
+		const fail = (error: unknown) => complete(false, error);
+		const deadline = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => fail(new Error("Dictation timed out")), 15_000);
+		};
+		const session = {
+			cancel: () => complete(false),
+			stop: () => {
+				if (stopping || !active()) return Promise.resolve(false);
+				stopping = true;
+				setPhase("finishing");
+				deadline();
+				void finish().then(() => complete(true), fail);
+				return result;
 			},
 		};
-		await other.start({
-			get prompt() { return latest.current.read(); },
-			insertText: text => latest.current.write(latest.current.read() + text),
-			setPrompt: text => latest.current.write(text),
-			gone: () => gone.current,
-		}, owner);
-	};
-
-	const withPaseo = async () => {
-		const id = "mira-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-		let parts: Uint8Array[] = [], size = 0, seq = 0, over = false, broken: unknown = null;
-		let sent: Promise<unknown> = Promise.resolve();
-		const flush = () => {
-			if (!size) return;
-			const audio = base64(parts), n = seq++;
-			parts = []; size = 0;
-			// One at a time, so the pieces arrive in order.
-			sent = sent.then(() => broken ? undefined : push({ id, seq: n, audio })).catch(error => { broken ??= error; });
-		};
-		const finish = async (keep: boolean) => {
-			if (over) return false;
-			over = true;
-			setPhase("finishing");
-			try {
-				await close();
-				if (keep) flush();
-				await sent;
-				if (broken && keep) throw broken;
-				const { text } = await end({ id, last: seq - 1, keep });
-				if (keep && !text?.trim()) throw new NoSpeech();
-				if (keep && !gone.current) add(text);
-				return keep && !gone.current;
-			} catch (error) { if (keep && !gone.current) latest.current.fail(error); return false; }
-			finally { done(); }
-		};
-		let close = async () => {};
-		talk.current = { stop: () => finish(true), cancel: () => void finish(false) };
-		const stop = await listen({
-			// The native side can reuse its buffer, so keep a copy.
-			data: pcm => { if (over) return; parts.push(pcm.slice()); size += pcm.length; if (size >= SEND_EVERY) flush(); if (broken) void finish(true); },
-			level: value => { if (!over) Animated.timing(level, { toValue: Math.max(0, Math.min(1, value)), duration: 90, useNativeDriver: true }).start(); },
-			lost: () => void finish(true),
-		});
-		if (over) return stop();
-		close = stop;
-		setPhase("listening");
-	};
-
-	const start = async () => {
-		if (talk.current) return;
+		talk.current = session;
 		setPhase("starting");
-		const other = live();
-		try { await (other && other.getState().phase === "idle" ? withLive(other) : withPaseo()); }
-		catch (error) { done(); if (!gone.current) latest.current.fail(error); }
+		deadline();
+
+		const withLive = async (other: LiveDictation) => {
+			const original = latest.current.read();
+			let ended!: () => void;
+			const idle = new Promise<void>(done => { ended = done; });
+			let listening = false;
+			release = () => {
+				ended();
+				if (other.getState().phase !== "idle") other.cancel();
+			};
+			finish = async () => {
+				await Promise.all([other.stop(), idle]);
+				if (!active()) return;
+				const { error } = other.getState();
+				if (error) throw new Error(error);
+				if (latest.current.read().trim() === original.trim()) throw new NoSpeech();
+			};
+			detach = other.subscribe(() => {
+				if (!active()) return;
+				const { phase, error } = other.getState();
+				if (phase === "idle") {
+					ended();
+					// The shared controller is free for a different composer now.
+					detach();
+					detach = release = () => {};
+					if (error) fail(new Error(error));
+					else if (!stopping) complete(false);
+				} else if (!stopping && phase === "listening" && !listening) {
+					listening = true;
+					clearTimeout(timer);
+					setPhase("listening");
+				} else if (!stopping && phase === "finishing" && listening) {
+					listening = false;
+					setPhase("finishing");
+					deadline();
+				}
+			});
+			await other.start({
+				get prompt() { return latest.current.read(); },
+				insertText: text => { if (active()) latest.current.write(latest.current.read() + text); },
+				setPrompt: text => { if (active()) latest.current.write(text); },
+				gone: () => !active() || gone.current,
+			}, {});
+		};
+
+		const withPaseo = async () => {
+			const id = "mira-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+			let parts: Uint8Array[] = [], size = 0, seq = 0;
+			let sent = Promise.resolve();
+			let close = async () => {};
+			let closing: Promise<void> | undefined;
+			const stopMic = () => closing ??= close();
+			const flush = () => {
+				if (!size || !active()) return;
+				const audio = base64(parts), n = seq++;
+				parts = []; size = 0;
+				sent = sent.then(async () => {
+					if (!active()) return;
+					if (!stopping) deadline();
+					await push({ id, seq: n, audio });
+					if (active() && !stopping) clearTimeout(timer);
+				}).catch(fail);
+			};
+			release = () => {
+				void stopMic().catch(() => {});
+				if (seq) void end({ id, last: seq - 1, keep: false }).catch(() => {});
+			};
+			finish = async () => {
+				await stopMic();
+				if (!active()) return;
+				flush();
+				await sent;
+				if (!active()) return;
+				const { text } = await end({ id, last: seq - 1, keep: true });
+				if (!text?.trim()) throw new NoSpeech();
+				if (active()) add(text);
+			};
+			const stop = await listen({
+				cancelled: () => !active() || stopping,
+				data: pcm => {
+					if (!active() || stopping) return;
+					parts.push(pcm.slice()); size += pcm.length;
+					if (size >= SEND_EVERY) flush();
+				},
+				level: value => {
+					if (active() && !stopping) Animated.timing(level, { toValue: Math.max(0, Math.min(1, value)), duration: 90, useNativeDriver: true }).start();
+				},
+				lost: () => { if (active()) void session.stop(); },
+			});
+			if (!active() || stopping) return stop();
+			close = stop;
+			clearTimeout(timer);
+			setPhase("listening");
+		};
+		try {
+			await Promise.race([other && other.getState().phase === "idle" ? withLive(other) : withPaseo(), result]);
+		} catch (error) { fail(error); }
 	};
-	return { phase, level, start, stop: async () => {
-		try { return await talk.current?.stop() ?? false; }
-		catch (error) { if (!gone.current) latest.current.fail(error); return false; }
-	}, available: !!live() || hasMicrophone() };
+	return {
+		phase, level, start, available: !!live() || hasMicrophone(),
+		stop: () => talk.current?.stop() ?? Promise.resolve(false),
+		cancel: () => talk.current?.cancel(),
+	};
 }

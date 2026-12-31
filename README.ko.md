@@ -2,9 +2,9 @@
 
 [English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-Mira는 PC와 휴대폰에서 쓰는 Paseo 사이드바 플러그인입니다. 읽던 대화를 열어 둔 채 다른 에이전트의 명령을 승인하고 질문에 답하거나 완료된 작업을 확인할 수 있습니다. 각 답변 아래에는 **답장**과 **되돌리기**가 표시됩니다.
+Paseo 사이드바에서 방금 보던 대화로 돌아가고 완료된 작업을 확인하세요. 휴대폰과 PC에서 작업을 마친 하위 에이전트를 한꺼번에 보관할 수 있습니다.
 
-[사용 가이드](docs/guide.ko.md) · [데이터와 모델 사용](docs/guide.ko.md#데이터와-모델-사용) · [변경 이력](CHANGELOG.md) · [영어 사용 영상 (1분 35초, MP4)](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4) · [회신 필요 미리보기 (영어 45초, MP4)](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@b511eee25ea28b5394fca1ae031e4fa2022313d3/Mira-Twelve-Agents-EN.mp4)
+[사용 가이드](docs/guide.ko.md) · [데이터와 모델 사용](docs/guide.ko.md#데이터와-모델-사용) · [변경 이력](CHANGELOG.md) · [No More Scroll. (영어 29초, MP4)](Mira-No-More-Scroll.mp4) · [영어 사용 영상 (1분 35초, MP4)](https://cdn.jsdelivr.net/gh/june-oh/paseo-mira@9443195dd21288fee356fb6ab759cae5578495e4/Mira-Walkthrough-EN.mp4)
 
 ## 설치
 

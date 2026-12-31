@@ -69,3 +69,49 @@ test("a pinned tray reveals three buttons without changing ordinary rows", () =>
   row.move(240, 0, 1);
   assert.equal(row.distance, 2 * RowGesture.button);
 });
+
+test("archive requires both a long drag and the final tenth of the pane", () => {
+  for (const limit of [128, 192]) {
+    const row = new RowGesture();
+    row.start(40, 20, 1);
+    row.move(341, 20, 1, limit);
+    assert.equal(row.canArchive(380), false);
+    row.move(342, 21, 1, limit);
+    assert.equal(row.canArchive(380), true);
+    row.move(320, 20, 1, limit);
+    assert.equal(row.canArchive(380), false);
+    assert.ok(row.finish());
+    assert.equal(row.canArchive(380), false);
+  }
+});
+
+test("starting near the right edge or moving exactly halfway cannot archive", () => {
+  for (const start of [190, 300, 350]) {
+    const row = new RowGesture();
+    row.start(start, 20, 1);
+    row.move(380, 20, 1);
+    assert.equal(row.canArchive(380), false);
+  }
+});
+
+test("cancel, second finger, diagonal, reverse and duplicate release disarm archive", () => {
+  for (const stop of [r=>r.cancel(), r=>r.move(360,0,2), r=>r.move(360,240,1), r=>r.move(1,0,1), r=>r.finish()]) {
+    const row = new RowGesture();
+    row.start(20,0,1);
+    row.move(360,0,1);
+    assert.ok(row.canArchive(390));
+    stop(row);
+    assert.ok(!row.canArchive(390));
+  }
+});
+
+test("tablet swipe uses the current pane, and cannot arm before layout", () => {
+  const row = new RowGesture();
+  row.start(45, 60, 1);
+  row.move(287, 62, 1);
+  assert.equal(row.canArchive(320), false);
+  row.move(288, 62, 1);
+  assert.equal(row.canArchive(320), true);
+  assert.equal(row.canArchive(520), false);
+  assert.equal(row.canArchive(0), false);
+});
